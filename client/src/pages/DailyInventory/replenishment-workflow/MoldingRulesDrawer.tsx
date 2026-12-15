@@ -1,0 +1,1127 @@
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useDropzone } from 'react-dropzone';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import {
+  CloudDownload,
+  Download,
+  Eye,
+  Info,
+  LoaderCircle,
+  Save,
+  Search,
+  Settings2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import type { MoldingFactoryStrategy } from '@shared/injection-molding';
+import {
+  formatDisplayStyleCode,
+  formatWorkflowSizeLabel,
+  type ReplenishmentDecisionRowDto,
+  type WorkflowCraftType,
+} from '@shared/replenishment-workflow';
+import {
+  MaintenanceContextMenu,
+  shouldIgnoreContextMenuEvent,
+  type MaintenanceContextMenuTarget,
+} from '@/components/business-ui/MaintenanceContextMenu';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import ImagePreviewModal, {
+  ImageHoverPreviewCard,
+  useImageHoverPreview,
+  useImagePreview,
+} from '../ImagePreviewModal';
+import { WorkflowSkuThumb } from './WorkflowSharedCells';
+import {
+  WorkflowFrostedSelect,
+  type WorkflowFrostedSelectOption,
+} from './WorkflowFrostedPickers';
+import {
+  createWorkflowImageResolver,
+  type WorkflowCatalogImageSource,
+} from './workflow-image-lookup';
+import {
+  downloadMoldingRulesTemplate,
+  extractWorkflowErrorMessage,
+  formatDateTimeShort,
+  listMoldingRules,
+  syncMoldingRulesFromFeishu,
+  updateMoldingRule,
+  uploadMoldingRulesExcel,
+  type MoldingRuleEntityDto,
+} from './workflow-api';
+
+export interface MoldingRulesDrawerProps {
+  open: boolean;
+  rows?: readonly ReplenishmentDecisionRowDto[];
+  catalogItems?: readonly WorkflowCatalogImageSource[];
+  initialSearch?: string;
+  initialSearchToken?: number;
+  isReadOnly: boolean;
+  onNotifyReadOnly: () => void;
+  onClose: () => void;
+  onRulesChanged: (total: number) => void;
+}
+
+const FACTORY_MODE_OPTIONS: readonly WorkflowFrostedSelectOption[] = [
+  { value: 'auto_single', label: '单厂优先' },
+  { value: 'split_two', label: '双厂拆单' },
+  { value: 'multi_by_size', label: '按码分厂' },
+];
+
+const FORCE_CRAFT_OPTIONS: readonly WorkflowFrostedSelectOption[] = [
+  { value: '', label: '自动' },
+  { value: '注塑', label: '注塑' },
+  { value: '冷粘', label: '冷粘' },
+  { value: '待补', label: '待补' },
+];
+
+interface RuleDraftEdit {
+  mergeGroupKey: string;
+  factoryMode: MoldingFactoryStrategy;
+  forceCraft: WorkflowCraftType | '';
+  fixedRangeText: string;
+}
+
+const VIRTUAL_ROW_HEIGHT = 76;
+
+interface HoveredRuleMeta {
+  rule: MoldingRuleEntityDto;
+  effectiveKey: string;
+  isDraftOverride: boolean;
+  x: number;
+  y: number;
+}
+
+interface MergeGroupVisualMeta {
+  modeLabel: '跨款并组' | '部分并组' | '全款通用' | '自定义并组' | '单色独用';
+  modeVariant: 'cross' | 'partial' | 'shared' | 'single';
+  displayStyle: string;
+  currentMemberTag: string;
+  members: string[];
+  skuCount: number;
+  crossStyleLabels: string[];
+  summaryText: string;
+}
+
+function resolveMergeGroupVisualMeta(
+  rule: MoldingRuleEntityDto,
+  effectiveKey: string,
+): MergeGroupVisualMeta {
+  const displayStyle = rule.displaySpu || formatDisplayStyleCode(rule.spu);
+  const currentMemberTag = `${displayStyle}·${rule.color}`;
+  const rawMembers = Array.isArray(rule.mergeGroupMembers)
+    ? rule.mergeGroupMembers.filter(Boolean)
+    : [];
+  const members = rawMembers.length > 0 ? rawMembers : [currentMemberTag];
+  const skuCount =
+    typeof rule.mergeGroupSkuCount === 'number' && rule.mergeGroupSkuCount > 0
+      ? rule.mergeGroupSkuCount
+      : 1;
+
+  const isCustomGroupKey =
+    Boolean(effectiveKey) &&
+    !effectiveKey.startsWith('SINGLE:') &&
+    !effectiveKey.startsWith('PARTIAL:') &&
+    !effectiveKey.startsWith('STYLE:') &&
+    !effectiveKey.startsWith('SHARED:') &&
+    !effectiveKey.startsWith('CROSS:');
+
+  const modeVariant: MergeGroupVisualMeta['modeVariant'] =
+    effectiveKey.startsWith('CROSS:')
+      ? 'cross'
+      : effectiveKey.startsWith('PARTIAL:') || isCustomGroupKey
+        ? 'partial'
+        : effectiveKey.startsWith('STYLE:') ||
+            effectiveKey.startsWith('SHARED:')
+          ? 'shared'
+          : 'single';
+  const modeLabel: MergeGroupVisualMeta['modeLabel'] =
+    modeVariant === 'cross'
+      ? '跨款并组'
+      : modeVariant === 'shared'
+        ? '全款通用'
+        : isCustomGroupKey
+          ? '自定义并组'
+          : modeVariant === 'partial'
+            ? '部分并组'
+            : '单色独用';
+
+  const shortLabels = members.map((member) => {
+    const clean = member.trim();
+    if (clean.startsWith(`${displayStyle} · `)) {
+      return clean.slice(`${displayStyle} · `.length);
+    }
+    if (clean.startsWith(`${displayStyle}·`)) {
+      return clean.slice(`${displayStyle}·`.length);
+    }
+    return clean;
+  });
+
+  const summaryText =
+    modeVariant === 'single'
+      ? `单用 · ${skuCount}SKU${rule.parsedSingleColors?.length ? `（单用色：${rule.parsedSingleColors.join('、')}）` : ''}`
+      : `${modeLabel} · ${members.length}色/${skuCount}SKU：${shortLabels.join('、')}`;
+
+  const crossStyleLabels =
+    Array.isArray(rule.parsedCrossStyles) && rule.parsedCrossStyles.length > 1
+      ? rule.parsedCrossStyles.map((code) => formatDisplayStyleCode(code))
+      : [];
+
+  return {
+    modeLabel,
+    modeVariant,
+    displayStyle,
+    currentMemberTag,
+    members,
+    skuCount,
+    crossStyleLabels,
+    summaryText,
+  };
+}
+
+const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
+  hovered,
+}: {
+  hovered: HoveredRuleMeta;
+}) {
+  const { rule, effectiveKey, isDraftOverride, x, y } = hovered;
+  const visual = resolveMergeGroupVisualMeta(rule, effectiveKey);
+  const caps = rule.factoryCaps || {};
+  const hasParsedDetails = Boolean(
+    rule.parsedCommonColors?.length ||
+      rule.parsedSingleColors?.length ||
+      visual.crossStyleLabels.length > 0,
+  );
+
+  const cardWidth = 430;
+  const estimatedHeight = 320;
+  const left =
+    typeof window !== 'undefined'
+      ? Math.max(12, Math.min(x + 14, window.innerWidth - cardWidth - 12))
+      : x + 14;
+  const top =
+    typeof window !== 'undefined'
+      ? y + estimatedHeight + 16 > window.innerHeight
+        ? Math.max(12, y - estimatedHeight - 10)
+        : Math.max(12, y + 14)
+      : y + 14;
+
+  return (
+    <div
+      className="rw-rule-hover-card frosted-popover"
+      style={{ left: `${left}px`, top: `${top}px` }}
+      role="tooltip"
+    >
+      <div className="rw-rule-hover-head">
+        <div>
+          <strong className="font-mono">{rule.sku}</strong>
+          <div className="rw-rule-hover-sub font-mono">
+            {visual.displayStyle} · {rule.color} ·{' '}
+            {formatWorkflowSizeLabel(rule.size)}
+          </div>
+        </div>
+        <span
+          className={`rw-rule-mode-pill rw-rule-mode-pill--${visual.modeVariant}`}
+        >
+          {visual.modeLabel}
+        </span>
+      </div>
+
+      <div className="rw-rule-hover-section">
+        <span className="rw-rule-hover-label">完整并组键</span>
+        <code className="rw-rule-hover-code font-mono">
+          {effectiveKey || rule.parsedMergeGroupKey || 'SINGLE'}
+        </code>
+        {isDraftOverride && (
+          <div className="rw-rule-hover-hint">
+            当前输入框尚未保存；保存后将按新并组键重算成员集合
+          </div>
+        )}
+      </div>
+
+      <div className="rw-rule-hover-section">
+        <span className="rw-rule-hover-label">
+          同组共享模位成员（{visual.members.length} 组 / {visual.skuCount}{' '}
+          SKU）
+        </span>
+        <div className="rw-rule-member-chips">
+          {visual.members.map((member) => {
+            const isCurrent =
+              member === rule.color ||
+              member === visual.currentMemberTag ||
+              member === `${visual.displayStyle} · ${rule.color}`;
+            return (
+              <span
+                key={member}
+                className={`rw-rule-member-chip font-mono${
+                  isCurrent ? ' is-current' : ''
+                }`}
+              >
+                {member}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      {hasParsedDetails && (
+        <div className="rw-rule-hover-parsed">
+          {rule.parsedCommonColors?.length ? (
+            <div>
+              <strong>通用/并组色：</strong>
+              <span>{rule.parsedCommonColors.join('、')}</span>
+            </div>
+          ) : null}
+          {rule.parsedSingleColors?.length ? (
+            <div>
+              <strong>单用配比色：</strong>
+              <span>{rule.parsedSingleColors.join('、')}</span>
+            </div>
+          ) : null}
+          {visual.crossStyleLabels.length > 0 ? (
+            <div>
+              <strong>跨款并组：</strong>
+              <span>{visual.crossStyleLabels.join('、')}</span>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      <div className="rw-rule-hover-section">
+        <span className="rw-rule-hover-label">
+          云表配比规则 · 三厂模位（Apex {caps['Apex Mold Works'] ?? 0} / Meridian{' '}
+          {caps['Meridian Craft'] ?? 0} / Vanguard {caps['Vanguard Sole Lab'] ?? 0}）
+        </span>
+        <div className="rw-rule-hover-raw">
+          {rule.ruleText || '无配比规则说明'}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function formatFixedRange(range: [number, number] | null): string {
+  if (!range || range.length !== 2) return '';
+  return `${range[0]}-${range[1]}`;
+}
+
+function parseFixedRange(raw: string): [number, number] | null | 'invalid' {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+  const match = cleaned.match(/^(\d+)\s*[-~至,，]\s*(\d+)$/);
+  if (!match) return 'invalid';
+  const min = Number.parseInt(match[1], 10);
+  const max = Number.parseInt(match[2], 10);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) {
+    return 'invalid';
+  }
+  return [min, max];
+}
+
+export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
+  open,
+  rows = [],
+  catalogItems = [],
+  initialSearch,
+  initialSearchToken,
+  isReadOnly,
+  onNotifyReadOnly,
+  onClose,
+  onRulesChanged,
+}: MoldingRulesDrawerProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [rules, setRules] = useState<MoldingRuleEntityDto[]>([]);
+  const [total, setTotal] = useState(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [syncingFeishu, setSyncingFeishu] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [downloadingTpl, setDownloadingTpl] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [feishuScopeMessage, setFeishuScopeMessage] = useState<string | null>(
+    null,
+  );
+  const [drafts, setDrafts] = useState<Record<string, RuleDraftEdit>>({});
+  const [hoveredRule, setHoveredRule] = useState<HoveredRuleMeta | null>(null);
+  const [contextMenuTarget, setContextMenuTarget] =
+    useState<MaintenanceContextMenuTarget | null>(null);
+
+  const imageResolver = useMemo(
+    () => createWorkflowImageResolver(rows, catalogItems),
+    [rows, catalogItems],
+  );
+  const hasImageLibrary = rows.length > 0 || catalogItems.length > 0;
+
+  const {
+    hoveredImage,
+    handleImageMouseEnter,
+    handleImageMouseMove,
+    handleImageMouseLeave,
+    clearImageHover,
+  } = useImageHoverPreview();
+  const { activeImage, openImagePreview, closeImagePreview } =
+    useImagePreview();
+
+  useEffect(() => {
+    if (!open) {
+      setHoveredRule(null);
+      setContextMenuTarget(null);
+      clearImageHover();
+    }
+  }, [open, clearImageHover]);
+
+  useEffect(() => {
+    if (!open || initialSearch === undefined) return;
+    setSearch(initialSearch);
+  }, [open, initialSearch, initialSearchToken]);
+
+  const handleRuleHoverEnter = useCallback(
+    (
+      event: MouseEvent<HTMLElement>,
+      rule: MoldingRuleEntityDto,
+      effectiveKey: string,
+      isDraftOverride: boolean,
+    ) => {
+      setHoveredRule({
+        rule,
+        effectiveKey,
+        isDraftOverride,
+        x: event.clientX,
+        y: event.clientY,
+      });
+    },
+    [],
+  );
+
+  const handleRuleHoverMove = useCallback((event: MouseEvent<HTMLElement>) => {
+    setHoveredRule((prev) =>
+      prev ? { ...prev, x: event.clientX, y: event.clientY } : null,
+    );
+  }, []);
+
+  const handleRuleHoverLeave = useCallback(() => {
+    setHoveredRule(null);
+  }, []);
+
+  const fetchRules = useCallback(
+    async (query: string) => {
+      setLoading(true);
+      try {
+        const res = await listMoldingRules(query);
+        setHoveredRule(null);
+        setRules(res.rules);
+        setTotal(res.total);
+        setLastSyncedAt(res.lastSyncedAt);
+        onRulesChanged(res.total);
+      } catch (error) {
+        toast.error(
+          extractWorkflowErrorMessage(error, '加载注塑配码规则库失败'),
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onRulesChanged],
+  );
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const timer = window.setTimeout(() => {
+      void fetchRules(search);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [open, search, fetchRules]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  const handleSyncFeishu = async () => {
+    if (isReadOnly) {
+      onNotifyReadOnly();
+      return;
+    }
+    setSyncingFeishu(true);
+    setFeishuScopeMessage(null);
+    try {
+      const res = await syncMoldingRulesFromFeishu();
+      if (res.synced === false) {
+        if (res.code === 'FEISHU_SHEET_SCOPE_PENDING') {
+          setFeishuScopeMessage(
+            res.message ||
+              '云端电子表格读取权限正在审核中（FEISHU_SHEET_SCOPE_PENDING），请先使用下方「上传配码表 (.xlsx)」直接导入规则数据。',
+          );
+          return;
+        }
+        setFeishuScopeMessage(
+          res.message ||
+            '云端同步暂未完成，建议改用「上传配码表 (.xlsx)」导入规则。',
+        );
+        return;
+      }
+      toast.success(`已从云端同步 ${res.count ?? res.rules?.length ?? 0} 条注塑配码规则`);
+      setDrafts({});
+      await fetchRules(search);
+    } catch (error) {
+      toast.error(extractWorkflowErrorMessage(error, '云端同步失败'));
+    } finally {
+      setSyncingFeishu(false);
+    }
+  };
+
+  const onDropRuleExcel = useCallback(
+    async (acceptedFiles: File[]) => {
+      if (isReadOnly) {
+        onNotifyReadOnly();
+        return;
+      }
+      const file = acceptedFiles[0];
+      if (!file) return;
+      setUploading(true);
+      try {
+        const res = await uploadMoldingRulesExcel(file);
+        setFeishuScopeMessage(null);
+        setDrafts({});
+        toast.success(`配码规则导入成功：共 ${res.count} 条 SKU 规则`);
+        await fetchRules(search);
+      } catch (error) {
+        toast.error(
+          extractWorkflowErrorMessage(error, '导入注塑配码规则表失败'),
+        );
+      } finally {
+        setUploading(false);
+      }
+    },
+    [fetchRules, isReadOnly, onNotifyReadOnly, search],
+  );
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: onDropRuleExcel,
+    accept: {
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [
+        '.xlsx',
+      ],
+      'application/vnd.ms-excel': ['.xls'],
+    },
+    maxFiles: 1,
+    disabled: isReadOnly || uploading,
+  });
+
+  const handleDownloadTemplate = async () => {
+    setDownloadingTpl(true);
+    try {
+      const name = await downloadMoldingRulesTemplate();
+      toast.success(`已下载模板：${name}`);
+    } catch (error) {
+      toast.error(extractWorkflowErrorMessage(error, '下载模板失败'));
+    } finally {
+      setDownloadingTpl(false);
+    }
+  };
+
+  const getRuleDraft = (rule: MoldingRuleEntityDto): RuleDraftEdit => {
+    return (
+      drafts[rule.id] ?? {
+        mergeGroupKey: rule.mergeGroupKey || '',
+        factoryMode: rule.factoryMode || 'auto_single',
+        forceCraft: rule.forceCraft ?? '',
+        fixedRangeText: formatFixedRange(rule.fixedMoldRange),
+      }
+    );
+  };
+
+  const updateRuleDraft = (
+    rule: MoldingRuleEntityDto,
+    patch: Partial<RuleDraftEdit>,
+  ) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [rule.id]: { ...getRuleDraft(rule), ...patch },
+    }));
+  };
+
+  const handleSaveRule = async (rule: MoldingRuleEntityDto) => {
+    if (isReadOnly) {
+      onNotifyReadOnly();
+      return;
+    }
+    const draft = getRuleDraft(rule);
+    const parsedRange = parseFixedRange(draft.fixedRangeText);
+    if (parsedRange === 'invalid') {
+      toast.error('固定模位范围格式需为 “最小-最大”，例如 10-10 或 10-12');
+      return;
+    }
+    setSavingId(rule.id);
+    try {
+      const { rule: updated } = await updateMoldingRule(rule.id, {
+        mergeGroupKey: draft.mergeGroupKey.trim(),
+        factoryMode: draft.factoryMode,
+        forceCraft: draft.forceCraft || null,
+        fixedMoldRange: parsedRange,
+      });
+      setRules((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[rule.id];
+        return next;
+      });
+      await fetchRules(search);
+      toast.success(`已保存 ${updated.sku} 配码规则覆写`);
+    } catch (error) {
+      toast.error(extractWorkflowErrorMessage(error, '保存规则修改失败'));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const rowVirtualizer = useVirtualizer({
+    count: rules.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => VIRTUAL_ROW_HEIGHT,
+    overscan: 8,
+    getItemKey: (index) => rules[index]?.id ?? index,
+  });
+
+  const virtualItems = rowVirtualizer.getVirtualItems();
+  const totalSize = rowVirtualizer.getTotalSize();
+  const paddingTop = virtualItems.length > 0 ? virtualItems[0].start : 0;
+  const paddingBottom =
+    virtualItems.length > 0
+      ? Math.max(0, totalSize - virtualItems[virtualItems.length - 1].end)
+      : 0;
+
+  const [isClosing, setIsClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setIsClosing(true);
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      closingRef.current = false;
+      setIsClosing(false);
+      onCloseRef.current();
+    }, 200);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      closingRef.current = false;
+      setIsClosing(false);
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [open, handleClose]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      className={`rw-drawer-overlay ${isClosing ? 'is-closing' : ''}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        handleClose();
+      }}
+      role="presentation"
+    >
+      <div
+        className={`rw-drawer-panel ${isClosing ? 'is-closing' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rw-molding-rules-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="rw-drawer-header">
+          <div className="rw-drawer-heading">
+            <div className="rw-drawer-icon-badge">
+              <Settings2 size={16} />
+            </div>
+            <div>
+              <h2 id="rw-molding-rules-title">注塑配码规则库</h2>
+              <p className="font-mono">
+                共 {total} 条 SKU 规则 · 上次同步{' '}
+                {formatDateTimeShort(lastSyncedAt)}
+              </p>
+            </div>
+          </div>
+          <div className="rw-drawer-header-actions">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rw-secondary-btn"
+              disabled={downloadingTpl}
+              onClick={handleDownloadTemplate}
+            >
+              {downloadingTpl ? (
+                <LoaderCircle size={13} className="animate-spin" />
+              ) : (
+                <Download size={13} />
+              )}
+              <span>下载模板</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="rw-primary-btn"
+              disabled={isReadOnly || syncingFeishu}
+              onClick={handleSyncFeishu}
+            >
+              {syncingFeishu ? (
+                <LoaderCircle size={13} className="animate-spin" />
+              ) : (
+                <CloudDownload size={13} />
+              )}
+              <span>从云端一键同步</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rw-icon-btn-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                handleClose();
+              }}
+              aria-label="关闭配码规则库抽屉"
+            >
+              <X size={16} />
+            </Button>
+          </div>
+        </header>
+
+        <div className="rw-drawer-body">
+          {feishuScopeMessage && (
+            <Alert className="rw-warning-banner">
+              <div className="rw-alert-row">
+                <Info
+                  size={16}
+                  className="rw-alert-icon-warn"
+                  aria-hidden="true"
+                />
+                <div>
+                  <AlertTitle className="rw-alert-title">
+                    云端表格权限审核中 — 请先使用本地导入
+                  </AlertTitle>
+                  <AlertDescription>{feishuScopeMessage}</AlertDescription>
+                </div>
+              </div>
+            </Alert>
+          )}
+
+          <div
+            {...getRootProps()}
+            className={`rw-dropzone rw-dropzone--compact${
+              isDragActive ? ' is-drag-active' : ''
+            }${isReadOnly ? ' is-disabled' : ''}`}
+          >
+            <input {...getInputProps()} />
+            <div className="rw-dropzone-icon">
+              {uploading ? (
+                <LoaderCircle size={18} className="animate-spin" />
+              ) : (
+                <Upload size={18} />
+              )}
+            </div>
+            <div className="rw-dropzone-copy">
+              <strong>
+                {uploading
+                  ? '正在清洗导入配码规则表…'
+                  : '上传配码表 (.xlsx) — 拖拽或点击选择 `补货规则-注塑配码.xlsx`'}
+              </strong>
+              <span>
+                自动兼容脏表头与「规格」拆解，保留手工编辑过的并组键/工厂模式/固定模位
+              </span>
+            </div>
+          </div>
+
+          <div className="rw-drawer-search-bar">
+            <div className="rw-search-box rw-search-box--wide">
+              <Search size={13} className="rw-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                className="rw-search-input"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="按 SKU / 款号 / 颜色 / 并组键 / 规则文案搜索..."
+                aria-label="搜索配码规则"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="rw-search-clear"
+                  onClick={() => setSearch('')}
+                  aria-label="清空搜索"
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+            <span className="rw-count-hint font-mono">
+              命中 {rules.length} 条
+            </span>
+          </div>
+
+          <div
+            ref={scrollRef}
+            className="rw-drawer-table-scroll"
+            onScroll={() => setHoveredRule(null)}
+          >
+            <table className="rw-table rw-table--rules">
+              <colgroup>
+                <col className="rw-col-rule-sku" />
+                <col className="rw-col-rule-caps" />
+                <col className="rw-col-rule-merge" />
+                <col className="rw-col-rule-mode" />
+                <col className="rw-col-rule-craft" />
+                <col className="rw-col-rule-range" />
+                <col className="rw-col-rule-save" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>SKU / 款号 / 色码</th>
+                  <th className="text-center">三厂模位 (汇/文/超)</th>
+                  <th>并组键 (mergeGroupKey)</th>
+                  <th>工厂模式</th>
+                  <th>强制工艺</th>
+                  <th>固定模位</th>
+                  <th className="text-center">保存</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && rules.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="rw-table-empty">
+                      正在加载注塑配码规则…
+                    </td>
+                  </tr>
+                ) : rules.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="rw-table-empty">
+                      暂无配码规则，请先从云端同步或上传 `.xlsx` 配码表
+                    </td>
+                  </tr>
+                ) : (
+                  <>
+                    {paddingTop > 0 && (
+                      <tr aria-hidden="true" className="rw-virtual-spacer">
+                        <td
+                          colSpan={7}
+                          style={{ height: `${paddingTop}px` }}
+                        />
+                      </tr>
+                    )}
+                    {virtualItems.map((virtualRow) => {
+                      const rule = rules[virtualRow.index];
+                      if (!rule) return null;
+                      const draft = getRuleDraft(rule);
+                      const isDirty = Boolean(drafts[rule.id]);
+                      const caps = rule.factoryCaps || {};
+                      const capText = `${caps['Apex Mold Works'] ?? 0} / ${caps['Meridian Craft'] ?? 0} / ${caps['Vanguard Sole Lab'] ?? 0}`;
+                      const effectiveKey =
+                        draft.mergeGroupKey.trim() ||
+                        rule.mergeGroupKey ||
+                        rule.parsedMergeGroupKey ||
+                        '';
+                      const isDraftOverride =
+                        draft.mergeGroupKey.trim() !==
+                        (rule.mergeGroupKey || '').trim();
+                      const visual = resolveMergeGroupVisualMeta(
+                        rule,
+                        effectiveKey,
+                      );
+                      const displaySpu =
+                        rule.displaySpu || formatDisplayStyleCode(rule.spu);
+                      const sizeLabel = formatWorkflowSizeLabel(rule.size);
+                      const imgUrl = hasImageLibrary
+                        ? imageResolver.resolveImageUrl(
+                            rule.sku,
+                            rule.spu,
+                            rule.color,
+                          )
+                        : '';
+                      const previewTitle = `${rule.sku} · ${displaySpu} · ${rule.color} · ${sizeLabel}`;
+
+                      return (
+                        <tr
+                          key={rule.id}
+                          className="rw-virtual-row"
+                          onContextMenu={(event) => {
+                            if (shouldIgnoreContextMenuEvent(event.target)) {
+                              return;
+                            }
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setHoveredRule(null);
+                            clearImageHover();
+                            setContextMenuTarget({
+                              type: 'sku',
+                              sku: rule.sku,
+                              spu: rule.spu || displaySpu,
+                              color: rule.color,
+                              size: sizeLabel,
+                              x: event.clientX,
+                              y: event.clientY,
+                              customActions: [
+                                {
+                                  key: 'search-same-spu',
+                                  label: `筛选同款规则 (${displaySpu})`,
+                                  desc: '在当前规则库中检索该款号全部色码',
+                                  icon: Search,
+                                  iconColor: 'text-primary',
+                                  onSelect: () => setSearch(displaySpu),
+                                },
+                                ...(imgUrl
+                                  ? [
+                                      {
+                                        key: 'preview-image',
+                                        label: '预览商品大图',
+                                        icon: Eye,
+                                        iconColor: 'text-blue-500',
+                                        onSelect: () =>
+                                          openImagePreview(imgUrl, previewTitle),
+                                      },
+                                    ]
+                                  : []),
+                              ],
+                              extraCopyItems: [
+                                ...(effectiveKey
+                                  ? [
+                                      {
+                                        key: 'copy-merge-key',
+                                        label: `复制并组键 (${effectiveKey})`,
+                                        value: effectiveKey,
+                                      },
+                                    ]
+                                  : []),
+                                ...(rule.ruleText
+                                  ? [
+                                      {
+                                        key: 'copy-rule-text',
+                                        label: '复制在线配比规则原文',
+                                        value: rule.ruleText,
+                                      },
+                                    ]
+                                  : []),
+                              ],
+                            });
+                          }}
+                        >
+                          <td
+                            onMouseEnter={(event) =>
+                              handleRuleHoverEnter(
+                                event,
+                                rule,
+                                effectiveKey,
+                                isDraftOverride,
+                              )
+                            }
+                            onMouseMove={handleRuleHoverMove}
+                            onMouseLeave={handleRuleHoverLeave}
+                          >
+                            <div className="rw-rule-identity-row">
+                              {hasImageLibrary && (
+                                <WorkflowSkuThumb
+                                  src={imgUrl}
+                                  title={previewTitle}
+                                  onHoverEnter={handleImageMouseEnter}
+                                  onHoverMove={handleImageMouseMove}
+                                  onHoverLeave={handleImageMouseLeave}
+                                  onPreview={openImagePreview}
+                                />
+                              )}
+                              <div className="rw-identity-cell">
+                                <div className="rw-identity-top font-mono">
+                                  <strong>{rule.sku}</strong>
+                                </div>
+                                <div className="rw-identity-sub font-mono">
+                                  {displaySpu} · {rule.color} · {sizeLabel}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td
+                            className="text-center font-mono"
+                            onMouseEnter={(event) =>
+                              handleRuleHoverEnter(
+                                event,
+                                rule,
+                                effectiveKey,
+                                isDraftOverride,
+                              )
+                            }
+                            onMouseMove={handleRuleHoverMove}
+                            onMouseLeave={handleRuleHoverLeave}
+                          >
+                            {capText}
+                          </td>
+                          <td
+                            onMouseEnter={(event) =>
+                              handleRuleHoverEnter(
+                                event,
+                                rule,
+                                effectiveKey,
+                                isDraftOverride,
+                              )
+                            }
+                            onMouseMove={handleRuleHoverMove}
+                            onMouseLeave={handleRuleHoverLeave}
+                          >
+                            <div className="rw-rule-merge-cell">
+                              <input
+                                type="text"
+                                className="rw-inline-text font-mono"
+                                value={draft.mergeGroupKey}
+                                disabled={isReadOnly}
+                                placeholder={
+                                  rule.parsedMergeGroupKey || 'SINGLE:...'
+                                }
+                                onChange={(event) =>
+                                  updateRuleDraft(rule, {
+                                    mergeGroupKey: event.target.value,
+                                  })
+                                }
+                              />
+                              <div className="rw-rule-merge-hint">
+                                {visual.summaryText}
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <WorkflowFrostedSelect
+                              value={draft.factoryMode}
+                              options={FACTORY_MODE_OPTIONS}
+                              disabled={isReadOnly}
+                              ariaLabel={`${rule.sku} 工厂模式`}
+                              onChange={(val) =>
+                                updateRuleDraft(rule, {
+                                  factoryMode: val as MoldingFactoryStrategy,
+                                })
+                              }
+                            />
+                          </td>
+                          <td>
+                            <WorkflowFrostedSelect
+                              value={draft.forceCraft}
+                              options={FORCE_CRAFT_OPTIONS}
+                              disabled={isReadOnly}
+                              ariaLabel={`${rule.sku} 强制工艺`}
+                              onChange={(val) =>
+                                updateRuleDraft(rule, {
+                                  forceCraft: val as WorkflowCraftType | '',
+                                })
+                              }
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="rw-inline-text font-mono"
+                              value={draft.fixedRangeText}
+                              disabled={isReadOnly}
+                              placeholder="如 10-10"
+                              onChange={(event) =>
+                                updateRuleDraft(rule, {
+                                  fixedRangeText: event.target.value,
+                                })
+                              }
+                            />
+                          </td>
+                          <td className="text-center">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={isDirty ? 'default' : 'outline'}
+                              className="rw-inline-save-btn"
+                              disabled={
+                                isReadOnly || !isDirty || savingId === rule.id
+                              }
+                              onClick={() => handleSaveRule(rule)}
+                            >
+                              {savingId === rule.id ? (
+                                <LoaderCircle
+                                  size={12}
+                                  className="animate-spin"
+                                />
+                              ) : (
+                                <Save size={12} />
+                              )}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {paddingBottom > 0 && (
+                      <tr aria-hidden="true" className="rw-virtual-spacer">
+                        <td
+                          colSpan={7}
+                          style={{ height: `${paddingBottom}px` }}
+                        />
+                      </tr>
+                    )}
+                  </>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      {hoveredRule ? <RuleMergeHoverCard hovered={hoveredRule} /> : null}
+      <ImageHoverPreviewCard image={hoveredImage} />
+      <ImagePreviewModal image={activeImage} onClose={closeImagePreview} />
+      {open && contextMenuTarget && (
+        <MaintenanceContextMenu
+          target={contextMenuTarget}
+          onClose={() => setContextMenuTarget(null)}
+          currentPage="replenishmentWorkflow"
+        />
+      )}
+    </div>,
+    document.body,
+  );
+});
+
+export default MoldingRulesDrawer;

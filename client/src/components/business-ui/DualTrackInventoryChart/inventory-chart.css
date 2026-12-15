@@ -1,0 +1,179 @@
+.four-country-replenishment-strip [data-band="safe"] {
+  background: var(--success);
+}
+
+.four-country-replenishment-strip [data-band="warning"] {
+  background: var(--warning);
+}
+
+.four-country-replenishment-strip [data-band="out"] {
+  background: var(--destructive);
+}
+
+.four-country-replenishment-strip [data-band="unknown"] {
+  background: var(--muted-foreground);
+  opacity: 0.4;
+}
+
+.four-country-replenishment-strip-wrap {
+  min-width: 0;
+}
+
+.four-country-replenishment-strip {
+  display: flex;
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--muted);
+}
+
+.four-country-replenishment-strip span {
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.four-country-replenishment-strip-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+/* 双轨图表与切换器 */
+.fcr-dual-chart {
+  min-width: 0;
+  max-width: 100%;
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fcr-dual-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fcr-dual-chart-head > div:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fcr-dual-chart-head strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fcr-dual-chart-head span {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.fcr-track-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.fcr-track-switch-btn {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 11px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fcr-track-switch-btn[data-active="true"] {
+  background: var(--card);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.fcr-track-switch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.four-country-replenishment-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.fcr-rhythm-inline-note {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.fcr-track-coincident-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.fcr-chart-rate-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fcr-chart-rate-real {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.fcr-chart-rate-rhythm {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.four-country-replenishment-simulation-chart {
+  height: 215px;
+  min-width: 0;
+}
+
+.four-country-replenishment-simulation[data-compact="true"] .four-country-replenishment-simulation-chart {
+  height: 170px;
+}
+
+.four-country-replenishment-chart-tip {
+  font-size: 10.5px;
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+}
+
+.fcr-rhythm-segment-line {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--primary);
+}

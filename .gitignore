@@ -1,0 +1,15 @@
+node_modules/
+*/node_modules/
+dist/
+*/dist/
+dist-server/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.opsgrid-state.json
+server/.state/
+.DS_Store
+Thumbs.db

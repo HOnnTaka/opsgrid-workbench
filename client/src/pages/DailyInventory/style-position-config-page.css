@@ -1,0 +1,824 @@
+/* ==========================================================================
+   每日库销看板 - 款号颜色定位维护工作台 (Style Color Position Config Workbench)
+   0903 SPU×SKU 双层定位架构 · 主题变量规范 · SPU 卡片主从结构 · 纯净层级指标
+   ========================================================================== */
+
+.style-position-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  gap: 10px;
+  color: var(--foreground);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 8px;
+  animation: sp-fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------------------------------------------------
+   1. 顶部 HUD 主控栏
+   -------------------------------------------------------------------------- */
+.sp-hud-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  min-height: 48px;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.sp-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sp-title-group h1 {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--foreground);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.01em;
+}
+
+.sp-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+}
+
+.sp-badge.primary {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 25%, transparent);
+  font-weight: 600;
+}
+
+.sp-badge.amber {
+  background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
+  color: var(--warning, #d97706);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 30%, transparent);
+  font-weight: 600;
+}
+
+.sp-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 紧凑筛选统计条（替代原 9 张高占比 KPI 大卡） */
+.sp-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.sp-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.sp-stat-pill:hover {
+  border-color: var(--primary);
+  color: var(--foreground);
+}
+
+.sp-stat-pill.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.sp-stat-pill-label {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.sp-stat-pill-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.sp-stat-pill.is-active .sp-stat-pill-val {
+  color: var(--primary);
+}
+
+.sp-header-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.sp-header-quick-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+
+/* --------------------------------------------------------------------------
+   2. 统计指标卡网格
+   -------------------------------------------------------------------------- */
+.sp-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .sp-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .sp-stat-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+
+.sp-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  position: relative;
+  text-align: left;
+  min-width: 0;
+}
+
+.sp-stat-card:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 4%, var(--card));
+}
+
+.sp-stat-card.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.sp-stat-label {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-stat-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+/* --------------------------------------------------------------------------
+   3. 筛选工具栏
+   -------------------------------------------------------------------------- */
+.sp-filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   4. 批量操作工具条
+   -------------------------------------------------------------------------- */
+.sp-batch-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
+  border-radius: var(--radius-md, 8px);
+  flex-shrink: 0;
+  animation: sp-fade-in 0.15s ease-out;
+}
+
+@keyframes sp-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. SPU 卡片主从工作台 (Master-Detail SPU Cards)
+   -------------------------------------------------------------------------- */
+.sp-cards-container {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  padding-right: 4px;
+}
+
+.sp-spu-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  margin-bottom: 0;
+}
+
+.sp-spu-card.is-draft {
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 60%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning, #f59e0b) 25%, transparent);
+}
+
+.sp-spu-card.has-eliminated {
+  border-left: 3px solid var(--destructive, #ef4444);
+}
+
+.sp-spu-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--muted) 35%, var(--card));
+  border-bottom: 1px solid var(--border);
+  min-height: 56px;
+  box-sizing: border-box;
+}
+
+.sp-spu-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sp-spu-expand-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.sp-spu-expand-btn:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.sp-spu-poster-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  cursor: zoom-in;
+}
+
+.sp-spu-poster-wrap .sp-spu-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s ease;
+}
+
+.sp-spu-poster-wrap .sp-spu-poster-img[data-loaded="true"][data-instant="true"] {
+  transition: transform 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-spu-poster-wrap .sp-spu-poster-img {
+    transition-duration: 100ms, 0.2s;
+  }
+}
+
+.sp-spu-poster-wrap:hover .sp-spu-poster-img {
+  transform: scale(1.1);
+}
+
+.sp-spu-title-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sp-spu-code {
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--foreground);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-spu-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.sp-tag-pill {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sp-spu-header-stats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex-shrink: 0;
+  width: 240px;
+  padding: 0 14px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+.sp-stat-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.sp-stat-metric-label {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+.sp-stat-metric-val {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  color: var(--foreground);
+  line-height: 1;
+}
+
+.sp-spu-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sp-other-countries-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.sp-country-chip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 3px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  width: 104px;
+  height: 28px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.sp-country-chip.is-draft {
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 60%, var(--border));
+  background: color-mix(in srgb, var(--warning, #f59e0b) 10%, var(--muted));
+}
+
+.sp-country-chip-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, monospace);
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.sp-badge-obsolete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs, 4px);
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+  border: 1px solid color-mix(in srgb, var(--destructive) 25%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   6. 颜色明细子表格 (Color Detail Table)
+   -------------------------------------------------------------------------- */
+.sp-color-detail-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--card);
+}
+
+.sp-color-detail-table {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.sp-color-detail-table th {
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--muted) 60%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+.sp-color-detail-table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  vertical-align: middle;
+  box-sizing: border-box;
+  height: 44px;
+}
+
+.sp-color-detail-table tr:last-child td {
+  border-bottom: none;
+}
+
+.sp-color-tr:hover td {
+  background: color-mix(in srgb, var(--primary) 3%, var(--card));
+}
+
+.sp-color-tr.is-selected td {
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+
+.sp-color-tr.is-draft td {
+  background: color-mix(in srgb, var(--warning, #f59e0b) 6%, var(--card));
+}
+
+/* 保持操作列最小宽度与紧凑对齐，防止修改后出现“撤销”按钮导致换行或撑高行 */
+.sp-color-detail-table td:last-child,
+.sp-color-detail-table th:last-child {
+  width: 108px;
+  min-width: 108px;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   7. 底部浮动草稿操作坞
+   -------------------------------------------------------------------------- */
+.sp-floating-draft-dock {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--border);
+  min-width: 440px;
+  max-width: 90vw;
+  animation: sp-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sp-slide-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.sp-dock-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--foreground);
+}
+
+.sp-dock-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm, 6px);
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sp-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   8. 移动端与小屏视口自适应优化
+   -------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .style-position-page .sp-spu-card-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .style-position-page {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    gap: 8px;
+    padding-bottom: 6px;
+  }
+
+  .sp-hud-header {
+    padding: 8px 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .sp-stat-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+  }
+
+  .sp-stat-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sp-stat-card {
+    flex: 0 0 auto;
+    min-width: 108px;
+    padding: 6px 10px;
+    scroll-snap-align: start;
+  }
+
+  .sp-stat-value {
+    font-size: 15px;
+  }
+
+  .sp-filter-toolbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  html body .sp-cards-container {
+    overflow-x: hidden;
+    overflow-y: auto;
+    flex: 0 0 auto;
+    height: clamp(460px, 74dvh, 800px);
+    padding-right: 0;
+  }
+
+  html body .sp-spu-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  html body .style-position-page .sp-spu-card-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 10px;
+    min-height: 0;
+  }
+
+  html body .style-position-page .sp-spu-header-left {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  html body .style-position-page .sp-spu-poster-wrap {
+    width: 34px;
+    height: 34px;
+  }
+
+  html body .style-position-page .sp-spu-code {
+    font-size: 12.5px;
+  }
+
+  html body .style-position-page .sp-tag-pill {
+    font-size: 9.5px;
+    padding: 0 4px;
+  }
+
+  html body .style-position-page .sp-spu-title-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  html body .style-position-page .sp-spu-tags {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  html body .style-position-page .sp-spu-header-stats {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--radius-xs, 4px);
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11px;
+  }
+
+  html body .style-position-page .sp-spu-header-controls {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  html body .style-position-page .sp-other-countries-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  html body .style-position-page .sp-country-chip {
+    width: 100%;
+    min-width: 0;
+    height: 25px;
+    padding: 1px 2px;
+    font-size: 10.5px;
+    justify-content: space-between;
+  }
+
+  html body .sp-color-detail-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  html body .sp-color-detail-wrapper:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  html body .sp-color-detail-table {
+    min-width: 560px;
+    font-size: 11px;
+  }
+
+  html body .sp-color-detail-table th,
+  html body .sp-color-detail-table td {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+
+  html body .sp-color-detail-table td {
+    height: 36px;
+  }
+
+  html body .sp-color-detail-table th:nth-child(2),
+  html body .sp-color-detail-table td:nth-child(2) {
+    width: 132px;
+    min-width: 132px;
+  }
+
+  html body .sp-floating-draft-dock {
+    min-width: 0;
+    width: calc(100% - 24px);
+    max-width: calc(100% - 24px);
+    bottom: 12px;
+    padding: 8px 12px;
+  }
+}

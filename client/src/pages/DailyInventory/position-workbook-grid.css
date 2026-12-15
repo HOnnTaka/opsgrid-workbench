@@ -1,0 +1,257 @@
+.position-workbook-grid {
+  --pw-header: var(--primary);
+  --pw-header-text: var(--primary-foreground);
+  --pw-style-divider: color-mix(in srgb, var(--primary) 55%, var(--border));
+
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 360px;
+}
+
+.position-workbook-grid .ag-root-wrapper {
+  height: 100%;
+}
+
+.position-workbook-grid .ag-spanned-row > .ag-grid-pinned-left-cells {
+  overflow: visible;
+}
+
+.position-workbook-grid .ag-header-group-cell-label {
+  justify-content: center;
+}
+
+.position-workbook-grid .ag-header-cell-text {
+  white-space: nowrap;
+}
+
+.position-workbook-grid .ag-cell {
+  border-inline-end: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.position-workbook-grid .ag-cell:not(.ag-cell-inline-editing) {
+  user-select: none;
+}
+
+.position-workbook-grid .pw-style-start:not(.ag-row-first) .ag-cell,
+.position-workbook-grid .pw-image-start {
+  --pw-divider-shadow: inset 0 2px var(--pw-style-divider);
+}
+
+.position-workbook-grid .pw-draft-cell {
+  --pw-draft-shadow: inset 0 -2px var(--primary);
+}
+
+.position-workbook-grid .pw-style-start:not(.ag-row-first) .ag-cell,
+.position-workbook-grid .pw-image-start,
+.position-workbook-grid .pw-draft-cell {
+  box-shadow: var(--pw-divider-shadow, inset 0 0 transparent), var(--pw-draft-shadow, inset 0 0 transparent);
+}
+
+.position-workbook-grid .pw-row-selected .ag-cell {
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+
+.position-workbook-grid .pw-image-cell {
+  padding: 0;
+  justify-content: center;
+}
+
+.position-workbook-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.position-workbook-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: var(--radius-xs, 4px);
+}
+
+.position-workbook-selection {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.position-workbook-selection > span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0 solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.position-workbook-grid .pw-badge-cell {
+  justify-content: center;
+}
+
+.pw-cell-trigger {
+  width: 100%;
+  min-width: 46px;
+  max-width: 66px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.pw-cell-trigger:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 36%, transparent);
+}
+
+.pw-cell-trigger:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.pw-cell-trigger.pw-tier-trigger {
+  padding: 0;
+  background: transparent;
+}
+
+.pw-cell-trigger.pw-tier-trigger .spu-cmp-pos-badge.is-block,
+.pw-cell-trigger.pw-tier-trigger .spu-cmp-pos-none.is-block {
+  width: 100%;
+  transition: box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.pw-cell-trigger.pw-tier-trigger:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+.pw-cell-trigger.pw-tier-trigger:hover:not(:disabled) .spu-cmp-pos-badge.is-block {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 36%, transparent);
+}
+
+.pw-cell-trigger.pw-tier-trigger:hover:not(:disabled) .spu-cmp-pos-none.is-block {
+  background: color-mix(in srgb, var(--muted) 80%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+
+.pw-status-keep {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.pw-status-elim {
+  background: color-mix(in srgb, var(--destructive) 14%, transparent);
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+.pw-status-none {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.pw-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pw-popover-menu {
+  position: fixed;
+  z-index: 1300;
+  min-width: 148px;
+  max-width: 240px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 76%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-md);
+  padding: 5px;
+}
+
+.pw-popover-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pw-popover-menu button:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--popover-foreground);
+}
+
+.pw-popover-menu button.is-selected {
+  color: var(--primary);
+  font-weight: 600;
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+}
+
+.pw-popover-divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pw-popover-section-label {
+  padding: 2px 8px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+html[data-glass-mode="on"] .pw-popover-menu,
+html[data-glass-mode="on"] .pw-popover-menu.frosted-popover {
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border: 1px solid var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .pw-popover-menu .pw-popover-divider {
+  border-top-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .pw-popover-menu button.is-selected {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+@media (max-width: 768px) {
+  .position-workbook-grid {
+    flex: 0 0 auto;
+    height: clamp(460px, 74dvh, 800px);
+    font-size: 11px;
+  }
+}

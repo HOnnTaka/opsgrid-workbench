@@ -1,0 +1,384 @@
+.allocation-workbook-grid {
+  --aw-header: var(--primary);
+  --aw-header-text: var(--primary-foreground);
+  --aw-style-divider: color-mix(in srgb, var(--primary) 55%, var(--border));
+
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 360px;
+}
+
+.allocation-workbook-grid .ag-root-wrapper {
+  height: 100%;
+}
+
+.allocation-workbook-grid .ag-spanned-row > .ag-grid-pinned-left-cells {
+  overflow: visible;
+}
+
+.allocation-workbook-grid .ag-header-group-cell-label {
+  justify-content: center;
+}
+
+.allocation-workbook-grid .ag-header-cell-text {
+  white-space: nowrap;
+}
+
+.allocation-workbook-grid .ag-cell {
+  border-inline-end: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.allocation-workbook-grid .ag-row:not(.ag-header-row) > .ag-grid-pinned-left-cells {
+  background-color: var(--glass-sticky-bg, var(--card));
+  background-image: none;
+  box-shadow: 4px 0 12px -4px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.allocation-workbook-grid .ag-header-row > .ag-grid-pinned-left-cells {
+  box-shadow: 4px 0 12px -4px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.allocation-workbook-grid .ag-spanned-cell-wrapper {
+  background-color: var(--glass-sticky-bg, var(--card));
+}
+
+.allocation-workbook-grid .ag-cell:not(.ag-cell-inline-editing) {
+  user-select: none;
+}
+
+.allocation-workbook-grid .aw-style-start:not(.ag-row-first) .ag-cell,
+.allocation-workbook-grid .aw-image-start {
+  --aw-divider-shadow: inset 0 2px var(--aw-style-divider);
+}
+
+.allocation-workbook-grid .aw-draft-cell {
+  --aw-draft-shadow: inset 0 -2px var(--primary);
+}
+
+.allocation-workbook-grid .aw-style-start:not(.ag-row-first) .ag-cell,
+.allocation-workbook-grid .aw-image-start,
+.allocation-workbook-grid .aw-draft-cell {
+  box-shadow: var(--aw-divider-shadow, inset 0 0 transparent), var(--aw-draft-shadow, inset 0 0 transparent);
+}
+
+.allocation-workbook-grid .aw-row-highlighted .ag-cell {
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.allocation-workbook-grid .aw-thai-col {
+  background-color: color-mix(in srgb, var(--primary) 3%, transparent);
+}
+
+.allocation-workbook-grid .aw-ratio-cell {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  cursor: text;
+}
+
+.allocation-workbook-grid .aw-ratio-cell.aw-unconfirmed-cell {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.allocation-workbook-grid .aw-ratio-cell.aw-readonly-cell {
+  color: var(--muted-foreground);
+  cursor: default;
+}
+
+.allocation-workbook-grid .ag-cell.ag-cell-inline-editing {
+  padding: 0;
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+  border-radius: 0;
+}
+
+.allocation-workbook-grid .ag-cell.ag-cell-inline-editing .ag-cell-editor,
+.allocation-workbook-grid .ag-cell.ag-cell-inline-editing .ag-text-field,
+.allocation-workbook-grid .ag-cell.ag-cell-inline-editing .ag-wrapper {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+}
+
+.allocation-workbook-grid .ag-cell.ag-cell-inline-editing input.ag-input-field-input.ag-text-field-input {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0 var(--ag-cell-horizontal-padding, 8px);
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  text-align: right;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  line-height: inherit;
+}
+
+.aw-pos-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  white-space: nowrap;
+}
+
+.aw-pos-trigger:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 36%, transparent);
+}
+
+.aw-pos-trigger:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.aw-pos-trigger.aw-tier-trigger {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.aw-pos-trigger.aw-tier-trigger:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+.aw-pos-trigger.aw-tier-trigger .spu-cmp-pos-badge.is-block,
+.aw-pos-trigger.aw-tier-trigger .spu-cmp-pos-none.is-block {
+  transition: box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.aw-pos-trigger.aw-tier-trigger:hover:not(:disabled) .spu-cmp-pos-badge.is-block {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 36%, transparent);
+}
+
+.aw-pos-trigger.aw-tier-trigger:hover:not(:disabled) .spu-cmp-pos-none.is-block {
+  background: color-mix(in srgb, var(--muted) 80%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+
+.aw-status-keep {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.aw-status-elim {
+  background: color-mix(in srgb, var(--destructive) 14%, transparent);
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+.aw-status-none {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+/* 尺码数量标签与行内操作按钮：大小与边距向 .aw-pos-trigger 对齐 */
+.aw-size-trigger,
+.aw-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.aw-size-trigger {
+  font-weight: 600;
+  border: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.aw-action-btn {
+  font-weight: 500;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.aw-action-btn:disabled {
+  cursor: default;
+}
+
+.aw-action-btn--balance {
+  min-width: 46px;
+}
+
+.aw-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.aw-popover-menu {
+  position: fixed;
+  z-index: 1300;
+  min-width: 144px;
+  max-width: 240px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 76%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-md);
+  padding: 5px;
+}
+
+.aw-popover-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aw-popover-menu button:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--popover-foreground);
+}
+
+.aw-popover-menu button.is-selected {
+  color: var(--primary);
+  font-weight: 600;
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+}
+
+.aw-popover-divider {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.aw-popover-section-label {
+  padding: 2px 8px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+html[data-glass-mode="on"] .aw-popover-menu,
+html[data-glass-mode="on"] .aw-popover-menu.frosted-popover {
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border: 1px solid var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .aw-popover-menu .aw-popover-divider {
+  border-top-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .aw-popover-menu button.is-selected {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+.allocation-workbook-grid .aw-over-threshold {
+  background-color: color-mix(in srgb, var(--destructive) 10%, transparent);
+}
+
+.allocation-workbook-grid .aw-image-cell {
+  padding: 0;
+  justify-content: center;
+}
+
+.allocation-workbook-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.allocation-workbook-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: var(--radius-xs, 4px);
+}
+
+.allocation-workbook-selection {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.allocation-workbook-selection > span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0 solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.aw-size-detail-modal thead th {
+  background-color: var(--muted);
+}
+
+.aw-size-detail-modal th.aw-size-sticky-col {
+  background-color: var(--muted);
+  box-shadow: 2px 0 6px -2px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.aw-size-detail-modal td.aw-size-sticky-col {
+  background-color: var(--card);
+  box-shadow: 2px 0 6px -2px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+@media (max-width: 1023px) {
+  .allocation-workbook-grid {
+    flex: 0 0 auto;
+    height: clamp(460px, 72dvh, 780px);
+  }
+}
+
+@media (max-width: 768px) {
+  .allocation-workbook-grid {
+    font-size: 11px;
+  }
+}

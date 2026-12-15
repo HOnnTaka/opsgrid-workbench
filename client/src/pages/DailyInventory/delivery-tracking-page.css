@@ -1,0 +1,5855 @@
+/* 货期跟踪主页面样式（现代主题变量适配 + 独立纵向滚动容器 + 单行吸顶控台 + 款色双层大图卡 + 原看板卡 + 紧凑表格视图） */
+
+.lt-page-stage > .operational-page-panel.delivery-tracking-page-shell {
+  overflow: hidden;
+}
+
+.delivery-tracking-page {
+  --dt-bg: transparent;
+  --dt-surface: var(--card, #ffffff);
+  --dt-surface-2: var(--muted, #f8fafc);
+  --dt-surface-3: var(--secondary, #f1f5f9);
+  --dt-surface-glass: var(--card, #ffffff);
+  --dt-ink: var(--foreground, #0f172a);
+  --dt-ink-2: var(--muted-foreground, #475569);
+  --dt-muted: var(--muted-foreground, #94a3b8);
+  --dt-line: var(--border, #e2e8f0);
+  --dt-line-strong: var(--border-strong, #cbd5e1);
+  --dt-accent: var(--primary, #6462cc);
+  --dt-accent-soft: color-mix(in srgb, var(--primary, #6462cc) 12%, var(--card, #ffffff));
+  --dt-accent-border: color-mix(in srgb, var(--primary, #6462cc) 28%, transparent);
+  --dt-blue: var(--info, #0284c7);
+  --dt-blue-soft: color-mix(in srgb, var(--dt-blue) 12%, var(--card, #ffffff));
+  --dt-good: var(--success, #10b981);
+  --dt-good-soft: color-mix(in srgb, var(--dt-good) 12%, var(--card, #ffffff));
+  --dt-warn: var(--warning, #f59e0b);
+  --dt-warn-soft: color-mix(in srgb, var(--warning, #f59e0b) 12%, var(--card, #ffffff));
+  --dt-inprod: color-mix(in srgb, var(--dt-warn) 45%, var(--dt-ink-2));
+  --dt-danger: var(--destructive, #ef4444);
+  --dt-danger-soft: color-mix(in srgb, var(--destructive, #ef4444) 12%, var(--card, #ffffff));
+  --dt-shadow: var(--shadow-panel, 0 1px 3px 0 rgba(15, 23, 42, 0.05));
+  --dt-shadow-hover: var(--shadow-card-hover, 0 8px 20px -4px rgba(15, 23, 42, 0.08));
+  --dt-radius-card: var(--lt-radius-card, var(--radius-md, 12px));
+  --dt-radius-md: var(--lt-radius-sm, var(--radius-md, 8px));
+  --dt-radius-sm: var(--lt-radius-btn, var(--radius-sm, 6px));
+  --dt-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dt-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  /* 缺失态（无法计算/待核）的中性色：既不是"健康绿"，也不是"可信蓝" */
+  --dt-null: var(--dt-ink-2);
+  /* 页面内字号层级：辅助 10 / 标签 11 / 小值 12 / 密集值 13 / 主值 15；移动端压缩值仍用固定 px */
+  --dt-fs-aux: 10px;
+  --dt-fs-label: 11px;
+  --dt-fs-value-sm: 12px;
+  --dt-fs-value-dense: 13px;
+  --dt-fs-value: 15px;
+
+  position: relative;
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--dt-muted) 45%, transparent) transparent;
+  /* 原位展开/收起不应被浏览器滚动锚定改写滚动位置：
+     吸顶控台内的「更多筛选」面板以 in-flow 方式展开会抬高控台高度，
+     滚动锚定会据此自动补偿 scrollTop 并派发 scroll 事件，
+     被 handleContainerScroll 误判为用户向下滚动而立即收起面板。 */
+  overflow-anchor: none;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--dt-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 0 4px 32px 0;
+}
+
+.delivery-tracking-page::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.delivery-tracking-page::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dt-muted) 45%, transparent);
+}
+
+.delivery-tracking-page::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--dt-muted) 68%, transparent);
+}
+
+/* ─── 深色主题适配 (Dark Mode) ─── */
+.dark .delivery-tracking-page,
+html.dark .delivery-tracking-page {
+  --dt-bg: transparent;
+  --dt-surface: var(--card, #111827);
+  --dt-surface-2: var(--muted, #1e293b);
+  --dt-surface-3: var(--secondary, #1f2937);
+  --dt-surface-glass: var(--card, #111827);
+  --dt-ink: var(--foreground, #f8fafc);
+  --dt-ink-2: var(--muted-foreground, #94a3b8);
+  --dt-muted: var(--muted-foreground, #64748b);
+  --dt-line: var(--border, #1e293b);
+  --dt-line-strong: var(--border-strong, #334155);
+  --dt-accent: var(--primary, #818cf8);
+  --dt-accent-soft: color-mix(in srgb, var(--primary, #818cf8) 18%, var(--card, #111827));
+  --dt-accent-border: color-mix(in srgb, var(--primary, #818cf8) 36%, transparent);
+  --dt-blue: var(--info, #38bdf8);
+  --dt-blue-soft: color-mix(in srgb, var(--dt-blue) 16%, var(--card, #111827));
+  --dt-good: var(--success, #34d399);
+  --dt-good-soft: color-mix(in srgb, var(--dt-good) 16%, var(--card, #111827));
+  --dt-warn: var(--warning, #fbbf24);
+  --dt-warn-soft: color-mix(in srgb, var(--warning, #fbbf24) 16%, var(--card, #111827));
+  --dt-inprod: color-mix(in srgb, var(--dt-warn) 50%, var(--dt-ink-2));
+  --dt-danger: var(--destructive, #f87171);
+  --dt-danger-soft: color-mix(in srgb, var(--destructive, #f87171) 16%, var(--card, #111827));
+  --dt-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --dt-shadow-hover: 0 8px 22px -4px rgba(0, 0, 0, 0.55);
+}
+
+/* 主题圆角映射：与首页 SpuHierarchyPageNew 保持严格同步 */
+[data-theme-style="modern"] .delivery-tracking-page,
+.theme-modern .delivery-tracking-page,
+[data-theme-style="arc"] .delivery-tracking-page,
+.theme-arc .delivery-tracking-page {
+  --dt-radius-card: 12px;
+  --dt-radius-md: 8px;
+  --dt-radius-sm: 6px;
+}
+
+[data-theme-style="classic"] .delivery-tracking-page,
+.theme-classic .delivery-tracking-page {
+  --dt-radius-card: 2px;
+  --dt-radius-md: 2px;
+  --dt-radius-sm: 2px;
+}
+
+.delivery-tracking-page .mono {
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-tracking-page button,
+.delivery-tracking-page input,
+.delivery-tracking-page select {
+  font: inherit;
+  color: inherit;
+}
+
+.delivery-tracking-page button {
+  cursor: pointer;
+}
+
+.delivery-tracking-page button:focus-visible,
+.delivery-tracking-page input:focus-visible,
+.delivery-tracking-page select:focus-visible {
+  outline: 2px solid var(--dt-accent);
+  outline-offset: 2px;
+}
+
+/* ─── 单行吸顶搜索与筛选控台 (.spu-v2-sticky-bar.dt-console) ─── */
+.delivery-tracking-page .spu-v2-sticky-bar.dt-console {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 6px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.delivery-tracking-page .spu-v2-sticky-bar.dt-console.is-sticky {
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.06);
+  border-color: var(--dt-line-strong);
+}
+
+.dark .delivery-tracking-page .spu-v2-sticky-bar.dt-console.is-sticky,
+html.dark .delivery-tracking-page .spu-v2-sticky-bar.dt-console.is-sticky {
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  border-color: var(--dt-line-strong);
+}
+
+.delivery-tracking-page .dt-filter-main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .dt-filter-left-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.delivery-tracking-page .dt-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: auto;
+  flex: 1 1 165px;
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.delivery-tracking-page .dt-search-icon {
+  position: absolute;
+  left: 9px;
+  width: 14px;
+  height: 14px;
+  color: var(--dt-muted);
+  pointer-events: none;
+}
+
+.delivery-tracking-page .dt-search-input {
+  height: 30px;
+  padding-left: 28px;
+  padding-right: 26px;
+  font-size: 12px;
+  border-radius: var(--dt-radius-md);
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface);
+  color: var(--dt-ink);
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delivery-tracking-page .dt-search-input:focus {
+  outline: none;
+  border-color: var(--dt-accent);
+  box-shadow: 0 0 0 1px var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-search-clear {
+  position: absolute;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dt-surface-3);
+  color: var(--dt-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.delivery-tracking-page .dt-search-clear:hover {
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-summary-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--dt-ink-2);
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .dt-summary-compact span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.delivery-tracking-page .dt-summary-compact strong {
+  font-family: var(--dt-font-mono);
+  color: var(--dt-ink);
+  font-weight: 700;
+}
+
+.delivery-tracking-page .dt-filter-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.delivery-tracking-page .dt-tool-icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+}
+
+.delivery-tracking-page .dt-arrow-icon {
+  width: 13px;
+  height: 13px;
+  margin-left: 4px;
+  color: var(--dt-muted);
+}
+
+.delivery-tracking-page .dt-advanced-toggle {
+  height: 30px;
+  font-size: 12px;
+  position: relative;
+  cursor: pointer;
+}
+
+.delivery-tracking-page .dt-advanced-toggle[data-active="true"] {
+  border-color: var(--dt-accent);
+  color: var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-dot-badge {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dt-accent);
+  margin-left: 4px;
+}
+
+.delivery-tracking-page .dt-reset-btn {
+  height: 30px;
+  font-size: 12px;
+  color: var(--dt-ink-2);
+  cursor: pointer;
+}
+
+.delivery-tracking-page .dt-reset-btn:hover:not(:disabled) {
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-count-pill {
+  margin-left: 4px;
+  font-size: 10px;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: calc(var(--dt-radius-md) / 2);
+  background: var(--dt-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-filter-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--dt-line);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .dt-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .dt-filter-group-factory {
+  flex: 0 0 auto;
+}
+
+.delivery-tracking-page .dt-filter-group-category {
+  margin-left: 0;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+
+.delivery-tracking-page .dt-filter-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--dt-line);
+}
+
+.delivery-tracking-page .dt-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--dt-radius-sm);
+  font-size: 12px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 140ms ease;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-chip-btn.dt-chip-inactive {
+  background: transparent;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .dt-chip-btn.dt-chip-inactive:hover {
+  background: var(--dt-surface-2);
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-chip-btn.dt-chip-default-active {
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+  border-color: var(--dt-accent);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-chip-btn.dt-chip-active {
+  background: var(--dt-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-chip-count {
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-tracking-page .dt-chip-active .dt-chip-count {
+  opacity: 0.95;
+}
+
+.delivery-tracking-page .dt-mobile-filter-toggle,
+.delivery-tracking-page .dt-mobile-reset-btn {
+  display: none;
+}
+
+.delivery-tracking-page .dt-sort-wrap,
+.delivery-tracking-page .dt-filter-secondary-group {
+  display: contents;
+}
+
+.delivery-tracking-page .dt-advanced-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm);
+  margin-top: 2px;
+}
+
+.delivery-tracking-page .dt-advanced-panel.is-collapsed {
+  display: none;
+}
+
+.delivery-tracking-page .dt-advanced-panel.is-open {
+  display: flex;
+}
+
+.delivery-tracking-page .dt-filter-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.delivery-tracking-page .dt-filter-label {
+  flex: 0 0 56px;
+  padding-top: 3px;
+  color: var(--dt-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .spu-v2-toolbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.delivery-tracking-page .spu-v2-toolbar-left::-webkit-scrollbar {
+  display: none;
+}
+
+.delivery-tracking-page .spu-v2-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-search {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 210px;
+  min-width: 140px;
+  max-width: 240px;
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delivery-tracking-page .spu-v2-search:focus-within {
+  border-color: var(--dt-accent);
+  box-shadow: 0 0 0 1px var(--dt-accent);
+}
+
+.delivery-tracking-page .spu-v2-search .search-icon {
+  color: var(--dt-muted);
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .spu-v2-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: var(--dt-ink);
+  box-sizing: border-box;
+  box-shadow: none;
+}
+
+.delivery-tracking-page .spu-v2-search input::placeholder {
+  color: var(--dt-muted);
+}
+
+.delivery-tracking-page .spu-v2-search .clear-btn {
+  background: none;
+  border: none;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--dt-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .spu-v2-search .clear-btn:hover {
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .period-switch,
+.delivery-tracking-page .view-tabs,
+.delivery-tracking-page .style-presentation-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--dt-surface-3);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 2px;
+  gap: 2px;
+}
+
+.delivery-tracking-page .period-switch button,
+.delivery-tracking-page .view-tabs button,
+.delivery-tracking-page .style-presentation-switch button {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: var(--dt-radius-sm);
+  color: var(--dt-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.18s var(--dt-ease-out), color 0.18s var(--dt-ease-out), box-shadow 0.18s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .period-switch button:hover,
+.delivery-tracking-page .view-tabs button:hover,
+.delivery-tracking-page .style-presentation-switch button:hover {
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .period-switch button.is-active,
+.delivery-tracking-page .view-tabs button.is-active,
+.delivery-tracking-page .style-presentation-switch button.is-active {
+  background: var(--dt-surface);
+  color: var(--dt-accent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.delivery-tracking-page .dt-period-tabs {
+  height: 30px;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .dt-period-tabs button {
+  height: 24px;
+  padding: 0 8px;
+  line-height: 24px;
+}
+
+.delivery-tracking-page .dt-period-tabs .dt-tab-count {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 1.5px 6px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--dt-ink-2);
+  margin-left: 2px;
+}
+
+.delivery-tracking-page .dt-period-label-short {
+  display: none;
+}
+
+.delivery-tracking-page .dt-drawer-mobile-footer {
+  display: none;
+}
+
+.delivery-tracking-page .dt-period-tabs button.is-active .dt-tab-count {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--dt-accent);
+}
+
+.delivery-tracking-page .spu-v2-select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dt-ink-2);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delivery-tracking-page .spu-v2-select:hover {
+  border-color: var(--dt-line-strong);
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .spu-v2-select.is-filtered {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .spu-v2-reset-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface);
+  color: var(--dt-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-reset-filters-btn:hover {
+  background: var(--dt-surface-2);
+  border-color: var(--dt-line-strong);
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .spu-v2-reset-filters-btn.is-active {
+  color: var(--dt-accent);
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+}
+
+.delivery-tracking-page .telemetry-summary-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .telemetry-summary-compact strong {
+  color: var(--dt-ink);
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+/* ─── 4 张 PMC 核心数量 KPI 卡 (.kpi-grid / .dt-kpi) ─── */
+.delivery-tracking-page .kpi-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.delivery-tracking-page .kpi-cards-container {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 紧凑统计模式：压缩高度，极度节省垂直空间 */
+.delivery-tracking-page .kpi-grid.is-compact .kpi-cards-container {
+  display: grid;
+  grid-template-columns: minmax(0, 0.76fr) minmax(0, 0.94fr) minmax(0, 1.2fr) minmax(0, 1.1fr);
+  gap: 8px;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi {
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-height: 38px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .label,
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-issue-trigger {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .value {
+  margin-top: 0;
+  font-size: var(--dt-fs-value);
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 已知合计限定符：只在有缺失行时出现，单字符避免被 ellipsis 截掉 */
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-known-mark {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dt-ink-2);
+  margin-right: 1px;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-known-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-meta-row {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-progress-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-track {
+  display: none;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta {
+  margin-top: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  align-items: center;
+  font-size: var(--dt-fs-label);
+  min-width: 0;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta span,
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta strong {
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-deduction-row {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .dt-kpi {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-card);
+  padding: 12px 14px;
+  box-shadow: var(--dt-shadow);
+  transition: transform 0.2s var(--dt-ease-out), box-shadow 0.2s var(--dt-ease-out), border-color 0.2s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .dt-kpi:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--dt-shadow-hover);
+  border-color: var(--dt-line-strong);
+}
+
+.delivery-tracking-page .kpi-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.delivery-tracking-page .dt-kpi .label {
+  color: var(--dt-ink-2);
+  font-size: var(--dt-fs-label);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-kpi .value {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-kpi .unit-suffix {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dt-muted);
+  margin-left: 3px;
+}
+
+.delivery-tracking-page .kpi-issue-trigger {
+  border: 1px solid var(--dt-accent-border);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .kpi-issue-trigger:hover {
+  background: var(--dt-accent);
+  color: #ffffff;
+}
+
+/* ─── 进度条 ─── */
+.delivery-tracking-page .progress-track {
+  position: relative;
+  margin-top: 8px;
+  height: 6px;
+  background: var(--dt-surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .progress-bar {
+  height: 100%;
+  background: var(--dt-blue);
+  border-radius: 999px;
+  transition: width 0.35s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .progress-bar.dt-kpi-progress-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+.delivery-tracking-page .progress-bar.warn {
+  background: var(--dt-warn);
+}
+
+.delivery-tracking-page .progress-bar.good {
+  background: var(--dt-good);
+}
+
+.delivery-tracking-page .progress-bar.accent {
+  background: var(--dt-accent);
+}
+
+.delivery-tracking-page .progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--dt-ink-2);
+}
+
+/* ─── 专题胶囊栏 ─── */
+
+.delivery-tracking-page .dt-pill {
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface);
+  color: var(--dt-ink-2);
+  padding: 4px 10px;
+  height: 30px;
+  border-radius: var(--dt-radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .dt-pill:hover {
+  border-color: var(--dt-line-strong);
+  background: var(--dt-surface-2);
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-pill.is-active {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+  font-weight: 700;
+}
+
+.delivery-tracking-page .dt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface-2);
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-badge.good {
+  border-color: color-mix(in srgb, var(--dt-good) 30%, transparent);
+  background: var(--dt-good-soft);
+  color: var(--dt-good);
+}
+
+.delivery-tracking-page .dt-badge.warn {
+  border-color: color-mix(in srgb, var(--dt-warn) 30%, transparent);
+  background: var(--dt-warn-soft);
+  color: var(--dt-warn);
+}
+
+.delivery-tracking-page .dt-badge.danger {
+  border-color: color-mix(in srgb, var(--dt-danger) 30%, transparent);
+  background: var(--dt-danger-soft);
+  color: var(--dt-danger);
+}
+
+.delivery-tracking-page .dt-badge.blue {
+  border-color: color-mix(in srgb, var(--dt-blue) 30%, transparent);
+  background: var(--dt-blue-soft);
+  color: var(--dt-blue);
+}
+
+.delivery-tracking-page .dt-badge.accent {
+  border-color: var(--dt-accent-border);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+}
+
+/* ─── 主面板容器 (.dt-card) ─── */
+.delivery-tracking-page .dt-card {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-card);
+  box-shadow: var(--dt-shadow);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.delivery-tracking-page .card-head {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--dt-line);
+  background: var(--dt-surface-2);
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .card-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .card-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .card-head .sub {
+  color: var(--dt-ink-2);
+  font-size: 12px;
+}
+
+.delivery-tracking-page .card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .dt-head-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--dt-line);
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .card-head-right .dt-summary-compact {
+  gap: 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* ─── 表格视图 (.table-wrap / .dt-table) ─── */
+.delivery-tracking-page .table-wrap {
+  width: 100%;
+  min-height: 420px;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+  scrollbar-width: thin;
+}
+
+.delivery-tracking-page .dt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 1100px;
+}
+
+.delivery-tracking-page .dt-table th {
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th,
+.delivery-tracking-page .dt-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dt-line);
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-primary,
+.delivery-tracking-page .dt-table td.dt-col-primary {
+  min-width: 240px;
+  max-width: 320px;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-scale,
+.delivery-tracking-page .dt-table td.dt-col-scale {
+  min-width: 110px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-purchase,
+.delivery-tracking-page .dt-table td.dt-col-purchase {
+  min-width: 75px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-passed,
+.delivery-tracking-page .dt-table td.dt-col-passed {
+  min-width: 108px;
+  max-width: 150px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-received,
+.delivery-tracking-page .dt-table td.dt-col-received {
+  min-width: 118px;
+  max-width: 164px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-balance,
+.delivery-tracking-page .dt-table td.dt-col-balance {
+  min-width: 176px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-risk,
+.delivery-tracking-page .dt-table td.dt-col-risk {
+  min-width: 118px;
+}
+
+/* 风险徽章紧凑化：缩小字号与内边距，避免右侧被挤压换行 */
+.delivery-tracking-page .dt-col-risk .badge-stack {
+  gap: 3px;
+}
+
+.delivery-tracking-page .dt-col-risk .dt-badge {
+  padding: 1px 5px;
+  font-size: 10px;
+  border-radius: 4px;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-material,
+.delivery-tracking-page .dt-table td.dt-col-material {
+  min-width: 108px;
+}
+
+.delivery-tracking-page .dt-table th.dt-col-actions,
+.delivery-tracking-page .dt-table td.dt-col-actions {
+  width: 76px;
+  min-width: 72px;
+  max-width: 84px;
+  text-align: center;
+  white-space: nowrap;
+  padding: 6px 8px;
+}
+
+/* 操作列吸右：横向滚动时「展开 / 收起」始终可见，不被表格右缘切掉 */
+.delivery-tracking-page .dt-table td.dt-col-actions {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--dt-surface);
+  box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.28);
+}
+
+.delivery-tracking-page .dt-table th.dt-col-actions {
+  position: sticky;
+  right: 0;
+  z-index: 25;
+  background: var(--dt-surface-2);
+  box-shadow: inset 0 -1px 0 var(--dt-line), -8px 0 10px -8px rgba(15, 23, 42, 0.28);
+}
+
+.delivery-tracking-page .dt-table tr:hover td.dt-col-actions {
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .dt-table tr.is-selected td.dt-col-actions {
+  background: var(--dt-accent-soft);
+}
+
+.delivery-tracking-page .dt-table td.dt-expanded-cell {
+  padding: 0;
+  vertical-align: top;
+}
+
+.delivery-tracking-page .dt-table th {
+  position: sticky;
+  top: 0;
+  background: var(--dt-surface-2);
+  color: var(--dt-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 20;
+  box-shadow: inset 0 -1px 0 var(--dt-line), 0 2px 4px -1px rgba(0, 0, 0, 0.05);
+}
+
+.delivery-tracking-page .dt-table tr:hover td {
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .dt-table tr.is-selected td {
+  background: var(--dt-accent-soft);
+}
+
+.delivery-tracking-page .row-title {
+  font-weight: 700;
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .row-sub {
+  color: var(--dt-ink-2);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.delivery-tracking-page .pr-context {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  max-height: 22px;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.delivery-tracking-page .pr-context .dt-badge {
+  padding: 1px 5px;
+  font-size: 10.5px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 3px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+
+.delivery-tracking-page .pr-context .dt-badge.is-clickable {
+  flex-shrink: 0;
+  max-width: none;
+}
+
+/* 直接展示的生产状态徽章同样可悬浮查看全量状态分布 */
+.delivery-tracking-page .pr-context .dt-badge.dt-status-badge {
+  cursor: help;
+  user-select: none;
+  transition: filter 0.15s ease;
+}
+
+.delivery-tracking-page .pr-context .dt-badge.dt-status-badge:hover {
+  filter: brightness(0.96);
+}
+
+.delivery-tracking-page .dt-factory-more {
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .dt-factory-more:hover {
+  filter: brightness(0.95);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* 浮动工厂进度卡片 Popover（同步覆盖 .delivery-tracking-page Portal 容器规则，避免高度/滚动/层级泄漏） */
+.dt-factory-popover,
+.delivery-tracking-page.dt-factory-popover {
+  position: relative;
+  background: var(--dt-surface, var(--card));
+  border: 1px solid var(--dt-line-strong, var(--border));
+  box-shadow: var(--dt-shadow-hover);
+  border-radius: var(--dt-radius-md, 8px);
+  padding: 10px 12px;
+  width: max-content;
+  min-width: 260px;
+  max-width: 340px;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  z-index: 2147483647;
+  pointer-events: auto;
+  box-sizing: border-box;
+  color: var(--dt-ink, var(--foreground));
+}
+
+:root.dark .dt-factory-popover,
+.dark .dt-factory-popover,
+html.dark .dt-factory-popover,
+.dark .delivery-tracking-page.dt-factory-popover,
+html.dark .delivery-tracking-page.dt-factory-popover {
+  --dt-surface: var(--card);
+  --dt-surface-2: var(--muted);
+  --dt-surface-3: var(--secondary);
+  --dt-ink: var(--foreground);
+  --dt-ink-2: var(--muted-foreground);
+  --dt-muted: var(--muted-foreground);
+  --dt-line: var(--border);
+  --dt-line-strong: var(--border-strong);
+  background: var(--dt-surface, var(--card));
+  border-color: var(--dt-line-strong, var(--border));
+  color: var(--dt-ink, var(--foreground));
+  box-shadow: var(--dt-shadow-hover);
+}
+
+.dt-factory-popover-header,
+.dt-factory-popover-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--dt-ink-2, #64748b);
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--dt-line, #e2e8f0);
+}
+
+.dt-factory-popover-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dt-ink-3, #94a3b8);
+}
+
+.dt-factory-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  /* 悬窗展示全量工厂 / PO，数量多时内部滚动，不撑爆屏幕 */
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.dt-factory-popover-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dt-factory-item-top,
+.dt-factory-pop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.dt-factory-name,
+.dt-factory-pop-name {
+  font-weight: 600;
+  color: var(--dt-ink, #0f172a);
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-factory-nums,
+.dt-factory-pop-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--dt-ink-2, #64748b);
+  white-space: nowrap;
+}
+
+/* 全部 PO 采购明细：编号完整展示，不省略截断（超长时换行） */
+.dt-factory-popover.dt-po-dist-popover {
+  max-width: min(420px, calc(100vw - 24px));
+}
+
+.dt-po-dist-popover .dt-factory-name {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dt-po-dist-popover .dt-factory-nums {
+  flex-shrink: 0;
+}
+
+.dt-factory-pct,
+.dt-factory-pop-pct {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dt-blue, #0284c7);
+  white-space: nowrap;
+}
+
+.dt-factory-pop-track {
+  height: 4.5px;
+  background: var(--dt-surface-3, rgba(0, 0, 0, 0.08));
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dt-factory-pop-bar {
+  height: 100%;
+  background: var(--dt-blue, #0284c7);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.delivery-tracking-page .dt-table-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.delivery-tracking-page .dt-table-actions .mini-btn {
+  margin: 0;
+  padding: 2.5px 7px;
+  height: 22px;
+  line-height: 15px;
+  font-size: 11px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-nowrap-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+/* PR 行「分类 / 规模」下单时间：允许折成两行避免截断，紧凑行高避免抬升行高 */
+.delivery-tracking-page .dt-scale-order-date {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.2;
+  font-size: 10.5px;
+}
+
+.delivery-tracking-page .dt-ellipsis-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.delivery-tracking-page .badge-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.delivery-tracking-page .mini-btn {
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface);
+  color: var(--dt-ink-2);
+  border-radius: var(--dt-radius-sm);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .mini-btn:hover {
+  border-color: var(--dt-accent);
+  color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+}
+
+.delivery-tracking-page .mini-btn.is-active {
+  background: var(--dt-accent);
+  color: #ffffff;
+  border-color: var(--dt-accent);
+  box-shadow: 0 1px 3px rgba(0, 147, 175, 0.3);
+}
+
+.delivery-tracking-page .mini-btn.is-active:hover {
+  background: var(--dt-accent-hover, #007a93);
+  color: #ffffff;
+}
+
+/* ─── 模式一：款色大图卡 (.spu-v2-grid / .spu-v2-card) ─── */
+.delivery-tracking-page .spu-v2-grid {
+  display: grid;
+  /* 与首页对齐：最小卡宽 240px、列间距 18px，桌面端最多 5 列 */
+  grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 72px) / 5 - 1px)), 1fr));
+  gap: 14px 18px;
+  padding: 14px;
+  background: var(--dt-bg);
+}
+
+.delivery-tracking-page .spu-v2-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-card);
+  box-shadow: var(--dt-shadow);
+  overflow: hidden;
+  transition: transform 0.24s var(--dt-ease-out), box-shadow 0.24s var(--dt-ease-out), border-color 0.24s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .spu-v2-card-header-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metrics-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metrics-primary {
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dt-line) 75%, transparent);
+}
+
+.delivery-tracking-page .spu-v2-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  border-color: var(--dt-accent-border);
+}
+
+/* 展开态：横向紧凑仪表盘布局，大幅压缩垂直高度与空白浪费 */
+.delivery-tracking-page .spu-v2-card.is-expanded {
+  grid-column: 1 / -1;
+  height: auto;
+  border-color: var(--dt-accent);
+  box-shadow: 0 10px 28px -6px rgba(100, 98, 204, 0.16);
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded:hover {
+  transform: none;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-header-stage {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--dt-surface);
+  border-bottom: 1px solid var(--dt-line);
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster {
+  flex: 0 0 240px;
+  width: 240px;
+  height: 132px;
+  border-radius: var(--dt-radius-md);
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface);
+  box-sizing: border-box;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster .poster-top-overlay,
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster .poster-badges,
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster .poster-bottom-bar {
+  display: none;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  object-fit: cover;
+  background: transparent;
+  filter: none;
+  transition: transform 0.28s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster:hover img {
+  transform: scale(1.05);
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-body {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-expanded-stage-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* 1. 左侧款信息纵向列 */
+.delivery-tracking-page .spu-v2-expanded-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.delivery-tracking-page .spu-v2-expanded-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.delivery-tracking-page .spu-v2-expanded-date-line {
+  display: flex;
+  align-items: center;
+}
+
+.delivery-tracking-page .spu-v2-expanded-date-range {
+  font-size: 11px;
+  color: var(--dt-ink-2);
+  letter-spacing: -0.01em;
+}
+
+/* 需求 1：黄框处 badge 移动至 下单...承诺... 下方 */
+.delivery-tracking-page .spu-v2-expanded-risk-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+}
+
+.delivery-tracking-page .spu-v2-expanded-risk-badges .dt-badge {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm, 4px);
+}
+
+/* 需求 3：红框处对齐其内部卡片（指标卡片区） */
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-row-wrap {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-primary {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metric-box {
+  padding: 6px 12px;
+  min-width: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metric-box .m-label {
+  font-size: var(--dt-fs-label);
+  gap: 6px;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metric-box .m-val {
+  font-size: var(--dt-fs-value);
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-progress-col {
+  flex: 1 1 200px;
+  min-width: 180px;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-progress-col .progress-meta {
+  font-size: var(--dt-fs-aux);
+  line-height: 1.2;
+}
+
+/* 生产待分配行右侧「可分配 / 占用」在展开态窄列内整体换行，避免数字被拆散；仅作用于该行 */
+.delivery-tracking-page .spu-v2-progress-col .progress-meta.dt-progress-awaiting {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+
+.delivery-tracking-page .spu-v2-progress-col .progress-meta.dt-progress-awaiting>span {
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-secondary {
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 6px 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .sec-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .sec-item .s-label {
+  font-size: var(--dt-fs-aux);
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .sec-item .s-val {
+  font-size: var(--dt-fs-value-sm);
+  margin-top: 1px;
+}
+
+/* 需求 2：绿框按钮移动至最右侧 换行 并删除“下钻”按钮 */
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-expanded-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-expanded-actions-col .mini-btn {
+  white-space: nowrap;
+  min-width: 68px;
+  text-align: center;
+  justify-content: center;
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: var(--dt-radius-sm, 4px);
+}
+
+.delivery-tracking-page .spu-v2-card-poster {
+  position: relative;
+  width: 100%;
+  height: 144px;
+  background: var(--dt-surface-2);
+  border-bottom: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-card, 12px) var(--dt-radius-card, 12px) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-card-poster .spu-lazy-img-slot {
+  width: 100%;
+  height: 100%;
+}
+
+.delivery-tracking-page .spu-v2-card-poster img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  display: block;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: inherit;
+  background: transparent;
+  filter: none;
+  transition: transform 0.2s ease, opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.delivery-tracking-page .spu-v2-card-poster img[data-instant="true"] {
+  transition: transform 0.2s ease;
+}
+
+.delivery-tracking-page .spu-v2-card:hover .spu-v2-card-poster img {
+  transform: scale(1.04);
+}
+
+.delivery-tracking-page .poster-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--dt-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.delivery-tracking-page .poster-top-overlay {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 2;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .poster-category-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+  pointer-events: none;
+}
+
+.delivery-tracking-page .poster-top-overlay .poster-category-tag,
+.delivery-tracking-page .poster-category-tag {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  background: rgba(35, 42, 54, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm, 4px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  max-width: 140px;
+  pointer-events: auto;
+}
+
+.delivery-tracking-page .spu-v2-expanded-cat-badge {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.delivery-tracking-page .poster-top-overlay .poster-badges,
+.delivery-tracking-page .poster-badges {
+  position: static;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 4px;
+  justify-content: flex-end;
+  align-items: center;
+  flex: 0 0 auto;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+.delivery-tracking-page .poster-badges .badge-stack {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .poster-badges .dt-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .poster-bottom-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 10px 6px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.62) 48%, rgba(15, 23, 42, 0.82) 100%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.delivery-tracking-page .spu-v2-code {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--dt-ink);
+  letter-spacing: -0.01em;
+}
+
+.delivery-tracking-page .poster-bottom-bar .spu-v2-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.delivery-tracking-page .poster-bottom-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .poster-bottom-bar .spu-v2-factory-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .spu-v2-factory-sub {
+  font-size: 11px;
+  color: var(--dt-ink-2);
+  font-weight: 500;
+}
+
+.delivery-tracking-page .spu-v2-card-body {
+  padding: 10px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+}
+
+.delivery-tracking-page .spu-v2-metrics-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.delivery-tracking-page .spu-v2-metric-box {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .spu-v2-metric-box .m-label {
+  font-size: var(--dt-fs-label);
+  color: var(--dt-ink-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-metric-box .m-label span {
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-metric-box .m-val {
+  font-size: var(--dt-fs-value);
+  font-weight: 800;
+  color: var(--dt-ink);
+  margin-top: 2px;
+}
+
+.delivery-tracking-page .spu-v2-metrics-secondary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px 0 2px;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--dt-line) 75%, transparent);
+  min-height: 36px;
+  box-sizing: border-box;
+  align-items: center;
+}
+
+.delivery-tracking-page .sec-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.delivery-tracking-page .sec-item .s-label {
+  font-size: var(--dt-fs-aux);
+  color: var(--dt-muted);
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+
+.delivery-tracking-page .sec-item .s-val {
+  font-size: var(--dt-fs-value-sm);
+  font-weight: 700;
+  color: var(--dt-ink);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--dt-line);
+  font-size: 10px;
+  color: var(--dt-ink-2);
+  margin-top: auto;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-card-footer>span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* 下单/承诺时间双行展示，避免单行截断；两行总高（约 21px）不超过页脚按钮（约 24px），不抬升卡片高度 */
+.delivery-tracking-page .spu-v2-card-footer>.dt-card-date-range {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.05;
+  white-space: normal;
+}
+
+.delivery-tracking-page .dt-card-date-range .dt-card-date-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .spu-v2-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .mini-btn.expand-trigger-btn {
+  background: var(--dt-accent);
+  color: var(--primary-foreground, #ffffff);
+  border-color: var(--dt-accent);
+  font-weight: 700;
+}
+
+.delivery-tracking-page .mini-btn.expand-trigger-btn:hover {
+  background: var(--arc-color-primary-hover, color-mix(in srgb, var(--dt-accent) 86%, #000000));
+  color: var(--primary-foreground, #ffffff);
+  border-color: var(--arc-color-primary-hover, color-mix(in srgb, var(--dt-accent) 86%, #000000));
+}
+
+.delivery-tracking-page .sgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  font-size: var(--dt-fs-label);
+}
+
+.delivery-tracking-page .sgrid.sgrid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.delivery-tracking-page .sg-l {
+  color: var(--dt-muted);
+}
+
+.delivery-tracking-page .sg-v {
+  font-weight: 700;
+  font-size: var(--dt-fs-value-dense);
+  margin-top: 1px;
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .sbar {
+  margin-top: 6px;
+}
+
+.delivery-tracking-page .sbar-h {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--dt-ink-2);
+  margin-bottom: 3px;
+}
+
+.delivery-tracking-page .sbar-t {
+  height: 6px;
+  background: var(--dt-surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .sbar-f {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .lobar {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--dt-radius-sm);
+  font-size: 11px;
+  background: var(--dt-warn-soft);
+  border: 1px solid color-mix(in srgb, var(--dt-warn) 30%, transparent);
+  color: var(--dt-warn);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .lobar.bad {
+  background: var(--dt-danger-soft);
+  border-color: color-mix(in srgb, var(--dt-danger) 30%, transparent);
+  color: var(--dt-danger);
+}
+
+.delivery-tracking-page .stags {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.delivery-tracking-page .stag {
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ─── 展开态：颜色大图子卡片 (.color-cards-grid / .color-sub-card) 与尺码 SKU 明细表 ─── */
+.delivery-tracking-page .dt-table td.dt-expanded-cell {
+  padding: 0;
+  max-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .spu-expanded-detail-section {
+  border-top: 1px solid var(--dt-line);
+  background: var(--dt-surface-2);
+  padding: 10px 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  animation: dtExpandSlideDown 0.26s var(--dt-ease-out);
+}
+
+@keyframes dtExpandSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.delivery-tracking-page .expanded-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .expanded-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 展开内双栏布局（对齐首页图2：左侧色卡导轨+SKU表，右侧颜色/尺码分布图） */
+.delivery-tracking-page .dt-style-expanded-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.delivery-tracking-page .dt-style-expanded-left {
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .dt-style-expanded-right {
+  flex: 0 0 312px;
+  width: 312px;
+  min-width: 0;
+  min-height: 360px;
+  position: relative;
+}
+
+.delivery-tracking-page .dt-style-expanded-right-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.delivery-tracking-page .spu-color-cards-container,
+.delivery-tracking-page .sub-style-rail-container,
+.delivery-tracking-page .sub-pr-rail-container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.delivery-tracking-page .color-cards-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 8px;
+  padding: 2px 2px 6px;
+  margin-bottom: 2px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.delivery-tracking-page .color-sub-card {
+  flex: 0 0 304px;
+  min-width: 304px;
+  max-width: 304px;
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.2s var(--dt-ease-out), box-shadow 0.2s var(--dt-ease-out), border-color 0.2s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .color-sub-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--dt-shadow-hover);
+  border-color: var(--dt-accent-border);
+}
+
+.delivery-tracking-page .color-sub-card.is-selected {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  box-shadow: 0 0 0 2px var(--dt-accent-border);
+}
+
+.delivery-tracking-page .color-sub-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 48px;
+  min-height: 48px;
+}
+
+.delivery-tracking-page .color-sub-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .color-sub-thumb.is-zoomable {
+  cursor: zoom-in;
+}
+
+.delivery-tracking-page .color-sub-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  object-fit: cover;
+  background: transparent;
+  filter: none;
+  transition: transform 0.28s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .color-sub-card:hover .color-sub-thumb img {
+  transform: scale(1.08);
+}
+
+.delivery-tracking-page .color-sub-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.delivery-tracking-page .color-sub-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .color-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1px solid var(--dt-line-strong);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .color-sub-meta {
+  font-size: 10.5px;
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .color-sub-metrics {
+  display: grid;
+  grid-template-columns: minmax(34px, 0.72fr) minmax(52px, 1.05fr) minmax(38px, 0.8fr) minmax(52px, 1.05fr) minmax(62px, 1.25fr);
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--dt-line);
+  font-size: 11px;
+  text-align: center;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .color-sub-metrics .cm-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .color-sub-metrics .cm-l {
+  font-size: 10px;
+  color: var(--dt-muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .color-sub-metrics .cm-v {
+  font-weight: 700;
+  color: var(--dt-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* ─── 款内展开 SKU 列表单层滚动容器（保留唯一纵向滚动区，表头吸顶） ─── */
+.delivery-tracking-page .dt-style-sku-table-scroll-container {
+  width: 100%;
+  max-height: min(60vh, 520px);
+  min-height: 220px;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface);
+  position: relative;
+  scrollbar-width: thin;
+  box-shadow: var(--dt-shadow);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container::-webkit-scrollbar-track {
+  background: var(--dt-surface-2, transparent);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container::-webkit-scrollbar-thumb {
+  background: var(--dt-line-strong, #cbd5e1);
+  border-radius: 3px;
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: var(--dt-muted, #94a3b8);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table-wrap {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--dt-surface-2);
+  box-shadow: 0 1px 0 var(--dt-line);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table {
+  min-width: 980px;
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table th,
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table td {
+  padding: 7px 8px;
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--dt-surface);
+  box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.28);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table thead th:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 7;
+  background: var(--dt-surface-2);
+  box-shadow: inset 0 -1px 0 var(--dt-line), -8px 0 10px -8px rgba(15, 23, 42, 0.28);
+}
+
+.delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table tr:hover td:last-child {
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .sku-badge-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .sku-recv-progress-cell,
+.delivery-tracking-page .sku-dates-cell {
+  white-space: nowrap;
+}
+
+/* ─── 尺码 SKU 明细表 (.spu-v2-detail-table) ─── */
+.delivery-tracking-page .spu-v2-detail-table-wrap {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  overflow-x: auto;
+}
+
+.delivery-tracking-page .spu-v2-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 780px;
+}
+
+.delivery-tracking-page .spu-v2-detail-table th,
+.delivery-tracking-page .spu-v2-detail-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dt-line);
+  text-align: left;
+  font-size: 11.5px;
+  vertical-align: top;
+}
+
+.delivery-tracking-page .spu-v2-detail-table th {
+  background: var(--dt-surface-2);
+  color: var(--dt-ink-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .spu-v2-detail-table tr:hover td {
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .quote-box {
+  padding: 7px 10px;
+  border-left: 3px solid var(--dt-accent);
+  background: var(--dt-surface-2);
+  border-radius: 0 var(--dt-radius-sm) var(--dt-radius-sm) 0;
+  color: var(--dt-ink-2);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+/* ─── 侧边抽屉 (.dt-drawer) ─── */
+.delivery-tracking-page.dt-drawer-portal-root {
+  display: contents;
+}
+
+.delivery-tracking-page .dt-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1009;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.delivery-tracking-page .dt-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 94vw);
+  z-index: 1010;
+  background: var(--dt-surface);
+  border-left: 1px solid var(--dt-line);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.2);
+  padding: 16px;
+  overflow-y: auto;
+  animation: dtDrawerSlideIn 0.24s var(--dt-ease-out);
+}
+
+@keyframes dtDrawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.delivery-tracking-page .drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--dt-line);
+  margin-bottom: 12px;
+}
+
+.delivery-tracking-page .dt-drawer .drawer-head {
+  position: sticky;
+  top: -16px;
+  background: var(--dt-surface);
+  z-index: 10;
+  margin: -16px -16px 12px -16px;
+  padding: 16px 16px 10px 16px;
+  border-bottom: 1px solid var(--dt-line);
+}
+
+.delivery-tracking-page .drawer-head-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.delivery-tracking-page .dt-drawer .drawer-head-info .dt-drawer-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.delivery-tracking-page .drawer-head-info .row-sub {
+  word-break: break-all;
+  white-space: normal;
+  line-height: 1.45;
+}
+
+.delivery-tracking-page .drawer-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.delivery-tracking-page .dt-drawer .drawer-head-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.delivery-tracking-page .dt-drawer-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  flex-shrink: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .dt-drawer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.delivery-tracking-page .dt-drawer-thumb.dt-drawer-noimg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dt-muted);
+  font-size: 11px;
+}
+
+.delivery-tracking-page .dt-drawer-progress-box {
+  padding: 10px 12px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+}
+
+/* ─── 侧边抽屉内部表格自适应与防遮挡 ─── */
+.delivery-tracking-page .dt-drawer .spu-v2-detail-table-wrap {
+  overflow-x: hidden;
+}
+
+.delivery-tracking-page .dt-drawer .spu-v2-detail-table {
+  min-width: 100%;
+  width: 100%;
+}
+
+.delivery-tracking-page .dt-drawer .spu-v2-detail-table th:last-child,
+.delivery-tracking-page .dt-drawer .spu-v2-detail-table td:last-child {
+  position: static;
+  box-shadow: none;
+  background: transparent;
+}
+
+.delivery-tracking-page .dt-drawer-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* 30/48/22 的列宽只属于 3 列 PMC 原始字段表；5 列待核明细表回到均分 */
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw th:nth-child(1),
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw td:nth-child(1) {
+  width: 30%;
+}
+
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw th:nth-child(2),
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw td:nth-child(2) {
+  width: 48%;
+}
+
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw th:nth-child(3),
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw td:nth-child(3) {
+  width: 22%;
+  text-align: right;
+}
+
+.delivery-tracking-page .dt-drawer-table.is-pmc-raw td:nth-child(3) .dt-badge {
+  display: inline-block;
+}
+
+.delivery-tracking-page .dt-quick-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* 抽屉翻页下拉：桌面与翻行按钮同行，窄屏由 768px 媒体查询改为独占一行 */
+.delivery-tracking-page .dt-drawer-po-nav .spu-v2-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ─── 抽屉信息分层：结论块 / 参照块 / 证据块 ───
+   抽屉内的 .mini-card 此前没有任何样式规则，多个区块只靠标题文字区分，
+   在手机上等同于一段平铺文本。这里补齐卡片外观并建立三级权重。 */
+.delivery-tracking-page .dt-drawer .mini-card {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 10px 12px;
+  box-shadow: var(--dt-shadow);
+}
+
+.delivery-tracking-page .dt-drawer .mini-card > h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--dt-ink-2);
+}
+
+/* 参照块：SKU 池是"别人有多少"，不是本单结论，整体降级 */
+.delivery-tracking-page .dt-drawer .mini-card.dt-pool-card {
+  border-style: dashed;
+}
+
+.delivery-tracking-page .dt-drawer .mini-card.dt-pool-card > h3 {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dt-muted);
+}
+
+/* 结论块：本单净值，抽屉里唯一天天要看的数 */
+.delivery-tracking-page .dt-drawer .mini-card.dt-net-card {
+  border-left: 3px solid var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-drawer .mini-card.dt-net-card .sg-v {
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+/* 证据块：FIFO 溯源与 PMC 原始字段，保持可读但退到第三层 */
+.delivery-tracking-page .dt-drawer .mini-card.dt-evidence-card > h3 {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dt-muted);
+}
+
+/* 抽屉切换条是控件不是内容卡：去掉卡片外观，只留分隔线 */
+.delivery-tracking-page .dt-drawer .mini-card.dt-drawer-control {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--dt-line);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 8px;
+}
+
+/* 专题面板（抽屉外的 8 个 topic）：此前 .mini-card 完全没有样式，标题与说明同级 */
+.delivery-tracking-page .topic-panel {
+  padding: 10px 12px 12px;
+}
+
+.delivery-tracking-page .topic-panel .split-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delivery-tracking-page .topic-panel .mini-card {
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 8px 10px;
+}
+
+.delivery-tracking-page .topic-panel .mini-card h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--dt-ink-2);
+}
+
+/* 采购源行 ID 是内部标识，降到第三层，不与业务单号抢视觉权重 */
+.delivery-tracking-page .dt-drawer .dt-badge.dt-source-row-id {
+  color: var(--dt-muted);
+}
+
+/* 数量呈现：真零、缺失、真实值必须一眼可分 */
+.delivery-tracking-page .dt-qty.is-zero {
+  color: var(--dt-muted);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-qty.is-unknown {
+  color: var(--dt-warn);
+  font-weight: 700;
+}
+
+/* ─── PR 与工厂展开：款卡片流与 PR 订单卡片 ─── */
+.delivery-tracking-page .expanded-sub-headline {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dt-ink-2);
+  margin: 6px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.delivery-tracking-page .factory-submode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--dt-surface-3);
+  padding: 3px;
+  border-radius: var(--dt-radius-md);
+}
+
+.delivery-tracking-page .factory-submode-tabs button.is-active {
+  background: var(--dt-surface);
+  color: var(--dt-accent);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.delivery-tracking-page .sub-style-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* ─── 款式卡片展示：单行横滑导轨流 (.is-rail) 与多行平铺网格 (.is-grid) ─── */
+.delivery-tracking-page .sub-style-layout-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--dt-surface-3);
+  padding: 2px;
+  border-radius: var(--dt-radius-md);
+}
+
+.delivery-tracking-page .layout-pill-btn {
+  border: none;
+  background: transparent;
+  color: var(--dt-ink-2);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--dt-radius-sm);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .layout-pill-btn:hover {
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .layout-pill-btn.is-active {
+  background: var(--dt-surface);
+  color: var(--dt-accent);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.delivery-tracking-page .expanded-sub-headline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .sub-style-cards-grid.is-rail,
+.delivery-tracking-page .sub-pr-cards-grid.is-rail {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 8px;
+  padding: 2px 2px 6px;
+  margin-bottom: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.delivery-tracking-page .sub-style-cards-grid.is-rail .mini-style-card {
+  flex: 0 0 304px;
+  min-width: 304px;
+  max-width: 304px;
+}
+
+.delivery-tracking-page .sub-pr-cards-grid.is-rail .mini-pr-card {
+  flex: 0 0 304px;
+  min-width: 304px;
+  max-width: 304px;
+}
+
+/* ─── 卡片内双轨进度条 (原两行双轨，兼容保留) ─── */
+.delivery-tracking-page .mini-card-progress-section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 0;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  box-sizing: border-box;
+}
+
+/* ─── 子卡片单行分段全链路进度条 (收货 / 合格待分配 / 生产中 互补铺满下单总量) ─── */
+.delivery-tracking-page .mini-card-progress-section.is-pipeline {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm, 4px);
+  box-sizing: border-box;
+  height: auto;
+  min-height: 28px;
+}
+
+.delivery-tracking-page .mini-prog-pipeline-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.15;
+  flex-wrap: nowrap;
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-dot.recv-dot {
+  background: var(--dt-blue);
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-dot.warn-dot {
+  background: var(--dt-warn);
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-dot.pass-dot {
+  background: var(--dt-good);
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-dot.inprod-dot {
+  background: var(--dt-inprod);
+}
+
+.delivery-tracking-page .mini-prog-pipeline-item .prog-title {
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .mini-prog-segmented-track {
+  display: flex;
+  align-items: stretch;
+  height: 6px;
+  width: 100%;
+  background: var(--dt-surface-3, rgba(0, 0, 0, 0.08));
+  border-radius: 9999px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .mini-prog-seg {
+  height: 100%;
+  flex: 0 0 auto;
+  min-width: 0;
+  transition: width 0.3s ease;
+}
+
+.delivery-tracking-page .mini-prog-seg.recv-seg {
+  background: var(--dt-blue);
+}
+
+.delivery-tracking-page .mini-prog-seg.recv-seg.is-warn {
+  background: var(--dt-warn);
+}
+
+.delivery-tracking-page .mini-prog-seg.pass-seg {
+  background: var(--dt-good);
+}
+
+.delivery-tracking-page .mini-prog-seg.inprod-seg {
+  background: color-mix(in srgb, var(--dt-inprod) 52%, var(--dt-surface-3));
+}
+
+/* ─── 可直接点击展开的表格行与无损跳转高亮动画 ─── */
+.delivery-tracking-page .dt-table tr.is-clickable-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.delivery-tracking-page .dt-table tr.is-clickable-row:hover td {
+  background-color: var(--dt-surface-2);
+}
+
+@keyframes dt-jump-pulse {
+  0% {
+    background-color: rgba(249, 115, 22, 0.22);
+  }
+
+  50% {
+    background-color: rgba(249, 115, 22, 0.12);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+.delivery-tracking-page .dt-table tr.is-highlighted-jump td {
+  animation: dt-jump-pulse 2s ease-out;
+}
+
+.delivery-tracking-page .mini-style-card.is-highlighted-jump,
+.delivery-tracking-page .mini-pr-card.is-highlighted-jump {
+  animation: dt-jump-pulse 2s ease-out;
+  box-shadow: 0 0 0 2px var(--dt-accent);
+}
+
+.delivery-tracking-page .mini-style-card {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.2s var(--dt-ease-out), box-shadow 0.2s var(--dt-ease-out), border-color 0.2s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .mini-style-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--dt-shadow-hover);
+  border-color: var(--dt-accent-border);
+}
+
+.delivery-tracking-page .mini-style-card.is-selected {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  box-shadow: 0 0 0 2px var(--dt-accent-border);
+}
+
+.delivery-tracking-page .mini-style-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.delivery-tracking-page .mini-style-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  font-size: 11px;
+  color: var(--dt-muted);
+}
+
+.delivery-tracking-page .mini-style-thumb.is-zoomable {
+  cursor: zoom-in;
+}
+
+.delivery-tracking-page .mini-style-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  object-fit: cover;
+  background: transparent;
+}
+
+.delivery-tracking-page .color-sub-thumb.is-fallback,
+.delivery-tracking-page .mini-style-thumb.is-fallback {
+  background: var(--dt-surface-2);
+  color: var(--dt-muted);
+  padding: 3px;
+  cursor: default;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.delivery-tracking-page .dt-thumb-fallback-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  max-width: 100%;
+  line-height: 1.2;
+}
+
+.delivery-tracking-page .mini-style-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.delivery-tracking-page .mini-style-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.delivery-tracking-page .mini-style-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .mini-style-title-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.delivery-tracking-page .mini-style-title-badges .badge-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .mini-style-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* 款卡片与 PR 小卡片徽章统一规范：精密居中与抗截断防线 */
+.delivery-tracking-page .mini-style-card .dt-badge,
+.delivery-tracking-page .mini-pr-card .dt-badge {
+  font-size: 10.5px;
+  line-height: 14px;
+  padding: 1px 6px;
+  height: 18px;
+  border-radius: var(--dt-radius-sm, 4px);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.delivery-tracking-page .mini-style-metrics {
+  display: grid;
+  grid-template-columns: minmax(44px, 0.92fr) minmax(52px, 1.04fr) minmax(44px, 0.92fr) minmax(48px, 0.98fr) minmax(58px, 1.14fr);
+  gap: 2px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--dt-line);
+  text-align: center;
+  align-items: center;
+  min-height: 36px;
+  height: auto;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .mini-style-metrics .ms-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .mini-style-metrics .ms-l {
+  font-size: 10px;
+  color: var(--dt-muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .mini-style-metrics .ms-v {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .mini-style-footer {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.delivery-tracking-page .mini-style-footer .badge-stack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* ─── 表行内联微图表融合 (Factory / PR / Style / SKU Rows) ─── */
+.delivery-tracking-page .dt-row-title-with-thumb {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.delivery-tracking-page .dt-row-style-thumb,
+.delivery-tracking-page .sku-row-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--dt-radius-sm);
+  border: 1px solid var(--dt-line);
+  background: var(--dt-surface);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+}
+
+.delivery-tracking-page .sku-row-thumb {
+  width: 30px;
+  height: 30px;
+}
+
+.delivery-tracking-page .dt-row-style-thumb img,
+.delivery-tracking-page .sku-row-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  padding: 0;
+}
+
+.delivery-tracking-page .dt-cell-chart-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 88px;
+}
+
+.delivery-tracking-page .dt-table .dt-cell-chart-box {
+  min-height: 48px;
+}
+
+.delivery-tracking-page .dt-cell-chart-box.dt-cell-empty {
+  justify-content: center;
+  min-height: 22px;
+}
+
+.delivery-tracking-page .dt-table .dt-cell-chart-box.dt-cell-empty {
+  min-height: 48px;
+}
+
+.delivery-tracking-page .dt-cell-head-cluster {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .dt-status-inline {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dt-muted);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-deduction-inline {
+  color: var(--dt-warn);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.delivery-tracking-page .dt-cell-subline-spacer {
+  visibility: hidden;
+  user-select: none;
+}
+
+.delivery-tracking-page .dt-table .dt-cell-subline {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+.delivery-tracking-page .dt-table .dt-inline-track {
+  margin-top: auto;
+}
+
+.delivery-tracking-page .dt-cell-compact-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-cell-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-cell-chart-head>strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-cell-chart-head .dt-cell-chart-pct,
+.delivery-tracking-page .dt-cell-chart-head .row-sub,
+.delivery-tracking-page .dt-cell-chart-head .dt-status-text {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-cell-chart-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .dt-inline-track {
+  height: 4px;
+  width: 100%;
+  background: var(--dt-surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+}
+
+.delivery-tracking-page .dt-inline-track.dt-awaiting-stacked-track {
+  position: relative;
+}
+
+.delivery-tracking-page .dt-inline-bar {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.delivery-tracking-page .dt-inline-bar.dt-awaiting-passed-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+.delivery-tracking-page .dt-inline-bar.pass-bar {
+  background: var(--dt-good);
+}
+
+.delivery-tracking-page .dt-inline-bar.recv-bar {
+  background: var(--dt-blue);
+}
+
+.delivery-tracking-page .dt-inline-bar.warn-bar {
+  background: var(--dt-warn);
+}
+
+/* 生产状态分布条（状态悬窗内使用，与状态徽章同色系） */
+.delivery-tracking-page .dt-inline-bar.dt-status-bar {
+  background: var(--dt-blue);
+  opacity: 0.75;
+}
+
+.delivery-tracking-page .dt-inline-bar.transit-bar {
+  background: var(--dt-warn);
+}
+
+.delivery-tracking-page .dt-inline-bar.mat-bar {
+  background: var(--dt-accent);
+}
+
+/* SKU 明细行内联微图 */
+.delivery-tracking-page .sku-cell-id-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* SKU 明细行 PR / PO / 工厂单元格布局与 PO 条数徽章 */
+.delivery-tracking-page .sku-cell-pr-po-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.delivery-tracking-page .sku-cell-pr-po-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.delivery-tracking-page .dt-po-count-badge {
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  font-size: 11px;
+  line-height: 15px;
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm, 4px);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.delivery-tracking-page .dt-po-count-badge:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.92);
+}
+
+.delivery-tracking-page .sku-qty-fusion-cell {
+  min-width: 168px;
+}
+
+.delivery-tracking-page .sku-qty-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+
+.delivery-tracking-page .sku-qty-main-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.delivery-tracking-page .sku-qty-sep {
+  color: var(--dt-muted);
+  font-weight: 400;
+}
+
+.delivery-tracking-page .dt-cell-subline.sku-qty-sub-line {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+.delivery-tracking-page .sku-pipeline-track {
+  height: 5px;
+}
+
+/* ─── 展开视图右侧图表融合面板（参考首页图2：颜色柱状图 + 尺码条形图） ─── */
+.delivery-tracking-page .dt-chart-card {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.delivery-tracking-page .dt-chart-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.delivery-tracking-page .dt-chart-card-head.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.delivery-tracking-page .dt-chart-card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.delivery-tracking-page .dt-chart-card-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .dt-chart-card-sub {
+  font-size: 10px;
+  color: var(--dt-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  font-size: 10px;
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-legend-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-color-vchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 92px;
+  padding: 8px 4px 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.delivery-tracking-page .dt-vbar-col {
+  flex: 1 0 38px;
+  max-width: 56px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.delivery-tracking-page .dt-vbar-col.is-active .dt-vbar-label {
+  color: var(--dt-accent);
+  font-weight: 800;
+}
+
+.delivery-tracking-page .dt-vbar-val {
+  font-size: 9.5px;
+  color: var(--dt-ink-2);
+  line-height: 1;
+}
+
+.delivery-tracking-page .dt-vbar-track {
+  width: 24px;
+  flex: 1;
+  background: var(--dt-surface-3);
+  border-radius: var(--dt-radius-sm);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.delivery-tracking-page .dt-vbar-seg {
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: 0;
+  transition: height 0.3s ease;
+}
+
+.delivery-tracking-page .dt-vbar-seg.recv-seg {
+  background: var(--dt-blue);
+}
+
+.delivery-tracking-page .dt-vbar-seg.recv-seg.is-warn {
+  background: var(--dt-warn);
+}
+
+.delivery-tracking-page .dt-vbar-seg.pass-seg {
+  background: var(--dt-good);
+}
+
+.delivery-tracking-page .dt-vbar-seg.inprod-seg {
+  background: color-mix(in srgb, var(--dt-inprod) 52%, var(--dt-surface-3));
+}
+
+.delivery-tracking-page .dt-vbar-pass {
+  width: 100%;
+  background: var(--dt-good);
+  transition: height 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.delivery-tracking-page .dt-vbar-recv {
+  width: 100%;
+  background: var(--dt-blue);
+  transition: height 0.3s ease;
+}
+
+.delivery-tracking-page .dt-vbar-label {
+  font-size: 10px;
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .dt-chart-card.dt-color-comparison-card {
+  flex: 0 0 auto;
+}
+
+.delivery-tracking-page .dt-chart-card.dt-size-distribution-card {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .dt-chart-card.dt-size-distribution-card > .dt-chart-card-head {
+  flex-shrink: 0;
+}
+
+.delivery-tracking-page .dt-size-hchart {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--dt-muted) 45%, transparent) transparent;
+  padding-right: 2px;
+}
+
+.delivery-tracking-page .dt-size-hchart::-webkit-scrollbar {
+  width: 5px;
+}
+
+.delivery-tracking-page .dt-size-hchart::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dt-muted) 45%, transparent);
+}
+
+.delivery-tracking-page .dt-size-hchart::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--dt-muted) 68%, transparent);
+}
+
+.delivery-tracking-page .dt-hbar-row {
+  display: grid;
+  grid-template-columns: minmax(68px, 84px) minmax(0, 1fr) minmax(56px, auto);
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.delivery-tracking-page .dt-hbar-label {
+  color: var(--dt-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 尺码三段式全链路条形图（收货 / 可分配 / 在产，长度按最大下单量缩放） */
+.delivery-tracking-page .dt-hbar-track-wrap {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.delivery-tracking-page .dt-hbar-segmented-track {
+  display: flex;
+  align-items: stretch;
+  height: 7px;
+  background: var(--dt-surface-3, rgba(0, 0, 0, 0.08));
+  border-radius: 999px;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: width 0.3s ease;
+}
+
+.delivery-tracking-page .dt-hbar-track {
+  height: 7px;
+  background: var(--dt-surface-3);
+  border-radius: 999px;
+  position: relative;
+  overflow: hidden;
+}
+
+.delivery-tracking-page .dt-hbar-pass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--dt-good);
+  border-radius: 999px;
+}
+
+.delivery-tracking-page .dt-hbar-recv {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--dt-blue);
+  border-radius: 999px;
+  border-right: 1.5px solid #ffffff;
+}
+
+:root.dark .delivery-tracking-page .dt-hbar-recv {
+  border-right: 1.5px solid #0f172a;
+}
+
+.delivery-tracking-page .dt-hbar-val {
+  text-align: right;
+  font-size: 10px;
+  color: var(--dt-ink);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .sub-style-nested-wrap,
+.delivery-tracking-page .sub-pr-nested-wrap {
+  margin-top: 10px;
+  border-top: 1px solid var(--dt-line);
+  padding-top: 10px;
+}
+
+/* ─── 工厂下 PR 订单卡片网格 ─── */
+.delivery-tracking-page .sub-pr-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.delivery-tracking-page .mini-pr-card {
+  background: var(--dt-surface);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.2s var(--dt-ease-out), box-shadow 0.2s var(--dt-ease-out), border-color 0.2s var(--dt-ease-out);
+}
+
+.delivery-tracking-page .mini-pr-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--dt-shadow-hover);
+  border-color: var(--dt-accent-border);
+}
+
+.delivery-tracking-page .mini-pr-card.is-selected {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  box-shadow: 0 0 0 2px var(--dt-accent-border);
+}
+
+.delivery-tracking-page .mini-pr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.delivery-tracking-page .mini-pr-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dt-ink);
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-tracking-page .mini-pr-sub {
+  font-size: 11px;
+  color: var(--dt-ink-2);
+  height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── 移动端与窄屏单列适配 ─── */
+@media (max-width: 1180px) {
+  .delivery-tracking-page .kpi-grid,
+  .delivery-tracking-page .kpi-cards-container,
+  .delivery-tracking-page .kpi-grid.is-compact .kpi-cards-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .delivery-tracking-page .telemetry-summary-compact {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
+
+  .delivery-tracking-page .dt-style-expanded-layout {
+    flex-direction: column;
+  }
+
+  .delivery-tracking-page .dt-style-expanded-right {
+    position: static;
+    min-height: 0;
+    width: 100%;
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 8px;
+  }
+
+  .delivery-tracking-page .dt-style-expanded-right-inner {
+    position: static;
+    inset: auto;
+    display: contents;
+  }
+
+  .delivery-tracking-page .dt-chart-card.dt-size-distribution-card {
+    max-height: min(45dvh, 360px);
+  }
+
+  .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-header-stage {
+    flex-wrap: wrap;
+  }
+
+  .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-progress-col {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+
+/* ─── 关键数据“单击即可选中，方便复制”交互与呈现 ─── */
+.delivery-tracking-page .copyable-code-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 1px 4px;
+  margin: -1px -2px;
+  border-radius: var(--dt-radius-sm, 4px);
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  user-select: text !important;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.delivery-tracking-page .copyable-code-text {
+  user-select: text !important;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .copyable-code-wrapper.is-inline {
+  margin: 0;
+  padding: 0 3px;
+}
+
+.delivery-tracking-page .copyable-code-wrapper:hover {
+  background: color-mix(in srgb, var(--dt-accent, #6462cc) 12%, transparent);
+}
+
+.delivery-tracking-page .copyable-code-wrapper:hover .copyable-code-text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.delivery-tracking-page .copyable-code-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+
+.delivery-tracking-page .copyable-code-wrapper:hover .copyable-code-icon-btn {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.delivery-tracking-page .copyable-code-wrapper.is-copied {
+  background: color-mix(in srgb, var(--dt-good, #10b981) 18%, transparent);
+}
+
+.delivery-tracking-page .copyable-code-wrapper.is-copied .copyable-code-icon-btn {
+  opacity: 1;
+}
+
+/* 款号在卡片标题与海报条中的复制外观 */
+.delivery-tracking-page .spu-code-copy-btn {
+  color: var(--dt-ink);
+  font-family: var(--font-mono, monospace);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.delivery-tracking-page .spu-v2-expanded-title-line .spu-code-copy-btn {
+  font-size: 16px;
+  margin-right: 2px;
+}
+
+.delivery-tracking-page .poster-bottom-bar .spu-code-copy-btn {
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.delivery-tracking-page .poster-bottom-bar .spu-code-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.delivery-tracking-page .poster-bottom-bar .spu-code-copy-btn .copyable-code-icon-btn {
+  color: #ffffff;
+}
+
+/* 尺码 SKU 明细表格单元格里的单号复制 */
+.delivery-tracking-page .dt-cell-code-copyable {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-cell-code-copyable:hover {
+  background: color-mix(in srgb, var(--dt-accent, #6462cc) 12%, transparent);
+  color: var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-cell-sku-copyable {
+  font-size: 11px;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .dt-cell-sku-copyable:hover {
+  background: color-mix(in srgb, var(--dt-accent, #6462cc) 12%, transparent);
+  color: var(--dt-ink);
+}
+
+/* 抽屉顶部元数据区里的复制单号标签 */
+.delivery-tracking-page .dt-drawer-meta-code {
+  font-size: 11.5px;
+  padding: 1px 5px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm, 4px);
+  color: var(--dt-ink);
+}
+
+.delivery-tracking-page .dt-drawer-meta-code:hover {
+  background: color-mix(in srgb, var(--dt-accent, #6462cc) 15%, transparent);
+  border-color: var(--dt-accent-border);
+  color: var(--dt-accent);
+}
+
+/* 抽屉 PO 快捷标签组与单号一键复制 */
+.delivery-tracking-page .dt-drawer-po-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 5px;
+  font-size: 11px;
+  user-select: none;
+}
+
+.delivery-tracking-page .dt-drawer-po-pill.is-active {
+  border-color: var(--dt-accent);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-drawer-po-code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  margin: -1px 0;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: text !important;
+  transition: background-color 0.15s ease;
+}
+
+.delivery-tracking-page .dt-drawer-po-code-btn:hover {
+  background: color-mix(in srgb, var(--dt-accent, #6462cc) 18%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.delivery-tracking-page .dt-drawer-po-factory-label {
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.delivery-tracking-page .dt-drawer-po-factory-label:hover {
+  opacity: 1;
+}
+
+.delivery-tracking-page .dt-copy-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 7px;
+  height: 22px;
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-sm, 4px);
+  color: var(--dt-ink-2);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.delivery-tracking-page .dt-copy-all-btn:hover {
+  background: var(--dt-surface-3);
+  border-color: var(--dt-accent-border);
+  color: var(--dt-accent);
+}
+
+
+@media (max-width: 1180px) {
+  .delivery-tracking-page .dt-filter-main-bar,
+  .delivery-tracking-page .dt-filter-left-tools {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .delivery-tracking-page {
+    padding: 0 0 max(24px, env(safe-area-inset-bottom, 0px)) 0;
+    scrollbar-gutter: auto;
+  }
+
+  .delivery-tracking-page .spu-v2-toolbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .delivery-tracking-page .spu-v2-toolbar-left {
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .delivery-tracking-page .spu-v2-toolbar-right {
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+
+  .delivery-tracking-page .kpi-grid,
+  .delivery-tracking-page .sub-style-cards-grid.is-grid,
+  .delivery-tracking-page .sub-pr-cards-grid:not(.is-rail) {
+    grid-template-columns: 1fr;
+  }
+
+  .delivery-tracking-page .kpi-grid {
+    margin-bottom: 8px;
+  }
+
+  /* 移动端 4 核心数量 KPI 改为 2x2 网格，卡片内纵向排布，杜绝竖向挤压折字 */
+  html body .delivery-tracking-page .kpi-cards-container,
+  html body .delivery-tracking-page .kpi-grid.is-compact .kpi-cards-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .kpi-cards-container .dt-kpi,
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    justify-content: flex-start;
+    padding: 8px 10px;
+    gap: 4px;
+    min-height: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-meta-row {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .label {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-issue-trigger {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .value {
+    margin-top: 2px;
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    line-height: 1.1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-known-mark {
+    font-size: 12px;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 2px;
+    gap: 2px;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-track {
+    display: block;
+    width: 100%;
+    height: 4px;
+    border-radius: var(--dt-radius-sm);
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    row-gap: 1px;
+    column-gap: 4px;
+    min-width: 0;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .progress-meta strong {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  html body .delivery-tracking-page .kpi-grid.is-compact .dt-kpi .kpi-deduction-row {
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    margin-top: 2px;
+  }
+
+  /* 移动端筛选控台（取消吸顶随页面滚动，并收紧头部高度与单行周期切换） */
+  .delivery-tracking-page .spu-v2-sticky-bar.dt-console {
+    position: static;
+    top: auto;
+    padding: 6px 8px;
+    gap: 5px;
+    margin-bottom: 6px;
+    box-shadow: none;
+  }
+
+  .delivery-tracking-page .dt-filter-main-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  html body .delivery-tracking-page .dt-filter-left-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+    gap: 5px;
+  }
+
+  html body .delivery-tracking-page .dt-search-wrap {
+    order: 1;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  html body .delivery-tracking-page .dt-search-input {
+    height: 28px;
+    font-size: 11.5px;
+  }
+
+  html body .delivery-tracking-page .dt-period-label-full {
+    display: none;
+  }
+
+  html body .delivery-tracking-page .dt-period-label-short {
+    display: inline;
+  }
+
+  html body .delivery-tracking-page .period-switch.dt-period-tabs {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 2px;
+    height: auto;
+    box-sizing: border-box;
+  }
+
+  html body .delivery-tracking-page .dt-period-tab-btn {
+    justify-content: center;
+    height: 24px;
+    line-height: 24px;
+    padding: 0 4px;
+    font-size: 10.5px;
+    gap: 3px;
+    min-width: 0;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html body .delivery-tracking-page .dt-period-tabs .dt-tab-count {
+    font-size: 10px;
+    padding: 1px 4px;
+    margin-left: 0;
+  }
+
+  html body .delivery-tracking-page .dt-mobile-filter-toggle {
+    order: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid var(--dt-line);
+    border-radius: var(--dt-radius-sm);
+    background: var(--dt-surface);
+    color: var(--dt-ink);
+    white-space: nowrap;
+    flex-shrink: 0;
+    touch-action: manipulation;
+    transition: all 0.2s var(--dt-ease-out);
+  }
+
+  html body .delivery-tracking-page .dt-mobile-filter-toggle.is-active,
+  html body .delivery-tracking-page .dt-mobile-filter-toggle.has-filters {
+    border-color: var(--dt-accent);
+    background: var(--dt-accent-soft);
+    color: var(--dt-accent);
+    font-weight: 600;
+  }
+
+  html body .delivery-tracking-page .dt-mobile-filter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    border-radius: 9999px;
+    background: var(--dt-accent);
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  html body .delivery-tracking-page .dt-sort-wrap {
+    order: 4;
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  html body .delivery-tracking-page .dt-sort-wrap .spu-popover-trigger {
+    height: 26px;
+    font-size: 11px;
+  }
+
+  html body .delivery-tracking-page .dt-filter-secondary-group {
+    display: none;
+  }
+
+  html body .delivery-tracking-page .dt-console.is-mobile-filters-open .dt-filter-secondary-group {
+    order: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding-top: 2px;
+  }
+
+  html body .delivery-tracking-page .dt-filter-secondary-group .spu-popover-trigger {
+    height: 26px;
+    font-size: 11px;
+  }
+
+  html body .delivery-tracking-page .dt-mobile-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px dashed color-mix(in srgb, var(--dt-danger) 45%, transparent);
+    border-radius: var(--dt-radius-sm);
+    background: transparent;
+    color: var(--dt-danger);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .delivery-tracking-page .dt-filter-right-tools {
+    display: none;
+  }
+
+  .delivery-tracking-page .dt-console:not(.is-mobile-filters-open) .dt-advanced-panel {
+    display: none;
+  }
+
+  .delivery-tracking-page .dt-console.is-mobile-filters-open .dt-advanced-panel {
+    display: flex;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .delivery-tracking-page .dt-advanced-panel .dt-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 2px 0;
+  }
+
+  .delivery-tracking-page .dt-advanced-panel .dt-filter-label {
+    flex: 0 0 auto;
+    padding-top: 0;
+    font-size: 11px;
+  }
+
+  .delivery-tracking-page .dt-advanced-panel .dt-filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .delivery-tracking-page .dt-advanced-panel .dt-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .delivery-tracking-page .dt-filter-quick-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .delivery-tracking-page .dt-filter-divider {
+    display: none;
+  }
+
+  .delivery-tracking-page .dt-filter-group {
+    width: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .delivery-tracking-page .dt-filter-group .dt-filter-label {
+    flex: 0 0 auto;
+    padding-top: 0;
+  }
+
+  .delivery-tracking-page .dt-filter-group .dt-filter-chips {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 16px;
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .delivery-tracking-page .dt-filter-group .dt-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 三视图卡片头（紧凑排版：标题与导出按钮同行 + 三视图 Tabs 全宽 3 等分 + 汇总指标收口） */
+  html body .delivery-tracking-page .dt-view-panel > .card-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 6px;
+    padding: 6px 8px;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .card-head-left,
+  html body .delivery-tracking-page .dt-view-panel > .card-head .card-head-right {
+    display: contents;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head h2 {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .spu-v2-card-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-left: 0;
+    gap: 4px;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .spu-v2-card-actions .mini-btn {
+    height: 22px;
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .view-tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .view-tabs button {
+    justify-content: center;
+    font-size: 11px;
+    padding: 3px 4px;
+    min-width: 0;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .dt-summary-compact {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px 6px;
+    padding-top: 4px;
+    border-top: 1px solid color-mix(in srgb, var(--dt-line) 70%, transparent);
+    font-size: 10.5px;
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .dt-head-divider {
+    display: none;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .dt-inline-refresh-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  /* 移动端款式卡片紧凑双列 (2 列) 网格 */
+  html body .delivery-tracking-page .spu-v2-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded {
+    grid-column: 1 / -1;
+  }
+
+  /* 未展开态双列款卡：紧凑海报、徽章微缩、主次指标与按钮对齐首页 */
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-poster {
+    height: 102px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-top-overlay {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    gap: 4px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-category-tag {
+    font-size: 8.5px;
+    padding: 1px 4px;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-badges .dt-badge {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar {
+    padding: 10px 6px 4px;
+    gap: 4px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar .spu-v2-code {
+    font-size: 11px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar .spu-v2-factory-sub {
+    font-size: 9px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar > .dt-badge {
+    font-size: 8.5px;
+    padding: 1px 4px;
+    flex-shrink: 0;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-body {
+    padding: 6px 7px;
+    gap: 5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metrics-row-wrap {
+    gap: 5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metrics-primary {
+    gap: 4px;
+    padding-bottom: 5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metric-box {
+    min-height: 0;
+    padding: 0;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metric-box .m-label {
+    font-size: 9px;
+    flex-wrap: wrap;
+    gap: 1px 3px;
+    white-space: normal;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metric-box .m-val {
+    font-size: 12.5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-progress-col .progress-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    font-size: 9.5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-progress-col .progress-meta > span:last-child {
+    font-size: 8.5px;
+    color: var(--dt-muted);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-progress-col .progress-track {
+    height: 4px;
+    margin-top: 3px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metrics-secondary {
+    gap: 2px;
+    padding: 4px 0 1px;
+    min-height: 0;
+    text-align: center;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .sec-item .s-label {
+    font-size: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .sec-item .s-val {
+    font-size: 9.5px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding-top: 4px;
+    white-space: normal;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer > .dt-card-date-range {
+    font-size: 8.5px;
+    line-height: 1.25;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer .spu-v2-card-actions {
+    width: 100%;
+    margin-left: 0;
+    gap: 4px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer .spu-v2-card-actions .mini-btn {
+    height: 24px;
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer .spu-v2-card-actions .mini-btn.expand-trigger-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* 展开态大卡头部纵向流式排版，防止横排溢出 */
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-header-stage {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-poster {
+    width: 100%;
+    height: 120px;
+    flex: 0 0 auto;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-expanded-stage-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-row-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-primary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metric-box {
+    min-width: 0;
+    padding: 6px 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-progress-col {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 6px 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-metrics-secondary {
+    width: 100%;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-expanded-actions-col {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    margin-left: 0;
+    width: 100%;
+    gap: 6px;
+  }
+
+  /* 展开明细区、色卡导轨、图表与 SKU 明细表 */
+  html body .delivery-tracking-page .spu-expanded-detail-section {
+    padding: 8px 10px;
+  }
+
+  html body .delivery-tracking-page .color-cards-grid,
+  html body .delivery-tracking-page .sub-style-cards-grid.is-rail,
+  html body .delivery-tracking-page .sub-pr-cards-grid.is-rail {
+    gap: 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  html body .delivery-tracking-page .color-cards-grid::-webkit-scrollbar,
+  html body .delivery-tracking-page .sub-style-cards-grid.is-rail::-webkit-scrollbar,
+  html body .delivery-tracking-page .sub-pr-cards-grid.is-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  html body .delivery-tracking-page .color-sub-card,
+  html body .delivery-tracking-page .sub-style-cards-grid.is-rail .mini-style-card,
+  html body .delivery-tracking-page .sub-pr-cards-grid.is-rail .mini-pr-card {
+    flex: 0 0 256px;
+    min-width: 256px;
+    max-width: 256px;
+    padding: 7px 8px;
+    scroll-snap-align: center;
+  }
+
+  html body .delivery-tracking-page .dt-style-expanded-right {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .factory-submode-tabs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  /* 移动端表格视图横向平滑滚动容器与表头徽章防折行错乱 */
+  html body .delivery-tracking-page .table-wrap {
+    width: 100%;
+    min-height: 280px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html body .delivery-tracking-page .dt-table {
+    min-width: 1100px;
+    width: 100%;
+  }
+
+  html body .delivery-tracking-page .dt-table th,
+  html body .delivery-tracking-page .dt-table td {
+    padding: 5px 6px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  html body .delivery-tracking-page .expanded-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .expanded-section-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  html body .delivery-tracking-page .expanded-section-title .dt-badge {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html body .delivery-tracking-page .dt-style-sku-table-scroll-container {
+    width: 100%;
+    max-height: min(55dvh, 420px);
+    min-height: 160px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html body .delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    min-width: 820px;
+    width: 100%;
+  }
+
+  html body .delivery-tracking-page .spu-v2-detail-table {
+    min-width: 820px;
+    width: 100%;
+  }
+
+  html body .delivery-tracking-page .spu-v2-detail-table th,
+  html body .delivery-tracking-page .spu-v2-detail-table td {
+    padding: 4px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  html body .delivery-tracking-page .dt-batch-footer {
+    padding: 8px 10px;
+  }
+
+  .delivery-tracking-page .spu-v2-search,
+  .delivery-tracking-page .spu-v2-search:focus-within {
+    max-width: none;
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  /* 侧边抽屉全屏宽度与底部安全区适配 */
+  html body .delivery-tracking-page .dt-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    padding: 12px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+
+  html body .delivery-tracking-page .dt-drawer .drawer-head {
+    position: static;
+    top: auto;
+    margin: 0 0 10px 0;
+    padding: 0 0 8px 0;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .dt-drawer .drawer-head-main {
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .dt-drawer-thumb {
+    width: 44px;
+    height: 44px;
+  }
+
+  html body .delivery-tracking-page .dt-drawer .drawer-head-info .dt-drawer-title {
+    margin-top: 2px;
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+
+  html body .delivery-tracking-page .dt-drawer .drawer-head-info .row-sub {
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+
+  html body .delivery-tracking-page .dt-drawer .drawer-head .drawer-actions .mini-btn {
+    min-height: 26px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  html body .delivery-tracking-page .dt-drawer-mobile-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--dt-line);
+  }
+
+  html body .delivery-tracking-page .dt-drawer .spu-v2-detail-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 抽屉标题降一档：避免"（191 条）"被折成孤行 */
+  html body .delivery-tracking-page .dt-drawer .drawer-head-info h2 {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  /* 抽屉四宫格在手机上压成两列：四列时每列仅约 89px，标签与六位数互相挤 */
+  html body .delivery-tracking-page .dt-drawer .sgrid.sgrid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  /* 抽屉翻页：单号缩短后可留在同行，只有真的放不下时才换行 */
+  html body .delivery-tracking-page .dt-drawer-po-nav {
+    flex-wrap: wrap;
+  }
+
+  /* 手机上的翻行/复制按钮补足命中高度 */
+  html body .delivery-tracking-page .dt-drawer .mini-btn,
+  html body .delivery-tracking-page .dt-drawer .dt-copy-all-btn {
+    min-height: 32px;
+  }
+}
+
+/* iPad / 平板视口下款卡字号与可读性增强 (600px ~ 1024px) */
+@media (min-width: 600px) and (max-width: 1024px) {
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-poster {
+    height: 148px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-category-tag,
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-badges .dt-badge,
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar > .dt-badge {
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    max-width: none;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar {
+    padding: 10px 10px 6px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar .spu-v2-code {
+    font-size: 0.875rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .poster-bottom-bar .spu-v2-factory-sub {
+    font-size: 0.75rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-body {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metric-box .m-label {
+    font-size: 0.75rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-metric-box .m-val {
+    font-size: 1.0625rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-progress-col .progress-meta,
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-progress-col .progress-meta > span:last-child {
+    font-size: 0.75rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .sec-item .s-label {
+    font-size: 0.75rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .sec-item .s-val {
+    font-size: 0.875rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer > .dt-card-date-range {
+    font-size: 0.75rem;
+  }
+
+  html body .delivery-tracking-page .spu-v2-card:not(.is-expanded) .spu-v2-card-footer .spu-v2-card-actions .mini-btn {
+    min-block-size: 32px;
+    height: auto;
+    padding: 4px 10px;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 360px) {
+  html body .delivery-tracking-page .dt-view-panel > .card-head h2 {
+    font-size: 12px;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .spu-v2-card-actions .mini-btn {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  html body .delivery-tracking-page .dt-view-panel > .card-head .view-tabs button {
+    font-size: 10.5px;
+    padding: 3px 2px;
+  }
+}
+
+/* 轻量布局隔离：不扭曲滚动高度，不驱逐已解码图片位图 */
+.delivery-tracking-page .spu-v2-card:not(.is-expanded),
+.delivery-tracking-page .mini-pr-card,
+.delivery-tracking-page .mini-style-card {
+  contain: layout style;
+}
+
+/* 远端分段加载期间与真实卡片等高的占位块，保持滚动条比例真实稳定 */
+.delivery-tracking-page .spu-v2-card.dt-card-placeholder {
+  min-height: 368px;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+.delivery-tracking-page .dt-card-placeholder-poster {
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .dt-card-placeholder-line {
+  height: 12px;
+  width: 72%;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface-2);
+}
+
+.delivery-tracking-page .dt-card-placeholder-line.is-wide {
+  width: 92%;
+  height: 16px;
+}
+
+.delivery-tracking-page .dt-card-placeholder-line.is-short {
+  width: 48%;
+}
+
+.delivery-tracking-page .dt-row-placeholder td {
+  height: 54px;
+  padding: 10px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .delivery-tracking-page .spu-v2-card,
+  .delivery-tracking-page .spu-v2-card-poster img,
+  .delivery-tracking-page .color-sub-card,
+  .delivery-tracking-page .color-sub-thumb img,
+  .delivery-tracking-page .mini-style-card,
+  .delivery-tracking-page .mini-pr-card,
+  .delivery-tracking-page .dt-kpi,
+  .delivery-tracking-page .progress-bar,
+  .delivery-tracking-page .sbar-f,
+  .delivery-tracking-page .mini-prog-seg,
+  .delivery-tracking-page .spu-expanded-detail-section,
+  .delivery-tracking-page .dt-drawer {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ─── 风险标签折叠与悬浮浮层 (+N badge hover，大卡片与小卡片全局统一样式) ─── */
+.delivery-tracking-page .dt-badge.dt-badge-more {
+  cursor: pointer;
+  border-style: dashed;
+  user-select: none;
+  transition: all 0.16s ease-in-out;
+  position: relative;
+  z-index: 1;
+  font-family: var(--dt-font-mono, monospace);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delivery-tracking-page .dt-badge.dt-badge-more:hover {
+  background: var(--dt-surface-3, #f1f5f9);
+  border-color: var(--dt-line-strong, #cbd5e1);
+  color: var(--dt-ink, #0f172a);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.dark .delivery-tracking-page .dt-badge.dt-badge-more:hover,
+html.dark .delivery-tracking-page .dt-badge.dt-badge-more:hover {
+  background: var(--dt-surface-3, #334155);
+  border-color: var(--dt-line-strong, #475569);
+  color: var(--dt-ink, #f8fafc);
+}
+
+.dt-risk-badges-popover,
+.delivery-tracking-page.dt-risk-badges-popover {
+  --dt-surface: var(--card, #ffffff);
+  --dt-surface-2: var(--muted, #f8fafc);
+  --dt-surface-3: var(--secondary, #f1f5f9);
+  --dt-ink: var(--foreground, #0f172a);
+  --dt-ink-2: var(--muted-foreground, #475569);
+  --dt-muted: var(--muted-foreground, #94a3b8);
+  --dt-line: var(--border, #e2e8f0);
+  --dt-line-strong: var(--border-strong, #cbd5e1);
+  --dt-accent: var(--primary, #6462cc);
+  --dt-accent-soft: color-mix(in srgb, var(--primary, #6462cc) 12%, var(--card, #ffffff));
+  --dt-accent-border: color-mix(in srgb, var(--primary, #6462cc) 28%, transparent);
+  --dt-blue: var(--info, #0284c7);
+  --dt-blue-soft: color-mix(in srgb, var(--dt-blue) 12%, var(--card, #ffffff));
+  --dt-good: var(--success, #10b981);
+  --dt-good-soft: color-mix(in srgb, var(--dt-good) 12%, var(--card, #ffffff));
+  --dt-warn: var(--warning, #f59e0b);
+  --dt-warn-soft: color-mix(in srgb, var(--warning, #f59e0b) 12%, var(--card, #ffffff));
+  --dt-inprod: color-mix(in srgb, var(--dt-warn) 45%, var(--dt-ink-2));
+  --dt-danger: var(--destructive, #ef4444);
+  --dt-danger-soft: color-mix(in srgb, var(--destructive, #ef4444) 12%, var(--card, #ffffff));
+  --dt-radius-md: var(--radius-md, 8px);
+  --dt-radius-sm: var(--radius-sm, 6px);
+
+  position: relative;
+  background: var(--dt-surface, #ffffff);
+  color: var(--dt-ink, #0f172a);
+  border: 1px solid var(--dt-line-strong, #cbd5e1);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  padding: 8px 10px;
+  border-radius: var(--dt-radius-md, 8px);
+  z-index: 2147483647;
+  pointer-events: auto;
+  width: max-content;
+  min-width: 200px;
+  max-width: 320px;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.dark .dt-risk-badges-popover,
+html.dark .dt-risk-badges-popover,
+.dark .delivery-tracking-page.dt-risk-badges-popover,
+html.dark .delivery-tracking-page.dt-risk-badges-popover {
+  --dt-surface: var(--card, #1e293b);
+  --dt-surface-2: var(--muted, #334155);
+  --dt-surface-3: var(--secondary, #475569);
+  --dt-ink: var(--foreground, #f8fafc);
+  --dt-ink-2: var(--muted-foreground, #94a3b8);
+  --dt-line: var(--border, #334155);
+  --dt-line-strong: var(--border-strong, #475569);
+  background: var(--dt-surface, #1e293b);
+  color: var(--dt-ink, #f8fafc);
+  border-color: var(--dt-line-strong, #334155);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
+}
+
+/* 悬浮进度 / 风险弹层统一毛玻璃底：优先接入全站玻璃主题 Token，常规模式维持 50% + 18px 磨砂；禁用入场 filter/opacity 动画防止 backdrop-filter 采样失效 */
+.dt-factory-popover,
+.delivery-tracking-page.dt-factory-popover,
+.dt-risk-badges-popover,
+.delivery-tracking-page.dt-risk-badges-popover,
+.dark .dt-factory-popover,
+html.dark .dt-factory-popover,
+.dark .delivery-tracking-page.dt-factory-popover,
+html.dark .delivery-tracking-page.dt-factory-popover,
+.dark .dt-risk-badges-popover,
+html.dark .dt-risk-badges-popover,
+.dark .delivery-tracking-page.dt-risk-badges-popover,
+html.dark .delivery-tracking-page.dt-risk-badges-popover {
+  background: var(--glass-popover-bg, color-mix(in srgb, var(--lt-color-bg-card-solid, var(--card, #ffffff)) 50%, transparent));
+  -webkit-backdrop-filter: var(--glass-popover-backdrop, blur(18px) saturate(2));
+  backdrop-filter: var(--glass-popover-backdrop, blur(18px) saturate(2));
+  border-color: var(--glass-popover-border-color, var(--dt-line-strong, var(--border)));
+  box-shadow: var(--glass-popover-shadow, 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1));
+  isolation: isolate;
+  animation: none;
+}
+
+[data-theme-style="classic"] .dt-factory-popover,
+[data-theme-style="classic"] .delivery-tracking-page.dt-factory-popover,
+[data-theme-style="classic"] .dt-risk-badges-popover,
+[data-theme-style="classic"] .delivery-tracking-page.dt-risk-badges-popover {
+  border-radius: var(--lt-radius, 2px);
+}
+
+.dt-risk-badges-popover [data-slot="tooltip-content"]>svg,
+.dt-risk-badges-popover svg,
+.delivery-tracking-page.dt-risk-badges-popover [data-slot="tooltip-content"]>svg,
+.delivery-tracking-page.dt-risk-badges-popover svg {
+  display: none;
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-header,
+.delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dt-ink-2, #64748b);
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--dt-line, #e2e8f0);
+}
+
+.dark .dt-risk-badges-popover .dt-risk-badges-popover-header,
+.dark .delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-header {
+  color: var(--dt-ink-2, #94a3b8);
+  border-bottom-color: var(--dt-line, #334155);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-count,
+.delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-count {
+  font-family: var(--dt-font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--dt-surface-2, rgba(0, 0, 0, 0.05));
+  color: var(--dt-muted, #94a3b8);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list,
+.delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge,
+.delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--dt-radius-sm, 6px);
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 600;
+  border: 1px solid var(--dt-line, #e2e8f0);
+  background: var(--dt-surface-2, #f8fafc);
+  color: var(--dt-ink-2, #475569);
+  white-space: nowrap;
+}
+
+/* 直接展示的风险徽章可悬浮查看全部风险状态；悬窗内补充占比 */
+.delivery-tracking-page .dt-badge.dt-risk-badge {
+  cursor: help;
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-risk-badge-pct,
+.delivery-tracking-page.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-risk-badge-pct {
+  font-family: var(--dt-font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge.good {
+  border-color: color-mix(in srgb, var(--dt-good, #10b981) 30%, transparent);
+  background: var(--dt-good-soft, rgba(16, 185, 129, 0.12));
+  color: var(--dt-good, #10b981);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge.warn {
+  border-color: color-mix(in srgb, var(--dt-warn, #f59e0b) 30%, transparent);
+  background: var(--dt-warn-soft, rgba(245, 158, 11, 0.12));
+  color: var(--dt-warn, #f59e0b);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge.danger {
+  border-color: color-mix(in srgb, var(--dt-danger, #ef4444) 30%, transparent);
+  background: var(--dt-danger-soft, rgba(239, 68, 68, 0.12));
+  color: var(--dt-danger, #ef4444);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge.blue {
+  border-color: color-mix(in srgb, var(--dt-blue, #3b82f6) 30%, transparent);
+  background: var(--dt-blue-soft, rgba(59, 130, 246, 0.12));
+  color: var(--dt-blue, #3b82f6);
+}
+
+.dt-risk-badges-popover .dt-risk-badges-popover-list .dt-badge.accent {
+  border-color: var(--dt-accent-border, rgba(100, 98, 204, 0.28));
+  background: var(--dt-accent-soft, rgba(100, 98, 204, 0.12));
+  color: var(--dt-accent, #6462cc);
+}
+
+/* ─── 扣除占用与 FIFO 顺延溯源点击弹窗及徽章 ─── */
+.delivery-tracking-page .dt-deduction-trigger {
+  cursor: pointer;
+  border-radius: var(--dt-radius-sm);
+  transition: background-color 0.15s ease;
+}
+
+.delivery-tracking-page .dt-deduction-trigger:hover {
+  background: color-mix(in srgb, var(--dt-accent) 6%, transparent);
+}
+
+.delivery-tracking-page .dt-cell-subline {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--dt-ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.delivery-tracking-page .dt-cell-subline.is-warn {
+  color: var(--dt-warn);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-batch-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--dt-line);
+  background: var(--dt-surface-2);
+  border-radius: 0 0 var(--dt-radius-md) var(--dt-radius-md);
+  font-size: 12px;
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .dt-batch-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.delivery-tracking-page .dt-loading-status:not(:empty) {
+  margin-block-end: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--dt-line);
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface);
+  color: var(--dt-ink);
+  font-weight: 600;
+}
+
+.delivery-tracking-page .dt-loading-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.delivery-tracking-page .dt-loading-skeleton-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+/* ─── 切换筛选/视图的局部刷新过渡（保留旧数据与计数，不闪白整页骨架） ─── */
+.delivery-tracking-page .kpi-grid .dt-kpi {
+  transition: opacity 150ms ease;
+}
+
+.delivery-tracking-page .kpi-grid.is-refreshing .dt-kpi {
+  opacity: 0.72;
+}
+
+.delivery-tracking-page .dt-view-panel > .table-wrap,
+.delivery-tracking-page .dt-view-panel > .spu-v2-grid,
+.delivery-tracking-page .dt-view-panel > .dt-batch-footer,
+.delivery-tracking-page .dt-view-panel > .topic-panel {
+  transition: opacity 150ms ease;
+}
+
+.delivery-tracking-page .dt-view-panel.is-refreshing > .table-wrap,
+.delivery-tracking-page .dt-view-panel.is-refreshing > .spu-v2-grid,
+.delivery-tracking-page .dt-view-panel.is-refreshing > .dt-batch-footer,
+.delivery-tracking-page .dt-view-panel.is-refreshing > .topic-panel {
+  opacity: 0.58;
+}
+
+.delivery-tracking-page .dt-inline-refresh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--dt-accent-soft);
+  border: 1px solid var(--dt-accent-border);
+  color: var(--dt-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-inline-refresh-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dt-accent);
+  flex-shrink: 0;
+  animation: dt-refresh-pulse 1.1s ease-in-out infinite;
+}
+
+.delivery-tracking-page .dt-panel-refresh-bar {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  background: color-mix(in srgb, var(--dt-accent) 16%, transparent);
+}
+
+.delivery-tracking-page .dt-panel-refresh-bar::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 36%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dt-accent),
+    transparent
+  );
+  animation: dt-refresh-indeterminate 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes dt-refresh-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dt-refresh-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-tracking-page .dt-inline-refresh-dot {
+    animation: none;
+  }
+
+  .delivery-tracking-page .dt-panel-refresh-bar::after {
+    width: 100%;
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
+.delivery-tracking-page .dt-deduction-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--dt-radius-sm);
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--dt-warn) 35%, transparent);
+  background: var(--dt-warn-soft);
+  color: var(--dt-warn);
+  white-space: nowrap;
+}
+
+.delivery-tracking-page .dt-deduction-badge.is-warn {
+  border-color: color-mix(in srgb, var(--dt-danger) 38%, transparent);
+  background: var(--dt-danger-soft);
+  color: var(--dt-danger);
+}
+
+.dt-factory-popover.dt-deduction-popover,
+.delivery-tracking-page.dt-factory-popover.dt-deduction-popover {
+  min-width: 290px;
+  max-width: 390px;
+  width: max-content;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 10px 12px;
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-surface, var(--card));
+  color: var(--dt-ink, var(--foreground));
+  border: 1px solid var(--dt-line-strong, var(--border));
+  z-index: 2147483647;
+}
+
+.dt-deduction-popover .dt-deduction-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+  margin-bottom: 7px;
+}
+
+.dt-deduction-popover .dt-deduction-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dt-deduction-popover .dt-deduction-cell-label {
+  font-size: 10px;
+  color: var(--dt-ink-2);
+}
+
+.dt-deduction-popover .dt-deduction-cell-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dt-ink);
+}
+
+.dt-deduction-popover .dt-deduction-cell-val.is-primary {
+  color: var(--dt-accent);
+}
+
+.dt-deduction-popover .dt-deduction-section,
+.delivery-tracking-page .dt-deduction-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px dashed var(--dt-line);
+  font-size: 11px;
+  color: var(--dt-ink-2);
+}
+
+.dt-deduction-popover .dt-deduction-kv,
+.delivery-tracking-page .dt-deduction-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dt-deduction-popover .dt-deduction-kv strong,
+.delivery-tracking-page .dt-deduction-kv strong {
+  color: var(--dt-ink);
+}
+
+.dt-deduction-popover .dt-deduction-prior-list,
+.delivery-tracking-page .dt-deduction-prior-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 5px 6px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+}
+
+.dt-deduction-popover .dt-deduction-prior-item,
+.delivery-tracking-page .dt-deduction-prior-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.dt-deduction-popover .dt-deduction-warn,
+.delivery-tracking-page .dt-deduction-warn {
+  padding: 5px 7px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-warn-soft);
+  border: 1px solid color-mix(in srgb, var(--dt-warn) 35%, transparent);
+  color: var(--dt-warn);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.dt-deduction-popover .dt-deduction-note,
+.delivery-tracking-page .dt-deduction-note {
+  padding: 5px 7px;
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-blue-soft);
+  border: 1px solid color-mix(in srgb, var(--dt-blue) 30%, transparent);
+  color: var(--dt-ink);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* ─── SKU 明细表「齐料 / 异常与PMC反馈」列及自定义悬浮卡 ─── */
+.delivery-tracking-page .sku-material-followup-cell {
+  min-width: 170px;
+  max-width: 240px;
+}
+
+.delivery-tracking-page .dt-sku-followup-trigger {
+  margin-top: 4px;
+  padding: 3px 5px;
+  border-radius: var(--dt-radius-sm, 6px);
+  background: var(--dt-surface-2);
+  border: 1px solid transparent;
+  cursor: help;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.delivery-tracking-page .dt-sku-followup-trigger:hover,
+.delivery-tracking-page .dt-sku-followup-trigger:focus-visible {
+  background: var(--dt-accent-soft);
+  border-color: var(--dt-accent-border);
+  outline: none;
+}
+
+.delivery-tracking-page .dt-sku-followup-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 0;
+  line-height: 1.4;
+}
+
+.delivery-tracking-page .dt-sku-followup-line + .dt-sku-followup-line {
+  margin-top: 3px;
+}
+
+.delivery-tracking-page .dt-followup-tag {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  background: var(--dt-surface-3);
+  color: var(--dt-ink-2);
+}
+
+.delivery-tracking-page .dt-followup-tag.is-pmc {
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent);
+}
+
+.delivery-tracking-page .dt-followup-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-factory-popover.dt-followup-popover,
+.delivery-tracking-page.dt-factory-popover.dt-followup-popover {
+  min-width: 240px;
+  max-width: 380px;
+  width: max-content;
+  text-wrap: normal;
+}
+
+.dt-followup-popover .dt-followup-popover-body,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dt-followup-popover .dt-followup-popover-section,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: var(--dt-radius-sm, 6px);
+  background: var(--dt-surface-2);
+  border: 1px solid var(--dt-line);
+}
+
+.dt-followup-popover .dt-followup-popover-section.is-pmc,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-section.is-pmc {
+  border-left: 3px solid var(--dt-accent);
+}
+
+.dt-followup-popover .dt-followup-popover-label,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dt-ink-2);
+}
+
+.dt-followup-popover .dt-followup-popover-label.is-pmc,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-label.is-pmc {
+  color: var(--dt-accent);
+}
+
+.dt-followup-popover .dt-followup-popover-text,
+.delivery-tracking-page.dt-followup-popover .dt-followup-popover-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dt-ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

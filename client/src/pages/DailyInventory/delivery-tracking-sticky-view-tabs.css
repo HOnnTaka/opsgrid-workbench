@@ -1,0 +1,27 @@
+/* 货期跟踪三视图切换栏滚动吸顶：停留在吸顶筛选控台下方，切换工厂/PR/鞋款无需回顶部 */
+
+/* overflow: clip 不创建滚动容器，既保留卡片圆角裁切，又允许内部 card-head 相对页面滚动容器吸顶 */
+.delivery-tracking-page .dt-card.dt-view-panel {
+  overflow: clip;
+}
+
+.delivery-tracking-page .dt-view-panel > .card-head {
+  position: sticky;
+  top: var(--dt-console-height, 0px);
+  z-index: 30;
+  box-shadow: 0 6px 14px -12px rgba(15, 23, 42, 0.4);
+}
+
+.dark .delivery-tracking-page .dt-view-panel > .card-head,
+html.dark .delivery-tracking-page .dt-view-panel > .card-head {
+  box-shadow: 0 6px 16px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* 移动端取消吸顶：控台与三视图头随页面正常滚动，释放可视高度 */
+@media (max-width: 768px) {
+  .delivery-tracking-page .dt-view-panel > .card-head {
+    position: static;
+    top: auto;
+    box-shadow: none;
+  }
+}

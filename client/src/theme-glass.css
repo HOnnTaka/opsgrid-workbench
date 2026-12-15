@@ -1,0 +1,1159 @@
+/* ==========================================================================
+   毛玻璃浅微光可选主题层（默认关闭）
+   开启方式：左下系统设置浮层「毛玻璃微光」开关 -> <html data-glass-mode="on">
+   核心红线：
+   1. 全站规则严格限定在 html[data-glass-mode="on"] 下，关闭态 100% 保持原版实色；
+   2. 卡片自身绝不使用 linear-gradient 渐变底色，保持纯净半透明实色底 + backdrop-filter；
+   3. 绝不添加白色外框或白色 inset 高光；边框按主题原生细线 RGB * 0.67 比例呈现；
+   4. 零 !important、零重复自定义属性、色值混合统一使用 color-mix(in oklab, ...)。
+   ========================================================================== */
+
+/* 1. 设置浮层中的毛玻璃开关按钮状态（常驻生效） */
+.lt-settings-section .lt-glass-toggle-btn.is-enabled {
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+}
+
+.lt-settings-section .lt-glass-toggle-btn.is-enabled .glass-active-icon {
+  color: var(--primary);
+}
+
+.lt-settings-section .lt-glass-toggle-btn.is-enabled .lt-notification-badge {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+
+/* 2. 核心参数与 6 套主题 x 明暗调色板 + 统一通用控件 Surface 契约 */
+html[data-glass-mode="on"] {
+  --glass-card-alpha: 0.50;
+  --glass-shell-alpha: 0.48;
+  --glass-subcard-alpha: 0.42;
+  --glass-drawer-alpha: 0.52;
+  --glass-modal-alpha: 0.78;
+  --glass-popover-alpha: 0.62;
+  --glass-sticky-alpha: 0.90;
+  --glass-control-alpha: 0.46;
+  --glass-control-hover-alpha: 0.68;
+  --glass-segment-track-alpha: 0.34;
+  --glass-segment-active-alpha: 0.78;
+  --glass-blur: 18px;
+  --glass-sat: 1.9;
+  --glass-glow-strength: 0.52;
+  --glass-border-scale: 0.67;
+
+  /* Modern Light（默认） */
+  --glass-canvas-base: #F6F8FC;
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-shell-tint-rgb: 255, 255, 255;
+  --glass-subcard-tint-rgb: 255, 255, 255;
+  --glass-sticky-tint-rgb: 248, 250, 252;
+  --glass-border-rgb: 15, 23, 42;
+  --glass-base-border-alpha: 0.08;
+  --glass-inner-divider: rgba(15, 23, 42, 0.08);
+  --glass-card-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --glass-card-shadow-expanded: 0 12px 28px -8px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --glass-shell-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.05);
+  --glass-popover-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.16), 0 6px 16px -4px rgba(15, 23, 42, 0.07);
+  --glass-scrim-bg: rgba(15, 23, 42, 0.24);
+  --glass-glow-a: rgba(100, 98, 204, 0.16);
+  --glass-glow-b: rgba(94, 201, 219, 0.18);
+  --glass-glow-c: rgba(167, 139, 250, 0.13);
+  --glass-glow-d: rgba(242, 125, 81, 0.10);
+  --glass-table-head-bg: rgba(241, 245, 249, 0.62);
+
+  /* 派生复合变量 */
+  --glass-card-bg: rgba(var(--glass-tint-rgb), var(--glass-card-alpha));
+  --glass-shell-bg: rgba(var(--glass-shell-tint-rgb), var(--glass-shell-alpha));
+  --glass-subcard-bg: rgba(var(--glass-subcard-tint-rgb), var(--glass-subcard-alpha));
+  --glass-drawer-bg: rgba(var(--glass-tint-rgb), var(--glass-drawer-alpha));
+  --glass-modal-bg: rgba(var(--glass-tint-rgb), var(--glass-modal-alpha));
+  --glass-popover-bg: rgba(var(--glass-tint-rgb), var(--glass-popover-alpha));
+  --glass-sticky-bg: rgba(var(--glass-sticky-tint-rgb), var(--glass-sticky-alpha));
+  --glass-sticky-head-bg: rgba(var(--glass-sticky-tint-rgb), 0.94);
+  --glass-control-bg: rgba(var(--glass-subcard-tint-rgb), var(--glass-control-alpha));
+  --glass-control-hover-bg: rgba(var(--glass-tint-rgb), var(--glass-control-hover-alpha));
+  --glass-control-active-bg: color-mix(in oklab, var(--primary) 14%, var(--glass-card-bg));
+  --glass-segment-track-bg: rgba(var(--glass-subcard-tint-rgb), var(--glass-segment-track-alpha));
+  --glass-segment-active-bg: rgba(var(--glass-tint-rgb), var(--glass-segment-active-alpha));
+  --glass-ag-bg: transparent;
+  --glass-border-color: rgba(var(--glass-border-rgb), calc(var(--glass-base-border-alpha) * var(--glass-border-scale)));
+  --glass-popover-border-color: rgba(var(--glass-border-rgb), calc(var(--glass-base-border-alpha) * 1.3 * var(--glass-border-scale)));
+  --glass-backdrop: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  --glass-shell-backdrop: blur(calc(var(--glass-blur) * 0.85)) saturate(var(--glass-sat));
+  --glass-popover-backdrop: blur(calc(var(--glass-blur) * 1.05 + 2px)) saturate(calc(var(--glass-sat) + 0.15));
+}
+
+/* Modern Dark：对齐真实 #090D16 / (19, 27, 46) 体系 */
+html[data-glass-mode="on"].dark {
+  --glass-modal-alpha: 0.82;
+  --glass-popover-alpha: 0.72;
+  --glass-canvas-base: #090D16;
+  --glass-tint-rgb: 19, 27, 46;
+  --glass-shell-tint-rgb: 13, 20, 36;
+  --glass-subcard-tint-rgb: 30, 41, 59;
+  --glass-sticky-tint-rgb: 19, 27, 46;
+  --glass-border-rgb: 255, 255, 255;
+  --glass-base-border-alpha: 0.08;
+  --glass-inner-divider: rgba(255, 255, 255, 0.08);
+  --glass-card-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.42);
+  --glass-card-shadow-expanded: 0 16px 36px -8px rgba(0, 0, 0, 0.52);
+  --glass-shell-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.34);
+  --glass-popover-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65);
+  --glass-scrim-bg: rgba(2, 6, 23, 0.48);
+  --glass-glow-a: rgba(125, 123, 242, 0.36);
+  --glass-glow-b: rgba(56, 189, 248, 0.32);
+  --glass-glow-c: rgba(148, 130, 252, 0.26);
+  --glass-glow-d: rgba(52, 211, 153, 0.24);
+  --glass-table-head-bg: rgba(30, 41, 59, 0.58);
+}
+
+/* Arc Light：鼠尾草绿 x 暖米晨雾微光 */
+html[data-glass-mode="on"][data-theme-style="arc"] {
+  --glass-canvas-base: #F8F6F2;
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-shell-tint-rgb: 253, 252, 251;
+  --glass-subcard-tint-rgb: 250, 248, 245;
+  --glass-sticky-tint-rgb: 255, 255, 255;
+  --glass-border-rgb: 27, 43, 43;
+  --glass-base-border-alpha: 0.10;
+  --glass-inner-divider: rgba(27, 43, 43, 0.10);
+  --glass-card-shadow: 0 4px 16px -6px rgba(27, 43, 43, 0.07), 0 1px 3px rgba(27, 43, 43, 0.04);
+  --glass-card-shadow-expanded: 0 12px 26px -8px rgba(27, 43, 43, 0.12);
+  --glass-shell-shadow: 0 2px 10px -4px rgba(27, 43, 43, 0.05);
+  --glass-popover-shadow: 0 20px 48px -12px rgba(27, 43, 43, 0.18);
+  --glass-scrim-bg: rgba(27, 43, 43, 0.24);
+  --glass-glow-a: rgba(124, 186, 132, 0.25);
+  --glass-glow-b: rgba(234, 204, 116, 0.26);
+  --glass-glow-c: rgba(108, 182, 196, 0.22);
+  --glass-glow-d: rgba(226, 154, 128, 0.20);
+  --glass-table-head-bg: rgba(241, 239, 234, 0.65);
+}
+
+/* Arc Dark：对齐真实 #111617 / (24, 32, 34) 体系 */
+html[data-glass-mode="on"][data-theme-style="arc"].dark {
+  --glass-canvas-base: #111617;
+  --glass-tint-rgb: 24, 32, 34;
+  --glass-shell-tint-rgb: 22, 29, 30;
+  --glass-subcard-tint-rgb: 33, 43, 46;
+  --glass-sticky-tint-rgb: 24, 32, 34;
+  --glass-border-rgb: 255, 255, 255;
+  --glass-base-border-alpha: 0.10;
+  --glass-inner-divider: rgba(255, 255, 255, 0.10);
+  --glass-card-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.42);
+  --glass-card-shadow-expanded: 0 16px 36px -8px rgba(0, 0, 0, 0.52);
+  --glass-shell-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.34);
+  --glass-popover-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65);
+  --glass-scrim-bg: rgba(2, 6, 23, 0.48);
+  --glass-glow-a: rgba(132, 202, 150, 0.34);
+  --glass-glow-b: rgba(106, 188, 204, 0.30);
+  --glass-glow-c: rgba(232, 194, 118, 0.24);
+  --glass-glow-d: rgba(118, 198, 170, 0.26);
+  --glass-table-head-bg: rgba(33, 43, 46, 0.62);
+}
+
+/* Classic Light：锐利微弧度 · 莱茵灰蓝 x 和纸暖金 */
+html[data-glass-mode="on"][data-theme-style="classic"] {
+  --glass-canvas-base: #F5F3ED;
+  --glass-tint-rgb: 250, 248, 241;
+  --glass-shell-tint-rgb: 239, 237, 230;
+  --glass-subcard-tint-rgb: 255, 254, 250;
+  --glass-sticky-tint-rgb: 250, 248, 241;
+  --glass-border-rgb: 45, 65, 67;
+  --glass-base-border-alpha: 0.13;
+  --glass-inner-divider: rgba(45, 65, 67, 0.12);
+  --glass-card-shadow: 0 3px 12px -4px rgba(26, 26, 26, 0.06);
+  --glass-card-shadow-expanded: 0 10px 24px -6px rgba(26, 26, 26, 0.10);
+  --glass-shell-shadow: 0 2px 8px -3px rgba(26, 26, 26, 0.05);
+  --glass-popover-shadow: 0 18px 42px -12px rgba(45, 65, 67, 0.18);
+  --glass-scrim-bg: rgba(26, 26, 26, 0.24);
+  --glass-glow-a: rgba(102, 166, 188, 0.24);
+  --glass-glow-b: rgba(218, 184, 104, 0.24);
+  --glass-glow-c: rgba(116, 178, 144, 0.20);
+  --glass-glow-d: rgba(216, 140, 122, 0.18);
+  --glass-table-head-bg: rgba(236, 233, 225, 0.70);
+}
+
+/* Classic Dark：对齐真实 #111516 / (27, 32, 33) 体系 */
+html[data-glass-mode="on"][data-theme-style="classic"].dark {
+  --glass-canvas-base: #111516;
+  --glass-tint-rgb: 27, 32, 33;
+  --glass-shell-tint-rgb: 23, 28, 29;
+  --glass-subcard-tint-rgb: 36, 42, 43;
+  --glass-sticky-tint-rgb: 27, 32, 33;
+  --glass-border-rgb: 228, 232, 231;
+  --glass-base-border-alpha: 0.12;
+  --glass-inner-divider: rgba(228, 232, 231, 0.12);
+  --glass-card-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.40);
+  --glass-card-shadow-expanded: 0 16px 34px -8px rgba(0, 0, 0, 0.50);
+  --glass-shell-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.32);
+  --glass-popover-shadow: 0 22px 50px -12px rgba(0, 0, 0, 0.62);
+  --glass-scrim-bg: rgba(2, 6, 23, 0.48);
+  --glass-glow-a: rgba(116, 186, 208, 0.34);
+  --glass-glow-b: rgba(124, 196, 154, 0.30);
+  --glass-glow-c: rgba(228, 192, 108, 0.25);
+  --glass-glow-d: rgba(130, 196, 206, 0.26);
+  --glass-table-head-bg: rgba(36, 42, 43, 0.68);
+}
+
+/* 3. Layer 0：全站底层浅微光画布（仅画布承载微光，卡片自身保持纯色半透明） */
+html[data-glass-mode="on"] .hud-app {
+  position: relative;
+  background-color: var(--glass-canvas-base);
+  isolation: isolate;
+}
+
+html[data-glass-mode="on"] .hud-app::before,
+html[data-glass-mode="on"] .four-country-replenishment-style-modal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--glass-glow-strength);
+  background-image:
+    radial-gradient(52% 48% at 14% 16%, var(--glass-glow-a) 0%, transparent 66%),
+    radial-gradient(48% 46% at 86% 18%, var(--glass-glow-b) 0%, transparent 64%),
+    radial-gradient(50% 48% at 50% 52%, var(--glass-glow-c) 0%, transparent 68%),
+    radial-gradient(46% 44% at 24% 84%, var(--glass-glow-b) 0%, transparent 66%),
+    radial-gradient(46% 44% at 84% 82%, var(--glass-glow-d) 0%, transparent 64%);
+}
+
+/* 画布透出保障：主内容壳层与页面容器透明化，确保底层浅微光不被实体背景遮挡 */
+html[data-glass-mode="on"] .lt-main-container,
+html[data-glass-mode="on"] .lt-page-stage,
+html[data-glass-mode="on"] .lt-page-stage > .operational-page-panel.keep-alive-page-shell,
+html[data-glass-mode="on"] .spu-hierarchy-page-new,
+html[data-glass-mode="on"] .spu-hierarchy-main-scroll,
+html[data-glass-mode="on"] .operational-page-panel,
+html[data-glass-mode="on"] .delivery-tracking-page,
+html[data-glass-mode="on"] .rw-page,
+html[data-glass-mode="on"] .sp-page,
+html[data-glass-mode="on"] .aw-page,
+html[data-glass-mode="on"] .four-country-replenishment-page,
+html[data-glass-mode="on"] .history-base-sales-page,
+html[data-glass-mode="on"] .inventory-admin-page,
+html[data-glass-mode="on"] .raw-data-page,
+html[data-glass-mode="on"] .style-position-page,
+html[data-glass-mode="on"] .config-placeholder-page,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-grid {
+  background: transparent;
+}
+
+/* 补货页滚动吸顶筛选区：使用高不透明磨砂底座 + 模糊，防止滚动时下方卡片文字穿透 */
+html[data-glass-mode="on"] .four-country-replenishment-sticky-controls {
+  background-color: var(--glass-sticky-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+  border: 1px solid var(--glass-border-color);
+  border-radius: var(--radius-lg, 12px);
+  padding: 8px 10px 4px;
+  box-shadow: var(--glass-shell-shadow);
+}
+
+/* 货期跟踪与历史快照变量联动（同时覆盖明暗模式特异性） */
+html[data-glass-mode="on"] .delivery-tracking-page,
+html[data-glass-mode="on"].dark .delivery-tracking-page {
+  --dt-bg: transparent;
+  --dt-surface: var(--glass-card-bg);
+  --dt-surface-2: var(--glass-subcard-bg);
+  --dt-surface-3: var(--glass-segment-track-bg);
+  --dt-surface-glass: var(--glass-shell-bg);
+  --dt-line: var(--glass-border-color);
+  --dt-shadow: var(--glass-card-shadow);
+}
+
+html[data-glass-mode="on"] .history-base-sales-page {
+  --hist-surface: var(--glass-card-bg);
+  --hist-surface-muted: var(--glass-subcard-bg);
+  --hist-surface-alt: var(--glass-segment-track-bg);
+  --hist-border: var(--glass-border-color);
+  --hist-shadow: var(--glass-card-shadow);
+}
+
+/* 4. Layer 1：框架容器与吸顶控台（侧栏、顶栏、吸附工具栏、工作台侧抽屉） */
+html[data-glass-mode="on"] body .lt-sidebar,
+html[data-glass-mode="on"] .lt-top-telemetry,
+html[data-glass-mode="on"] .spu-v2-sticky-bar,
+html[data-glass-mode="on"].dark .spu-v2-sticky-bar,
+html[data-glass-mode="on"][data-theme-style="arc"].dark .spu-v2-sticky-bar,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-sticky-bar.dt-console,
+html[data-glass-mode="on"] .maint-toolbar,
+html[data-glass-mode="on"] .four-country-replenishment-filters,
+html[data-glass-mode="on"] .four-country-replenishment-chart-legend,
+html[data-glass-mode="on"] .spu-decision-dock-drawer,
+html[data-glass-mode="on"] .spu-country-comparison-drawer,
+html[data-glass-mode="on"] .spu-v2-decision-drawer,
+html[data-glass-mode="on"] .raw-detail-layer,
+html[data-glass-mode="on"] .sku-decision-dock.is-overlay-mode,
+html[data-glass-mode="on"] .four-country-replenishment-modal-header,
+html[data-glass-mode="on"] .fcr-modal-summary-band,
+html[data-glass-mode="on"] .four-country-replenishment-country-navigation {
+  background-color: var(--glass-shell-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+  border-color: var(--glass-border-color);
+  box-shadow: var(--glass-shell-shadow);
+}
+
+/* 嵌入侧抽屉内的决策坞自身保持透明，避免双重模糊与双层边线 */
+html[data-glass-mode="on"] .sku-decision-dock:not(.is-overlay-mode),
+html[data-glass-mode="on"] .rankings-dock-drawer .sku-decision-dock {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--glass-border-color);
+  border-left: 0;
+  box-shadow: none;
+}
+
+/* 5. Layer 2：全站主卡片、KPI 卡与数据表格面板（纯色半透明 + 18px 190% 毛玻璃 + 主题细边） */
+html[data-glass-mode="on"] .spu-v2-card,
+html[data-glass-mode="on"] .spu-v2-card.is-expanded,
+html[data-glass-mode="on"].dark .spu-v2-card,
+html[data-glass-mode="on"].dark .spu-v2-card.is-expanded,
+html[data-glass-mode="on"][data-theme-style="arc"].dark .spu-v2-card,
+html[data-glass-mode="on"][data-theme-style="arc"].dark .spu-v2-card.is-expanded,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card.is-expanded,
+html[data-glass-mode="on"] .delivery-tracking-page .scard,
+html[data-glass-mode="on"] .delivery-tracking-page .scard.is-expanded,
+html[data-glass-mode="on"] .lt-hud-card,
+html[data-glass-mode="on"] .kpi-card,
+html[data-glass-mode="on"] .kpi-card--featured,
+html[data-glass-mode="on"] .operational-page__header,
+html[data-glass-mode="on"] .operational-panel,
+html[data-glass-mode="on"] .rankings-panel,
+html[data-glass-mode="on"] .data-freshness-panel,
+html[data-glass-mode="on"] .rw-batch-panel,
+html[data-glass-mode="on"] .rw-stepper-card,
+html[data-glass-mode="on"] .rw-panel,
+html[data-glass-mode="on"] .rw-empty-stage-panel,
+html[data-glass-mode="on"] .rw-upload-panel,
+html[data-glass-mode="on"] .rw-diag-card,
+html[data-glass-mode="on"] .rw-topup-card,
+html[data-glass-mode="on"] .rw-plan-card,
+html[data-glass-mode="on"] .rw-final-card,
+html[data-glass-mode="on"] .rw-bitable-link-card,
+html[data-glass-mode="on"] .rw-bitable-sync-card,
+html[data-glass-mode="on"] .aw-hud-toolbar,
+html[data-glass-mode="on"] .aw-table-container,
+html[data-glass-mode="on"] .aw-matrix-wrapper,
+html[data-glass-mode="on"] .sp-hud-header,
+html[data-glass-mode="on"] .sp-stat-card,
+html[data-glass-mode="on"] .sp-filter-toolbar,
+html[data-glass-mode="on"] .sp-batch-toolbar,
+html[data-glass-mode="on"] .sp-spu-card,
+html[data-glass-mode="on"] .config-change-panel,
+html[data-glass-mode="on"] .target-workbook-grid .ag-root-wrapper,
+html[data-glass-mode="on"] .allocation-config-content > .bg-card,
+html[data-glass-mode="on"] .allocation-config-page .bg-card,
+html[data-glass-mode="on"] .four-country-replenishment-kpi,
+html[data-glass-mode="on"] .four-country-replenishment-toolbar,
+html[data-glass-mode="on"] .four-country-replenishment-summary-card,
+html[data-glass-mode="on"] .four-country-replenishment-style-card,
+html[data-glass-mode="on"] .four-country-replenishment-load-more,
+html[data-glass-mode="on"] .four-country-replenishment-short-block,
+html[data-glass-mode="on"] .four-country-replenishment-country-panel,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-kpi,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-card,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel,
+html[data-glass-mode="on"] .dt-kpi-card,
+html[data-glass-mode="on"] .dt-toolbar,
+html[data-glass-mode="on"] .dt-card,
+html[data-glass-mode="on"] .dt-table-card,
+html[data-glass-mode="on"] .raw-data-workspace,
+html[data-glass-mode="on"] .history-header-card,
+html[data-glass-mode="on"] .history-controls-card,
+html[data-glass-mode="on"] .history-kpi-card,
+html[data-glass-mode="on"] .history-table-card,
+html[data-glass-mode="on"] .admin-split,
+html[data-glass-mode="on"] .admin-tabs,
+html[data-glass-mode="on"] .admin-role,
+html[data-glass-mode="on"] .admin-denied-card,
+html[data-glass-mode="on"] .calc-config-header,
+html[data-glass-mode="on"] .calc-stat-bar,
+html[data-glass-mode="on"] .calc-country-card,
+html[data-glass-mode="on"] .calc-weights-card,
+html[data-glass-mode="on"] .calc-control-card,
+html[data-glass-mode="on"] .config-placeholder-header,
+html[data-glass-mode="on"] .config-placeholder-card,
+html[data-glass-mode="on"] .config-placeholder-notice-card,
+html[data-glass-mode="on"] .approval-center-toolbar,
+html[data-glass-mode="on"] .approval-panel,
+html[data-glass-mode="on"] .approval-empty-state,
+html[data-glass-mode="on"] .robot-card,
+html[data-glass-mode="on"] .sync-schedule-card,
+html[data-glass-mode="on"] .recipient-card,
+html[data-glass-mode="on"] .auto-push-mode-card,
+html[data-glass-mode="on"] .snapshot-update-notice {
+  background-color: var(--glass-card-bg);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+  border-color: var(--glass-border-color);
+  box-shadow: var(--glass-card-shadow);
+}
+
+html[data-glass-mode="on"] .spu-v2-card.is-expanded {
+  box-shadow: var(--glass-card-shadow-expanded);
+}
+
+/* 货期跟踪卡片网格视图（鞋款 poster / scard）：外层容器完全透明，避免与内部款卡/展开卡双重半透叠白及嵌套 backdrop-filter */
+html[data-glass-mode="on"] .delivery-tracking-page .dt-card.dt-view-panel.is-card-grid-view {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-sticky-bar.dt-console.is-sticky {
+  background-color: var(--glass-sticky-head-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .card-head {
+  background-color: var(--glass-shell-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+  border: 1px solid var(--glass-border-color);
+  border-radius: var(--dt-radius-card, 12px);
+  box-shadow: var(--glass-shell-shadow);
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .spu-v2-grid,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .scard-grid {
+  padding: 12px 0 0;
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .dt-batch-footer,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .topic-panel {
+  background-color: var(--glass-card-bg);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+  border: 1px solid var(--glass-border-color);
+  border-radius: var(--dt-radius-card, 12px);
+  box-shadow: var(--glass-card-shadow);
+  margin-top: 10px;
+}
+
+/* 货期跟踪款卡、展开大卡、图片与各 Tab 列表头部对齐首页规范 */
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card:hover {
+  transform: none;
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card.is-expanded,
+html[data-glass-mode="on"].dark .delivery-tracking-page .spu-v2-card.is-expanded {
+  border-color: color-mix(in oklab, var(--primary) 38%, var(--glass-border-color));
+  box-shadow: inset 3px 0 0 var(--lt-color-rhine-blue, #0093af), var(--glass-card-shadow-expanded);
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card.is-expanded .spu-v2-card-header-stage,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-expanded-detail-section,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel:not(.is-card-grid-view) > .card-head {
+  background-color: transparent;
+  border-color: var(--glass-inner-divider);
+}
+
+@media (min-width: 769px) {
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .card-head,
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel:not(.is-card-grid-view) > .card-head {
+    background-color: var(--glass-sticky-head-bg);
+    -webkit-backdrop-filter: var(--glass-shell-backdrop);
+    backdrop-filter: var(--glass-shell-backdrop);
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .spu-v2-grid,
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .scard-grid {
+    padding: 8px 0 0;
+  }
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-card-poster,
+html[data-glass-mode="on"] .delivery-tracking-page .color-sub-thumb,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-style-thumb,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-row-style-thumb,
+html[data-glass-mode="on"] .delivery-tracking-page .sku-row-thumb {
+  background-color: var(--glass-subcard-bg);
+  border-color: var(--glass-border-color);
+}
+
+/* 补货工作台内嵌工具栏与系统管理表格透明融合，不叠加实体白带 */
+html[data-glass-mode="on"] .rw-toolbar,
+html[data-glass-mode="on"] .rw-panel-subheader,
+html[data-glass-mode="on"] .rw-diag-header,
+html[data-glass-mode="on"] .admin-table-wrap,
+html[data-glass-mode="on"] .admin-table tbody tr {
+  background-color: transparent;
+}
+
+html[data-glass-mode="on"] .rw-toolbar,
+html[data-glass-mode="on"] .rw-panel-subheader,
+html[data-glass-mode="on"] .rw-diag-header {
+  border-bottom-color: var(--glass-inner-divider);
+}
+
+/* 6. Layer 2.5：全站遮罩、弹窗、右侧抽屉与悬浮浮层 */
+@keyframes glass-modal-pop {
+  from {
+    transform: scale(0.97) translate3d(0, 6px, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+/* 居中模态弹窗遮罩统一：柔和微暗定焦 + 禁用遮罩层自身模糊与淡入动画，确保弹窗本体第一帧直采底层色光 */
+html[data-glass-mode="on"] .export-dialog-backdrop,
+html[data-glass-mode="on"] .rw-modal-backdrop,
+html[data-glass-mode="on"] .changelog-dialog-backdrop,
+html[data-glass-mode="on"] .wishpool-dialog-backdrop,
+html[data-glass-mode="on"] .approval-modal-backdrop,
+html[data-glass-mode="on"] .robot-modal-backdrop,
+html[data-glass-mode="on"] .role-guide-modal-backdrop,
+html[data-glass-mode="on"] .four-country-replenishment-modal-overlay,
+html[data-glass-mode="on"] .glass-modal-backdrop,
+html[data-glass-mode="on"] [data-slot="dialog-overlay"] {
+  background-color: var(--glass-scrim-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+/* 全屏侧边抽屉遮罩统一为纯透明点击关闭层，不暗化底层、不干扰毛玻璃效果 */
+html[data-glass-mode="on"] .rw-drawer-overlay,
+html[data-glass-mode="on"] .aw-drawer-overlay,
+html[data-glass-mode="on"] .ccp-drawer-overlay,
+html[data-glass-mode="on"] .dt-drawer-backdrop,
+html[data-glass-mode="on"] .raw-detail-backdrop,
+html[data-glass-mode="on"] .tm-detail-drawer-overlay,
+html[data-glass-mode="on"] .sku-drawer-overlay,
+html[data-glass-mode="on"] .spu-v2-decision-overlay,
+html[data-glass-mode="on"] .rankings-dock-layer,
+html[data-glass-mode="on"] .four-country-replenishment-drawer-overlay,
+html[data-glass-mode="on"] [data-slot="sheet-overlay"] {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 全屏款号详情模态（四国补货详情弹窗） */
+html[data-glass-mode="on"] .four-country-replenishment-style-modal {
+  background-color: var(--glass-canvas-base);
+}
+
+/* 全系统居中模态弹窗：使用高可读凝实磨砂底座 + 纯缩放进场动画（避免 opacity 延迟毛玻璃采样） */
+html[data-glass-mode="on"] .export-dialog-modal,
+html[data-glass-mode="on"] .changelog-dialog-card,
+html[data-glass-mode="on"] .wishpool-dialog-card,
+html[data-glass-mode="on"] .rw-modal,
+html[data-glass-mode="on"] .rw-delete-modal,
+html[data-glass-mode="on"] .robot-modal,
+html[data-glass-mode="on"] .role-guide-modal,
+html[data-glass-mode="on"] .approval-modal,
+html[data-glass-mode="on"] .four-country-replenishment-modal,
+html[data-glass-mode="on"] .glass-modal-panel,
+html[data-glass-mode="on"] [data-slot="dialog-content"] {
+  background-color: var(--glass-modal-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border: 1px solid var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+  animation: glass-modal-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 居中模态弹窗头/尾/Tab栏统一透明融入主体，消除上下实色割裂 */
+html[data-glass-mode="on"] .export-dialog-header,
+html[data-glass-mode="on"] .export-dialog-footer,
+html[data-glass-mode="on"] .rw-modal-header,
+html[data-glass-mode="on"] .rw-modal-footer,
+html[data-glass-mode="on"] .changelog-dialog-header,
+html[data-glass-mode="on"] .changelog-dialog-footer,
+html[data-glass-mode="on"] .wishpool-dialog-header,
+html[data-glass-mode="on"] .wishpool-dialog-footer,
+html[data-glass-mode="on"] .robot-modal-header,
+html[data-glass-mode="on"] .robot-modal-footer,
+html[data-glass-mode="on"] .role-guide-modal-header,
+html[data-glass-mode="on"] .role-guide-modal-footer,
+html[data-glass-mode="on"] .approval-modal-header,
+html[data-glass-mode="on"] .approval-modal-footer,
+html[data-glass-mode="on"] .approval-modal-tabs,
+html[data-glass-mode="on"] .glass-modal-header {
+  background-color: transparent;
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .export-table-item,
+html[data-glass-mode="on"] .export-segment-group {
+  background-color: var(--glass-subcard-bg);
+  border-color: var(--glass-border-color);
+}
+
+html[data-glass-mode="on"] .export-table-item.is-selected {
+  background-color: color-mix(in oklab, var(--primary) 10%, var(--glass-subcard-bg));
+  border-color: var(--primary);
+}
+
+/* 注塑配码规则库抽屉、销售目标变更日志抽屉及全站右侧抽屉 */
+html[data-glass-mode="on"] .rw-drawer-panel,
+html[data-glass-mode="on"] .aw-drawer-panel,
+html[data-glass-mode="on"] .ccp-drawer-panel,
+html[data-glass-mode="on"] .dt-drawer,
+html[data-glass-mode="on"] .raw-detail-drawer,
+html[data-glass-mode="on"] .rankings-dock-drawer,
+html[data-glass-mode="on"] .four-country-replenishment-drawer-content,
+html[data-glass-mode="on"] [data-slot="sheet-content"] {
+  background-color: var(--glass-drawer-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border-left: 1px solid var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .rw-drawer-header,
+html[data-glass-mode="on"] .rw-drawer-toolbar,
+html[data-glass-mode="on"] .aw-drawer-header,
+html[data-glass-mode="on"] .aw-drawer-toolbar,
+html[data-glass-mode="on"] .aw-drawer-footer,
+html[data-glass-mode="on"] .ccp-drawer-header,
+html[data-glass-mode="on"] .ccp-drawer-footer,
+html[data-glass-mode="on"] .sku-dock-header {
+  background-color: transparent;
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .rankings-dock-skeleton {
+  background-color: transparent;
+}
+
+html[data-glass-mode="on"] .sku-dock-sub-tabs-wrapper::before,
+html[data-glass-mode="on"] .sku-dock-sub-tabs-wrapper::after {
+  background: none;
+  opacity: 0;
+}
+
+/* SkuDecisionDock 内嵌指标卡与子面板统一接入 Layer 3 半透玻璃，禁止实体白底遮挡底层微光 */
+html[data-glass-mode="on"] .sku-decision-dock .hero-decision-card,
+html[data-glass-mode="on"] .sku-decision-dock .fluid-card-body,
+html[data-glass-mode="on"] .sku-decision-dock .country-micro-card:not(.is-current),
+html[data-glass-mode="on"] .sku-decision-dock .contextual-formula-card,
+html[data-glass-mode="on"] .sku-decision-dock .formula-source-badge,
+html[data-glass-mode="on"] .sku-decision-dock .formula-code-box,
+html[data-glass-mode="on"] .sku-decision-dock .formula-steps-box,
+html[data-glass-mode="on"] .sku-decision-dock .breakdown-item-chip,
+html[data-glass-mode="on"] .sku-decision-dock .formula-fact-box,
+html[data-glass-mode="on"] .sku-decision-dock .matrix-chart-card,
+html[data-glass-mode="on"] .sku-decision-dock .matrix-table-card,
+html[data-glass-mode="on"] .sku-decision-dock .raw-table-wrapper,
+html[data-glass-mode="on"] .sku-decision-dock .raw-calc-detail-card,
+html[data-glass-mode="on"] .sku-decision-dock .calc-code-box,
+html[data-glass-mode="on"] .sku-decision-dock .raw-detail-row,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-header-card,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-section-card,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-notice-card,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-empty-card,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-card:not(.is-highlight),
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-cell:not(.is-highlight),
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-plan-meta-bar,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-plan-meta,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-order-card,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-note-strip:not(.is-warning),
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-stockout-box,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-advice-box,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-empty-box,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-muted-box,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-country-strip-row {
+  background-color: var(--glass-subcard-bg);
+  border-color: var(--glass-inner-divider);
+  box-shadow: var(--glass-card-shadow);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .country-micro-card.is-current,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-card.is-highlight,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-cell.is-highlight {
+  background-color: color-mix(in oklab, var(--primary) 8%, var(--glass-subcard-bg));
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-cell.is-interactive:hover,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-cell.is-selected,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-kpi-cell.is-highlight.is-selected {
+  background-color: color-mix(in oklab, var(--primary) 12%, var(--glass-subcard-bg));
+  border-color: var(--primary);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .sku-dock-capsules,
+html[data-glass-mode="on"] .sku-decision-dock .sku-quick-nav,
+html[data-glass-mode="on"] .sku-decision-dock .matrix-chart-tabs {
+  background-color: var(--glass-segment-track-bg);
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .matrix-tab-btn.is-active,
+html[data-glass-mode="on"] .sku-decision-dock .raw-search-input,
+html[data-glass-mode="on"] .sku-decision-dock .raw-legacy-toggle-btn:not(.is-active),
+html[data-glass-mode="on"] .sku-decision-dock .raw-copy-all-btn,
+html[data-glass-mode="on"] .sku-decision-dock .raw-group-btn:not(.is-active),
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-expand-link,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-priority-tag:not(.is-p0),
+html[data-glass-mode="on"] .sku-decision-dock .sku-dock-color-pill:not(.is-active):not(.is-sku-parent-active),
+html[data-glass-mode="on"] .sku-decision-dock .sku-tag-mode-badge.sku-badge,
+html[data-glass-mode="on"] .sku-decision-dock .hero-meta-tag,
+html[data-glass-mode="on"] .sku-decision-dock .section-status-tag,
+html[data-glass-mode="on"] .sku-decision-dock .raw-hint-badge,
+html[data-glass-mode="on"] .sku-decision-dock .raw-group-tag,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-tier-pill,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-meta-pill,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-shipped-tag {
+  background-color: var(--glass-control-bg);
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .raw-kv-table thead th,
+html[data-glass-mode="on"] .sku-decision-dock .sku-matrix-table thead th,
+html[data-glass-mode="on"] .sku-decision-dock .sku-fcr-table th,
+html[data-glass-mode="on"] .sku-decision-dock .sku-matrix-table tbody tr.matrix-group-row {
+  background-color: var(--glass-table-head-bg);
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .sku-matrix-table thead th:first-child,
+html[data-glass-mode="on"] .sku-decision-dock .sku-matrix-table tbody td:first-child {
+  background-color: var(--glass-sticky-head-bg);
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .sku-decision-dock .smart-micro-popover {
+  background-color: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border-color: var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .delivery-tracking-page .dt-drawer .drawer-head {
+  background-color: var(--glass-sticky-head-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+  border-bottom-color: var(--glass-inner-divider);
+}
+
+@media (max-width: 768px) {
+  html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-sticky-bar.dt-console,
+  html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-sticky-bar.dt-console.is-sticky,
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-view-panel.is-card-grid-view > .card-head {
+    background-color: var(--glass-card-bg);
+    -webkit-backdrop-filter: var(--glass-backdrop);
+    backdrop-filter: var(--glass-backdrop);
+  }
+
+  html[data-glass-mode="on"] .delivery-tracking-page .dt-drawer .drawer-head {
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html[data-glass-mode="on"] .rw-dropzone,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-card,
+html[data-glass-mode="on"] .ccp-drawer-panel .bg-card {
+  background-color: var(--glass-subcard-bg);
+  border-color: var(--glass-border-color);
+}
+
+html[data-glass-mode="on"] .rw-drawer-table th,
+html[data-glass-mode="on"] .rw-table thead th,
+html[data-glass-mode="on"] .aw-drawer-panel thead th {
+  background-color: var(--glass-sticky-head-bg);
+}
+
+/* 高透悬浮浮层（左下设置浮层、规则悬浮卡、筛选浮层、PR 浮层、货期风险/工厂浮窗、ECharts 浮层等） */
+html[data-glass-mode="on"] .lt-settings-popover,
+html[data-glass-mode="on"] .frosted-popover,
+html[data-glass-mode="on"] .echarts-dashboard-tooltip,
+html[data-glass-mode="on"] .dt-risk-badges-popover,
+html[data-glass-mode="on"] .delivery-tracking-page.dt-risk-badges-popover,
+html[data-glass-mode="on"] .dt-factory-popover,
+html[data-glass-mode="on"] .delivery-tracking-page.dt-factory-popover,
+html[data-glass-mode="on"] .rw-rule-hover-card,
+html[data-glass-mode="on"] .spu-filter-popover-content,
+html[data-glass-mode="on"] [data-slot="popover-content"].spu-filter-popover-content,
+html[data-glass-mode="on"] .target-cell-history,
+html[data-glass-mode="on"] [data-slot="popover-content"],
+html[data-glass-mode="on"] [data-slot="popover-content"].rw-frosted-popover,
+html[data-glass-mode="on"] [data-slot="popover-content"].rw-frosted-select-popover,
+html[data-glass-mode="on"] [data-slot="popover-content"].rw-sku-picker-popover,
+html[data-glass-mode="on"] [data-slot="dropdown-menu-content"],
+html[data-glass-mode="on"] [data-slot="select-content"] {
+  background-color: var(--glass-popover-bg);
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border: 1px solid var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .dock-left-hover-arrow {
+  color: var(--glass-popover-bg);
+  --dock-popover-arrow-stroke: var(--glass-popover-border-color);
+}
+
+html[data-glass-mode="on"] .rw-frosted-search-row,
+html[data-glass-mode="on"] .rw-sku-picker-head,
+html[data-glass-mode="on"] .rw-sku-picker-filters {
+  background-color: transparent;
+  border-color: var(--glass-inner-divider);
+}
+
+/* 毛玻璃下拉列表内高亮与悬停态保持半透叠加，避免实色卡片覆盖磨砂质感 */
+html[data-glass-mode="on"] [data-slot="select-item"][data-highlighted],
+html[data-glass-mode="on"] [data-slot="dropdown-menu-item"][data-highlighted],
+html[data-glass-mode="on"] [data-slot="dropdown-menu-item"]:hover,
+html[data-glass-mode="on"] .rw-frosted-select-option:hover,
+html[data-glass-mode="on"] .rw-sku-picker-row:hover,
+html[data-glass-mode="on"] .frosted-popover .spu-status-option-item:hover,
+html[data-glass-mode="on"] .frosted-popover .spu-checkbox-item:hover {
+  background-color: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+html[data-glass-mode="on"] .rw-frosted-select-option.is-selected,
+html[data-glass-mode="on"] .rw-sku-picker-row.is-selected {
+  background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+html[data-glass-mode="on"] body .glass-modal-panel .frosted-popover,
+html[data-glass-mode="on"] body .glass-modal-panel .glass-modal-nested-popover {
+  background-color: color-mix(in oklab, var(--lt-color-bg-card-solid, var(--card)) 98%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-glass-mode="on"] .target-cell-history::backdrop {
+  background-color: var(--glass-scrim-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 7. Layer 3：嵌套子卡片 & 统一通用交互控件清洗（禁止嵌套 backdrop-filter） */
+html[data-glass-mode="on"] .color-sub-card,
+html[data-glass-mode="on"].dark .color-sub-card,
+html[data-glass-mode="on"][data-theme-style="arc"].dark .color-sub-card,
+html[data-glass-mode="on"] .delivery-tracking-page .color-sub-card,
+html[data-glass-mode="on"] .color-distribution-card,
+html[data-glass-mode="on"] .side-chart-card,
+html[data-glass-mode="on"] .country-overview,
+html[data-glass-mode="on"] .rw-batch-item,
+html[data-glass-mode="on"] .rw-diag-item,
+html[data-glass-mode="on"] .rw-check-chip,
+html[data-glass-mode="on"] .rw-stage2-cta-box,
+html[data-glass-mode="on"] .rw-diag-pill,
+html[data-glass-mode="on"] .rw-severity-pill:not(.is-blocking):not(.is-warning):not(.is-clear),
+html[data-glass-mode="on"] .sku-decision-dock .bg-card,
+html[data-glass-mode="on"] .sku-decision-dock .dock-metric-card,
+html[data-glass-mode="on"] .sku-decision-dock .dock-section-card,
+html[data-glass-mode="on"] .four-country-replenishment-card-foot,
+html[data-glass-mode="on"] .four-country-replenishment-notice,
+html[data-glass-mode="on"] .four-country-replenishment-batch-footer,
+html[data-glass-mode="on"] .sp-spu-card-header,
+html[data-glass-mode="on"] .raw-data-rail,
+html[data-glass-mode="on"] .raw-data-audit,
+html[data-glass-mode="on"] .calc-country-card-header,
+html[data-glass-mode="on"] .calc-weight-row,
+html[data-glass-mode="on"] .approval-form-section,
+html[data-glass-mode="on"] .approval-toggle-box,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-muted\/30,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-muted\/20,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-muted\/50,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-card,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-card\/95:not(.sticky),
+html[data-glass-mode="on"] .aw-drawer-panel .bg-background\/90,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-advanced-panel,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-chart-card,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-style-sku-table-scroll-container,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-batch-footer,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-drawer-progress-box,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-style-card,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-pr-card,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-card-progress-section.is-pipeline,
+html[data-glass-mode="on"] .rw-delete-summary-card,
+html[data-glass-mode="on"] .release-card,
+html[data-glass-mode="on"] .wish-item-card,
+html[data-glass-mode="on"] .glass-modal-panel .bg-muted,
+html[data-glass-mode="on"] .glass-modal-panel .bg-muted\/30,
+html[data-glass-mode="on"] .four-country-replenishment-advanced-panel,
+html[data-glass-mode="on"] .fcr-inline-track-panel,
+html[data-glass-mode="on"] .fcr-inline-detail-box,
+html[data-glass-mode="on"] .four-country-replenishment-decision-card {
+  background-color: var(--glass-subcard-bg);
+  border-color: var(--glass-border-color);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-glass-mode="on"] .rw-delete-archived-warning {
+  background-color: color-mix(in oklab, var(--destructive) 8%, var(--glass-subcard-bg));
+  border-color: color-mix(in oklab, var(--destructive) 36%, var(--glass-border-color));
+}
+
+html[data-glass-mode="on"] .changelog-release-item.is-latest .release-card {
+  background-color: color-mix(in oklab, var(--primary) 6%, var(--glass-subcard-bg));
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--glass-border-color));
+}
+
+html[data-glass-mode="on"] .wishpool-filter-bar {
+  background-color: transparent;
+  border-color: var(--glass-inner-divider);
+}
+
+html[data-glass-mode="on"] .color-sub-card.is-selected,
+html[data-glass-mode="on"].dark .color-sub-card.is-selected,
+html[data-glass-mode="on"][data-theme-style="arc"].dark .color-sub-card.is-selected,
+html[data-glass-mode="on"] .delivery-tracking-page .color-sub-card.is-selected,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-style-card.is-selected,
+html[data-glass-mode="on"] .delivery-tracking-page .mini-pr-card.is-selected,
+html[data-glass-mode="on"] .rw-batch-item.is-active {
+  background-color: color-mix(in oklab, var(--primary) 10%, var(--glass-subcard-bg));
+  border-color: var(--primary);
+}
+
+/* 全站通用按钮、筛选触发器、搜索框、输入框统一玻璃质感 */
+html[data-glass-mode="on"] .global-filter-trigger,
+html[data-glass-mode="on"] .top-country-select-wrapper,
+html[data-glass-mode="on"] .snapshot-freshness-trigger,
+html[data-glass-mode="on"] .top-export-btn,
+html[data-glass-mode="on"] .theme-switcher,
+html[data-glass-mode="on"] .lt-sidebar-toggle,
+html[data-glass-mode="on"] .lt-sidebar-settings-icon,
+html[data-glass-mode="on"] .spu-popover-trigger:not(.active),
+html[data-glass-mode="on"] .spu-v2-reset-filters-btn,
+html[data-glass-mode="on"] .spu-popover-search,
+html[data-glass-mode="on"] .spu-v2-search,
+html[data-glass-mode="on"] .spu-v2-locate-target-btn,
+html[data-glass-mode="on"] .maint-toolbar-search,
+html[data-glass-mode="on"] .maint-toolbar-refresh,
+html[data-glass-mode="on"] .maint-inline-select-trigger:not(.is-draft),
+html[data-glass-mode="on"] .pmc-chip:not(.is-selected),
+html[data-glass-mode="on"] .delivery-tracking-page .dt-chip-btn.dt-chip-inactive,
+html[data-glass-mode="on"] .four-country-replenishment-chip-btn.four-country-replenishment-chip-inactive,
+html[data-glass-mode="on"] .aw-drawer-panel .bg-background,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-search-input,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-select:not(.is-filtered),
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-reset-filters-btn,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-advanced-toggle,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-mobile-filter-toggle:not(.is-active):not(.has-filters),
+html[data-glass-mode="on"] .delivery-tracking-page .dt-mobile-reset-btn,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-reset-btn,
+html[data-glass-mode="on"] .delivery-tracking-page .kpi-compact-toggle-btn,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-copy-all-btn,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-sku-followup-trigger,
+html[data-glass-mode="on"] .rw-search-box,
+html[data-glass-mode="on"] .rw-secondary-btn,
+html[data-glass-mode="on"] .rw-refresh-btn,
+html[data-glass-mode="on"] .rw-filter-pill:not(.is-active),
+html[data-glass-mode="on"] .rw-icon-btn-sm,
+html[data-glass-mode="on"] .rw-frosted-select-trigger,
+html[data-glass-mode="on"] .rw-picker-trigger,
+html[data-glass-mode="on"] .rw-inline-select,
+html[data-glass-mode="on"] .rw-inline-number,
+html[data-glass-mode="on"] .rw-inline-text,
+html[data-glass-mode="on"] .rw-input,
+html[data-glass-mode="on"] .raw-search,
+html[data-glass-mode="on"] .history-select,
+html[data-glass-mode="on"] .history-input,
+html[data-glass-mode="on"] .history-scope-btn:not(.is-active),
+html[data-glass-mode="on"] .four-country-replenishment-search-input,
+html[data-glass-mode="on"] .four-country-replenishment-capsule-btn:not([data-active="true"]),
+html[data-glass-mode="on"] .four-country-replenishment-home-link,
+html[data-glass-mode="on"] .four-country-replenishment-track-btn:not([data-active="true"]),
+html[data-glass-mode="on"] .fcr-tier3-pill:not([data-active="true"]):not(.is-active),
+html[data-glass-mode="on"] .target-workbook-range .target-workbook-range-trigger[data-slot="select-trigger"],
+html[data-glass-mode="on"] .hud-btn:not(.snapshot-update-action):not(.hud-btn-primary):not(.hud-btn-danger),
+html[data-glass-mode="on"] .filter-chips .chip:not(.active),
+html[data-glass-mode="on"] .webhook-bot-btn,
+html[data-glass-mode="on"] .filter-category-select,
+html[data-glass-mode="on"] .filter-search-input,
+html[data-glass-mode="on"] .filter-pill:not(.active),
+html[data-glass-mode="on"] [data-slot="button"].border:not(.bg-primary):not(.bg-destructive):not(.bg-secondary),
+html[data-glass-mode="on"] [data-slot="input"],
+html[data-glass-mode="on"] [data-slot="select-trigger"] {
+  background: var(--glass-control-bg);
+  background-color: var(--glass-control-bg);
+  border-color: var(--glass-border-color);
+}
+
+html[data-glass-mode="on"] .top-country-select-wrapper:hover,
+html[data-glass-mode="on"] .snapshot-freshness-trigger:hover,
+html[data-glass-mode="on"] .top-export-btn:hover,
+html[data-glass-mode="on"] .spu-popover-trigger:not(.active):hover,
+html[data-glass-mode="on"] .spu-v2-reset-filters-btn:hover:not(:disabled),
+html[data-glass-mode="on"] .spu-v2-locate-target-btn:hover:not(:disabled),
+html[data-glass-mode="on"] .maint-toolbar-refresh:hover:not(:disabled),
+html[data-glass-mode="on"] .maint-inline-select-trigger:not(.is-draft):hover:not(:disabled),
+html[data-glass-mode="on"] .pmc-chip:not(.is-selected):hover,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-chip-btn.dt-chip-inactive:hover,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-mobile-filter-toggle:not(.is-active):not(.has-filters):hover,
+html[data-glass-mode="on"] .four-country-replenishment-chip-btn.four-country-replenishment-chip-inactive:hover,
+html[data-glass-mode="on"] .four-country-replenishment-home-link:hover,
+html[data-glass-mode="on"] .aw-segment-btn:not(.is-active):not(.active):hover,
+html[data-glass-mode="on"] .rw-secondary-btn:hover:not(:disabled),
+html[data-glass-mode="on"] .rw-filter-pill:not(.is-active):hover,
+html[data-glass-mode="on"] .rw-frosted-select-trigger:hover:not(:disabled),
+html[data-glass-mode="on"] .rw-picker-trigger:hover:not(:disabled),
+html[data-glass-mode="on"] .four-country-replenishment-capsule-btn:not([data-active="true"]):hover,
+html[data-glass-mode="on"] .fcr-tier3-pill:not([data-active="true"]):not(.is-active):hover,
+html[data-glass-mode="on"] .target-workbook-range .target-workbook-range-trigger[data-slot="select-trigger"]:hover,
+html[data-glass-mode="on"] [data-slot="button"].border:not(.bg-primary):not(.bg-destructive):not(.bg-secondary):hover {
+  background-color: var(--glass-control-hover-bg);
+}
+
+html[data-glass-mode="on"] .top-export-btn:hover {
+  border-color: color-mix(in oklab, var(--primary) 42%, var(--glass-border-color));
+  color: var(--foreground);
+  box-shadow: var(--glass-shell-shadow);
+}
+
+html[data-glass-mode="on"] .top-export-btn:hover svg {
+  color: var(--primary);
+}
+
+html[data-glass-mode="on"] .spu-popover-trigger.active,
+html[data-glass-mode="on"] .rw-filter-pill.is-active,
+html[data-glass-mode="on"] .history-scope-btn.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .spu-v2-select.is-filtered,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-chip-btn.dt-chip-default-active,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-mobile-filter-toggle.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-mobile-filter-toggle.has-filters,
+html[data-glass-mode="on"] .four-country-replenishment-chip-btn.four-country-replenishment-chip-default-active,
+html[data-glass-mode="on"] .fcr-tier3-pill[data-active="true"],
+html[data-glass-mode="on"] .fcr-tier3-pill.is-active {
+  background-color: var(--glass-control-active-bg);
+  border-color: var(--primary);
+}
+
+html[data-glass-mode="on"] .history-scope-btn.is-active,
+html[data-glass-mode="on"] .history-scope-btn.is-active:hover {
+  color: color-mix(in oklab, var(--primary) 72%, var(--foreground));
+}
+
+/* Arc 浅色开启毛玻璃时，筛选触发器激活态由实色绿转为半透浅底，同步切换前景色防止白字叠浅底 */
+html[data-glass-mode="on"][data-theme-style="arc"]:not(.dark) .spu-popover-trigger.active,
+html[data-glass-mode="on"][data-theme-style="arc"]:not(.dark) .spu-popover-trigger.active .trigger-label {
+  color: color-mix(in oklab, var(--primary) 72%, var(--foreground));
+}
+
+html[data-glass-mode="on"][data-theme-style="arc"]:not(.dark) .spu-popover-trigger.active .trigger-badge {
+  background-color: color-mix(in oklab, var(--primary) 18%, transparent);
+  color: color-mix(in oklab, var(--primary) 72%, var(--foreground));
+}
+
+/* 统一分段切换器轨道与非主色选中态 */
+html[data-glass-mode="on"] .top-country-tabs,
+html[data-glass-mode="on"] .lt-market-pills,
+html[data-glass-mode="on"] .aw-view-segment,
+html[data-glass-mode="on"] .raw-scope-tabs,
+html[data-glass-mode="on"] .four-country-replenishment-tabs,
+html[data-glass-mode="on"] .four-country-replenishment-sort-pills,
+html[data-glass-mode="on"] .four-country-replenishment-granularity-switch,
+html[data-glass-mode="on"] .fcr-plan-subswitch,
+html[data-glass-mode="on"] .fcr-track-switcher,
+html[data-glass-mode="on"] .history-date-type-toggle,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-period-tabs,
+html[data-glass-mode="on"] .delivery-tracking-page .period-switch,
+html[data-glass-mode="on"] .delivery-tracking-page .view-tabs,
+html[data-glass-mode="on"] .delivery-tracking-page .style-presentation-switch,
+html[data-glass-mode="on"] .delivery-tracking-page .factory-submode-tabs,
+html[data-glass-mode="on"] .delivery-tracking-page .sub-style-layout-toggle {
+  background-color: var(--glass-segment-track-bg);
+  border-color: var(--glass-border-color);
+}
+
+html[data-glass-mode="on"] .lt-pill.active,
+html[data-glass-mode="on"] .aw-segment-btn.is-active,
+html[data-glass-mode="on"] .aw-segment-btn.active,
+html[data-glass-mode="on"] .four-country-replenishment-tabs button[data-state="active"],
+html[data-glass-mode="on"] .four-country-replenishment-sort-btn[data-active="true"],
+html[data-glass-mode="on"] .four-country-replenishment-granularity-btn[data-active="true"],
+html[data-glass-mode="on"] .fcr-plan-subswitch-btn[data-active="true"],
+html[data-glass-mode="on"] .fcr-track-switch-btn[data-active="true"],
+html[data-glass-mode="on"] .history-date-type-btn.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .period-switch button.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .view-tabs button.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .style-presentation-switch button.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .factory-submode-tabs button.is-active,
+html[data-glass-mode="on"] .delivery-tracking-page .layout-pill-btn.is-active {
+  background-color: var(--glass-segment-active-bg);
+}
+
+html[data-glass-mode="on"] .spu-v2-detail-table th,
+html[data-glass-mode="on"] .four-country-replenishment-table th,
+html[data-glass-mode="on"] .history-data-table caption {
+  background-color: var(--glass-table-head-bg);
+}
+
+/* 粘性操作列与吸顶表头：维持高不透明度防止滚动串字 */
+html[data-glass-mode="on"] .spu-v2-detail-table td:last-child,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-table td.dt-col-actions,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table td:last-child,
+html[data-glass-mode="on"] .allocation-config-page td.sticky,
+html[data-glass-mode="on"] .aw-size-detail-modal td.aw-size-sticky-col {
+  background-color: var(--glass-sticky-bg);
+}
+
+html[data-glass-mode="on"] .spu-v2-detail-table th:last-child,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-table th,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-table th.dt-col-actions,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table thead th,
+html[data-glass-mode="on"] .delivery-tracking-page .dt-style-sku-table-scroll-container .spu-v2-detail-table thead th:last-child,
+html[data-glass-mode="on"] .aw-matrix-table thead th,
+html[data-glass-mode="on"] .aw-matrix-table .is-sticky-col,
+html[data-glass-mode="on"] .aw-drawer-panel .sticky,
+html[data-glass-mode="on"] .aw-size-detail-modal thead th,
+html[data-glass-mode="on"] .aw-size-detail-modal th.aw-size-sticky-col,
+html[data-glass-mode="on"] .allocation-config-page thead th.sticky,
+html[data-glass-mode="on"] .history-data-table thead,
+html[data-glass-mode="on"] .history-data-table thead th {
+  background-color: var(--glass-sticky-head-bg);
+}
+
+/* AG Grid 冻结列与跨行图片单元：启用毛玻璃模糊底座，防止横向滚动文字穿透 */
+html[data-glass-mode="on"] .allocation-workbook-grid .ag-row:not(.ag-header-row) > .ag-grid-pinned-left-cells,
+html[data-glass-mode="on"] .allocation-workbook-grid .ag-spanned-cell-wrapper {
+  background-color: var(--glass-sticky-bg);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+}
+
+/* 8. 高对比度无障碍兜底（毛玻璃由应用内独立开关控制，避免被 Windows 透明效果/省电模式静默覆写） */
+@media (forced-colors: active) {
+  html[data-glass-mode="on"] .hud-app::before,
+  html[data-glass-mode="on"] .four-country-replenishment-style-modal::before {
+    opacity: 0;
+  }
+
+  html[data-glass-mode="on"] body .lt-sidebar,
+  html[data-glass-mode="on"] .lt-top-telemetry,
+  html[data-glass-mode="on"] .spu-v2-card,
+  html[data-glass-mode="on"] .lt-hud-card,
+  html[data-glass-mode="on"] .kpi-card,
+  html[data-glass-mode="on"] .maint-toolbar,
+  html[data-glass-mode="on"] .export-dialog-modal,
+  html[data-glass-mode="on"] .changelog-dialog-card,
+  html[data-glass-mode="on"] .wishpool-dialog-card,
+  html[data-glass-mode="on"] .rw-modal,
+  html[data-glass-mode="on"] .robot-modal,
+  html[data-glass-mode="on"] .role-guide-modal,
+  html[data-glass-mode="on"] .approval-modal,
+  html[data-glass-mode="on"] .glass-modal-panel,
+  html[data-glass-mode="on"] .rw-drawer-panel,
+  html[data-glass-mode="on"] .aw-drawer-panel,
+  html[data-glass-mode="on"] .rankings-dock-drawer,
+  html[data-glass-mode="on"] .lt-settings-popover {
+    background-color: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

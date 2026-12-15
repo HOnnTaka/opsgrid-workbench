@@ -1,0 +1,765 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import ReactECharts from '@client/src/components/ui/DashboardECharts';
+import type { EChartsOption } from 'echarts';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { CopyableCode } from '@/components/business-ui/CopyableCode';
+import { useDashboardPalette, useDashboardChartTheme, CHART_FONT_SANS, CHART_FONT_MONO } from '@/hooks/use-dashboard-chart-theme';
+import type { CountryScope, Item } from './types';
+import { num } from './types';
+import {
+  COMPARISON_COUNTRIES,
+  extractColorComparisonMetrics,
+  extractSkuComparisonMetrics,
+  getPositionTierKey,
+  getPositionTone,
+  normalizeProductPosition,
+  type ColorCountryMetrics,
+  type SingleCountryMetrics,
+} from './sku-country-comparison-types';
+import { SpuCardImage } from './SpuCardImage';
+
+export interface SpuColorSummary {
+  key: string;
+  name: string;
+  hex?: string;
+  image?: string;
+  skus: Item[];
+}
+
+export type ComparisonDrawerTarget =
+  | {
+      mode: 'sku';
+      item: Item;
+      skuCode: string;
+      size: string;
+      colorName: string;
+      colorKey: string;
+      colorImage?: string;
+      spuCode: string;
+      spuName?: string;
+      allColorSkus: Item[];
+      allSpuColors: SpuColorSummary[];
+    }
+  | {
+      mode: 'color';
+      colorKey: string;
+      colorName: string;
+      colorHex?: string;
+      colorImage?: string;
+      spuCode: string;
+      spuName?: string;
+      colorSkus: Item[];
+      allSpuColors: SpuColorSummary[];
+    };
+
+interface SkuCountryComparisonDrawerProps {
+  target: ComparisonDrawerTarget | null;
+  onClose: () => void;
+  onSelectSku: (item: Item) => void;
+  onSelectColor: (colorKey: string) => void;
+}
+
+export const PositionBadge = React.memo(function PositionBadge({
+  tier,
+  mini = false,
+  block = false,
+  className = '',
+  title,
+}: {
+  tier: string;
+  mini?: boolean;
+  block?: boolean;
+  className?: string;
+  title?: string;
+}) {
+  const pos = normalizeProductPosition(tier);
+  if (pos === '-') {
+    return (
+      <span
+        className={`spu-cmp-pos-none text-muted-foreground ${block ? 'is-block' : ''} ${className}`}
+      >
+        -
+      </span>
+    );
+  }
+
+  const tone = getPositionTone(pos);
+  const toneClass = `spu-pos-badge-${tone}`;
+  const tierKey = getPositionTierKey(pos);
+  const tierClass = `spu-tier-${tierKey}`;
+  const sizeClass = block ? 'is-block' : mini ? 'is-mini' : '';
+
+  return (
+    <span
+      data-tier={tierKey}
+      className={`spu-cmp-pos-badge ${toneClass} ${tierClass} ${sizeClass} ${className}`}
+      title={title || `定位: ${pos}`}
+    >
+      {pos}
+    </span>
+  );
+});
+
+export default function SkuCountryComparisonDrawer({
+  target,
+  onClose,
+  onSelectSku,
+  onSelectColor,
+}: SkuCountryComparisonDrawerProps) {
+  const [chartMode, setChartMode] = useState<'bar' | 'timeline'>('bar');
+  const palette = useDashboardPalette();
+
+  // 快捷键监听 (↑/↓/J/K/ESC)
+  useEffect(() => {
+    if (!target) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      } else if (event.key === 'ArrowUp' || event.key === 'k' || event.key === 'K') {
+        handleNavigate(-1);
+      } else if (event.key === 'ArrowDown' || event.key === 'j' || event.key === 'J') {
+        handleNavigate(1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [target, onClose]);
+
+  const handleNavigate = useCallback(
+    (direction: number) => {
+      if (!target) return;
+      if (target.mode === 'sku') {
+        const { allColorSkus, item } = target;
+        const index = allColorSkus.findIndex((s) => s.id === item.id);
+        if (index < 0) return;
+        let nextIndex = index + direction;
+        if (nextIndex < 0) nextIndex = allColorSkus.length - 1;
+        if (nextIndex >= allColorSkus.length) nextIndex = 0;
+        onSelectSku(allColorSkus[nextIndex]);
+      } else {
+        const { allSpuColors, colorKey } = target;
+        const index = allSpuColors.findIndex((c) => c.key === colorKey);
+        if (index < 0) return;
+        let nextIndex = index + direction;
+        if (nextIndex < 0) nextIndex = allSpuColors.length - 1;
+        if (nextIndex >= allSpuColors.length) nextIndex = 0;
+        onSelectColor(allSpuColors[nextIndex].key);
+      }
+    },
+    [target, onSelectSku, onSelectColor],
+  );
+
+  // SKU 数据提取
+  const skuMetrics = useMemo(() => {
+    if (!target || target.mode !== 'sku') return null;
+    return extractSkuComparisonMetrics(target.item);
+  }, [target]);
+
+  // 颜色聚合数据提取
+  const colorMetrics = useMemo(() => {
+    if (!target || target.mode !== 'color') return null;
+    return extractColorComparisonMetrics(target.colorSkus);
+  }, [target]);
+
+  // ECharts 配置 (完整对齐统一调色盘)
+  const chartOption = useMemo<EChartsOption>(() => {
+    const countries = COMPARISON_COUNTRIES.filter((c) => c.scope !== 'summary');
+    const countryNames = countries.map((c) => c.label);
+
+    if (chartMode === 'bar') {
+      const availData = countries.map((c) => {
+        if (target?.mode === 'sku' && skuMetrics) {
+          return skuMetrics[c.scope].available;
+        }
+        if (target?.mode === 'color' && colorMetrics) {
+          return colorMetrics[c.scope].available;
+        }
+        return 0;
+      });
+
+      const salesData = countries.map((c) => {
+        if (target?.mode === 'sku' && skuMetrics) {
+          return skuMetrics[c.scope].sales30d;
+        }
+        if (target?.mode === 'color' && colorMetrics) {
+          return colorMetrics[c.scope].sales30d;
+        }
+        return 0;
+      });
+
+      return {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          backgroundColor: palette.isDark ? '#1e293b' : '#ffffff',
+          borderColor: palette.borderColor,
+          textStyle: { fontSize: 11, color: palette.textColor, fontFamily: CHART_FONT_SANS },
+          extraCssText: `font-family: ${CHART_FONT_SANS};`,
+        },
+        legend: {
+          data: ['可用库存', '30天销量'],
+          top: 0,
+          right: 0,
+          textStyle: { fontSize: 11, color: palette.textMuted, fontFamily: CHART_FONT_SANS },
+          itemWidth: 10,
+          itemHeight: 10,
+        },
+        grid: { top: 26, left: 40, right: 12, bottom: 20 },
+        xAxis: {
+          type: 'category',
+          data: countryNames,
+          axisLabel: { fontSize: 11, color: palette.textMuted, fontFamily: CHART_FONT_SANS },
+          axisLine: { lineStyle: { color: palette.borderColor } },
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+          splitLine: { lineStyle: { color: palette.splitLineColor } },
+        },
+        series: [
+          {
+            name: '可用库存',
+            type: 'bar',
+            data: availData,
+            itemStyle: {
+              color: palette.colors.available,
+              borderRadius: [2, 2, 0, 0],
+            },
+            barWidth: '28%',
+          },
+          {
+            name: '30天销量',
+            type: 'bar',
+            data: salesData,
+            itemStyle: {
+              color: palette.colors.sales,
+              borderRadius: [2, 2, 0, 0],
+            },
+            barWidth: '28%',
+          },
+        ],
+      };
+    } else {
+      const daysData = countries.map((c) => {
+        if (target?.mode === 'sku' && skuMetrics) {
+          const avail = skuMetrics[c.scope].available;
+          const daily = skuMetrics[c.scope].dailySales || 1;
+          return Math.max(0, Math.round(avail / daily));
+        }
+        if (target?.mode === 'color' && colorMetrics) {
+          const avail = colorMetrics[c.scope].available;
+          const daily = colorMetrics[c.scope].dailySales || 1;
+          return Math.max(0, Math.round(avail / daily));
+        }
+        return 0;
+      });
+
+      return {
+        legend: { show: false },
+        tooltip: {
+          trigger: 'item',
+          formatter: '{b}: 预计可售 {c} 天',
+          backgroundColor: palette.isDark ? '#1e293b' : '#ffffff',
+          borderColor: palette.borderColor,
+          textStyle: { fontSize: 11, color: palette.textColor, fontFamily: CHART_FONT_SANS },
+          extraCssText: `font-family: ${CHART_FONT_SANS};`,
+        },
+      grid: { top: 10, left: 45, right: 38, bottom: 18 },
+        xAxis: {
+          type: 'value',
+          axisLabel: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '{value}天' },
+          splitLine: { lineStyle: { color: palette.splitLineColor } },
+        },
+        yAxis: {
+          type: 'category',
+          data: countryNames,
+        inverse: true,
+          axisLabel: { fontSize: 11, color: palette.textMuted, fontFamily: CHART_FONT_SANS },
+          axisLine: { lineStyle: { color: palette.borderColor } },
+        },
+        series: [
+          {
+            name: '预计可售天数',
+            type: 'bar',
+            data: daysData,
+          label: {
+            show: true,
+            position: 'right',
+            formatter: '{c}天',
+            fontSize: 10,
+            fontFamily: CHART_FONT_MONO,
+            color: palette.textMuted,
+          },
+            itemStyle: {
+              color: (p: any) => {
+                if (p.value <= 5) return palette.colors.risk;
+                if (p.value <= 18) return palette.statusColors[1];
+                return palette.colors.available;
+              },
+              borderRadius: [0, 3, 3, 0],
+            },
+            barWidth: '40%',
+          },
+        ],
+      };
+    }
+  }, [chartMode, target, skuMetrics, colorMetrics, palette]);
+
+  const themedComparisonChart = useDashboardChartTheme(chartOption);
+
+  if (!target) return null;
+
+  const isSkuMode = target.mode === 'sku';
+  const summaryPos = isSkuMode
+    ? skuMetrics?.summary.position || '-'
+    : colorMetrics?.summary.position || '-';
+
+  const allColors = target.allSpuColors || [];
+  const currentColorImage =
+    target.colorImage ||
+    (allColors.find((c) => c.key === target.colorKey)?.image);
+  const displayImage =
+    (isSkuMode && ((target.item?.cells?.image as string) || (target.item?.cells?.skuImage as string))) ||
+    currentColorImage;
+
+  return (
+    <aside
+      className="spu-country-comparison-drawer"
+      aria-label="款色码跨国对比看板"
+    >
+      {/* 1. 抽屉顶部控台 */}
+      <div className="spu-cmp-drawer-header">
+        <div className="spu-cmp-identity">
+          {displayImage ? (
+            <div className="spu-cmp-swatch-thumb">
+              <SpuCardImage
+                src={displayImage}
+                alt={isSkuMode ? target.skuCode : target.colorName}
+                size="thumb"
+                eager
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : isSkuMode ? (
+            <div className="spu-cmp-thumb-tag font-mono">SKU</div>
+          ) : (
+            <div className="spu-cmp-swatch-thumb spu-cmp-swatch-text font-bold">
+              {target.colorName.slice(0, 2)}
+            </div>
+          )}
+
+          <div className="spu-cmp-title-box">
+            <h4 className="spu-cmp-title font-mono">
+              {isSkuMode ? (
+                <CopyableCode
+                  code={target.skuCode}
+                  label="SKU"
+                  iconSize={12}
+                  inline
+                />
+              ) : (
+                <span className="spu-cmp-title-spu-group">
+                  <CopyableCode
+                    code={target.spuCode}
+                    label="款号"
+                    iconSize={12}
+                    inline
+                  />
+                  <span className="spu-cmp-color-text"> · {target.colorName}</span>
+                </span>
+              )}
+              {isSkuMode ? (
+                <span className="spu-cmp-size-tag">{target.size} 码</span>
+              ) : (
+                <span className="spu-cmp-size-tag">
+                  颜色级 · {target.colorSkus.length} 尺码
+                </span>
+              )}
+              {summaryPos !== '-' && <PositionBadge tier={summaryPos} />}
+            </h4>
+            <p className="spu-cmp-subtitle">
+              {isSkuMode
+                ? `${target.spuName || target.spuCode} · ${target.colorName}`
+                : `${target.spuName || target.spuCode} · 5 国聚合对比`}
+            </p>
+          </div>
+        </div>
+
+        <div className="spu-cmp-controls">
+          <button
+            type="button"
+            className="spu-cmp-ctrl-btn"
+            onClick={() => handleNavigate(-1)}
+            title="上一个 (快捷键: ↑ / K)"
+            aria-label="上一个款式或颜色"
+          >
+            <ChevronUp size={13} />
+          </button>
+          <button
+            type="button"
+            className="spu-cmp-ctrl-btn"
+            onClick={() => handleNavigate(1)}
+            title="下一个 (快捷键: ↓ / J)"
+            aria-label="下一个款式或颜色"
+          >
+            <ChevronDown size={13} />
+          </button>
+          <button
+            type="button"
+            className="spu-cmp-ctrl-btn spu-cmp-close-btn"
+            onClick={onClose}
+            title="关闭面板 (快捷键: ESC)"
+            aria-label="关闭面板"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      </div>
+
+      {/* 2. 抽屉滚动内容 */}
+      <div className="spu-cmp-drawer-body">
+        {/* 模块 1：5国供需健康度可视化 */}
+        <div className="spu-cmp-card">
+          <div className="spu-cmp-card-header">
+            <span className="spu-cmp-card-title">
+              {isSkuMode
+                ? '5国供需对比全景'
+                : `${target.colorName} 5国供需全景 (全尺码合计)`}
+            </span>
+            <div className="spu-cmp-chart-tabs">
+              <button
+                type="button"
+                className={`spu-cmp-tab-btn ${chartMode === 'bar' ? 'is-active' : ''}`}
+                onClick={() => setChartMode('bar')}
+              >
+                供需柱
+              </button>
+              <button
+                type="button"
+                className={`spu-cmp-tab-btn ${chartMode === 'timeline' ? 'is-active' : ''}`}
+                onClick={() => setChartMode('timeline')}
+              >
+                断货时间线
+              </button>
+            </div>
+          </div>
+          <div className="spu-cmp-chart-box">
+            <ReactECharts
+              key={`${themedComparisonChart.themeKey}__${chartMode}__${target.mode === 'sku' ? target.skuCode : target.colorKey}`}
+              option={themedComparisonChart.option}
+              style={{ width: '100%', height: 180 }}
+              opts={{ renderer: 'svg' }}
+              notMerge={true}
+              lazyUpdate={true}
+            />
+          </div>
+        </div>
+
+        {/* 模块 2：5国多维指标横向对比矩阵 */}
+        <div className="spu-cmp-card">
+          <div className="spu-cmp-card-header">
+            <span className="spu-cmp-card-title">
+              {isSkuMode
+                ? '5国多维指标横向对比矩阵'
+                : `${target.colorName} 5国多维指标矩阵 (全尺码合计)`}
+            </span>
+            <span className="spu-cmp-card-hint font-mono">口径对齐 shared/</span>
+          </div>
+
+          <div className="spu-cmp-table-responsive">
+            <table className="spu-cmp-matrix-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 90 }}>指标项目</th>
+                  {COMPARISON_COUNTRIES.map(({ scope, label, code }) => (
+                    <th key={scope}>
+                      {label}
+                      <small className="spu-cmp-th-code">({code})</small>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {/* 分组 0: 产品定位 */}
+                <tr className="spu-cmp-group-row">
+                  <td colSpan={7}>0. 产品定位</td>
+                </tr>
+                {isSkuMode && (
+                  <tr>
+                    <td>款级定位</td>
+                    {COMPARISON_COUNTRIES.map(({ scope }) => {
+                      const spuPos = skuMetrics?.[scope]?.spuPosition || '-';
+                      return (
+                        <td key={scope}>
+                          <PositionBadge tier={spuPos} mini />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )}
+                <tr>
+                  <td>{isSkuMode ? 'SKU定位' : '产品定位'}</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const pos = isSkuMode
+                      ? skuMetrics?.[scope]?.skuPosition || skuMetrics?.[scope]?.position || '-'
+                      : colorMetrics?.[scope]?.position || '-';
+                    return (
+                      <td key={scope}>
+                        <PositionBadge tier={pos} mini />
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* 分组 1: 站点库存构成 */}
+                <tr className="spu-cmp-group-row">
+                  <td colSpan={7}>
+                    1. 站点库存构成 (件{isSkuMode ? '' : '，全尺码合计'})
+                  </td>
+                </tr>
+                <tr>
+                  <td>可用库存</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.available || 0
+                      : colorMetrics?.[scope]?.available || 0;
+                    return (
+                      <td
+                        key={scope}
+                        className="font-mono font-bold text-primary"
+                      >
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td>海外在途</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.overseasTransit || 0
+                      : colorMetrics?.[scope]?.overseasTransit || 0;
+                    return (
+                      <td key={scope} className="font-mono text-muted">
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td>采购生产</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.productionTransit || 0
+                      : colorMetrics?.[scope]?.productionTransit || 0;
+                    return (
+                      <td key={scope} className="font-mono text-muted">
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td>总库存</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.totalInventory || 0
+                      : colorMetrics?.[scope]?.totalInventory || 0;
+                    return (
+                      <td key={scope} className="font-mono font-bold">
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* 分组 2: 动销速度 */}
+                <tr className="spu-cmp-group-row">
+                  <td colSpan={7}>2. 动销速度与走势</td>
+                </tr>
+                <tr>
+                  <td>30天销量</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.sales30d || 0
+                      : colorMetrics?.[scope]?.sales30d || 0;
+                    return (
+                      <td key={scope} className="font-mono">
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td>7天销量</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.sales7d || 0
+                      : colorMetrics?.[scope]?.sales7d || 0;
+                    return (
+                      <td key={scope} className="font-mono">
+                        {num(v)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <td>日均销量</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.dailySales || 0
+                      : colorMetrics?.[scope]?.dailySales || 0;
+                    return (
+                      <td key={scope} className="font-mono">
+                        {v.toFixed(1)}
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* 分组 3: 供需风险与建议返单 */}
+                <tr className="spu-cmp-group-row">
+                  <td colSpan={7}>3. 供需风险与建议返单</td>
+                </tr>
+                <tr>
+                  <td>可用库销比</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.availableRatio || 0
+                      : colorMetrics?.[scope]?.availableRatio || 0;
+                    const isAlarm = v < 0.5 && scope !== 'summary';
+                    return (
+                      <td
+                        key={scope}
+                        className={`font-mono ${isAlarm ? 'text-alarm font-bold' : ''}`}
+                      >
+                        {v.toFixed(2)}
+                      </td>
+                    );
+                  })}
+                </tr>
+                {isSkuMode && (
+                  <tr>
+                    <td>断货预测日</td>
+                    {COMPARISON_COUNTRIES.map(({ scope }) => {
+                      const date = skuMetrics?.[scope]?.stockoutDate || '-';
+                      return (
+                        <td key={scope} className="spu-cmp-date-cell font-mono" title={`断货预测日: ${date}`}>
+                          {date}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )}
+                <tr>
+                  <td>建议返单量</td>
+                  {COMPARISON_COUNTRIES.map(({ scope }) => {
+                    const v = isSkuMode
+                      ? skuMetrics?.[scope]?.order || 0
+                      : colorMetrics?.[scope]?.order || 0;
+                    const hasOrder = v > 0;
+                    return (
+                      <td
+                        key={scope}
+                        className={`font-mono font-bold ${
+                          hasOrder ? 'text-alarm' : 'text-muted'
+                        }`}
+                      >
+                        {hasOrder ? `+${num(v)}` : '0'}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 模块 3：颜色 × 国家 定位矩阵 */}
+        {allColors.length > 0 && (
+          <div className="spu-cmp-card">
+            <div className="spu-cmp-card-header">
+              <span className="spu-cmp-card-title">
+                颜色 × 国家 定位矩阵
+              </span>
+              <span className="spu-cmp-card-hint font-mono">
+                点击切换颜色对比
+              </span>
+            </div>
+
+          <div className="spu-cmp-table-responsive">
+            <table className="spu-cmp-matrix-table spu-cmp-color-matrix-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 110 }}>颜色</th>
+                  {COMPARISON_COUNTRIES.map(({ scope, label, code }) => (
+                    <th key={scope}>
+                      {label}
+                      <small className="spu-cmp-th-code">({code})</small>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {allColors.map((color) => {
+                  const metrics = extractColorComparisonMetrics(color.skus);
+                  const isCurrent = target.colorKey === color.key;
+
+                  return (
+                    <tr
+                      key={color.key}
+                      className={`spu-cmp-color-row ${isCurrent ? 'is-selected-color' : ''}`}
+                    >
+                      <td className="color-name-cell">
+                        {color.image ? (
+                          <div className="spu-cmp-color-mini-thumb">
+                            <SpuCardImage
+                              src={color.image}
+                              alt={color.name}
+                              size="thumb"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        ) : (
+                          <div className="spu-cmp-color-mini-thumb font-bold">
+                            {color.name.slice(0, 2)}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="color-switch-btn font-bold"
+                          onClick={() => onSelectColor(color.key)}
+                          title={`切换至 ${color.name} 5国对比`}
+                        >
+                          {color.name}
+                        </button>
+                      </td>
+
+                      {COMPARISON_COUNTRIES.map(({ scope, label }) => {
+                        const m = metrics[scope];
+                        return (
+                          <td
+                            key={scope}
+                            className="pos-cell-interactive"
+                            onClick={() => onSelectColor(color.key)}
+                            title={`${color.name} 在 ${label}: 定位 ${m.position}, 可用 ${m.available}件`}
+                          >
+                            <PositionBadge tier={m.position} mini />
+                            <span className="cell-avail-sub font-mono">
+                              {m.available}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

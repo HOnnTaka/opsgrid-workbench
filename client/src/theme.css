@@ -1,0 +1,850 @@
+:root {
+  color-scheme: light;
+  --font-sans: 'Inter', 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'Inter', 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --background: #f5f3ed;
+  --foreground: #2d4143;
+  --card: #faf8f1;
+  --card-foreground: #2d4143;
+  --card-border: rgba(45, 65, 67, 0.14);
+  --popover: #faf8f1;
+  --popover-foreground: #2d4143;
+  --primary: #718c97;
+  --primary-foreground: #ffffff;
+  --secondary: #ece9e1;
+  --secondary-foreground: #2d4143;
+  --muted: #ece9e1;
+  --muted-foreground: #71807d;
+  --accent: #e7e0cf;
+  --accent-foreground: #2d4143;
+  --info: #77919a;
+  --info-foreground: #ffffff;
+  --destructive: #a75850;
+  --destructive-foreground: #ffffff;
+  --success: #6e8977;
+  --success-foreground: #ffffff;
+  --warning: #8a7441;
+  --warning-foreground: #ffffff;
+  --border: rgba(45, 65, 67, 0.14);
+  --input: rgba(45, 65, 67, 0.18);
+  --ring: #718c97;
+  --chart-1: #718c97;
+  --chart-2: #819788;
+  --chart-3: #aa9a73;
+  --chart-4: #b78379;
+  --chart-5: #77919a;
+  --sidebar: #efede6;
+  --sidebar-foreground: #2d4143;
+  --sidebar-primary: #718c97;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e7e0cf;
+  --sidebar-accent-foreground: #2d4143;
+  --sidebar-border: rgba(45, 65, 67, 0.14);
+  --sidebar-ring: #718c97;
+  --scrollbar-size: 6px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(45, 65, 67, 0.16);
+  --scrollbar-thumb-hover: rgba(45, 65, 67, 0.32);
+  --scrollbar-thumb-active: rgba(45, 65, 67, 0.48);
+  --button-outline: rgba(45, 65, 67, 0.18);
+  --badge-outline: rgba(45, 65, 67, 0.14);
+  --primary-border: rgba(74, 101, 111, 0.58);
+  --secondary-border: rgba(45, 65, 67, 0.16);
+  --destructive-border: rgba(131, 61, 54, 0.58);
+  --accent-border: rgba(45, 65, 67, 0.16);
+  --muted-border: rgba(45, 65, 67, 0.12);
+  --elevate-1: rgba(45, 65, 67, 0.04);
+  --elevate-2: rgba(45, 65, 67, 0.09);
+  --lt-font-sans: var(--font-sans);
+  --lt-font-mono: var(--font-mono);
+  --lt-color-bg-paper: var(--background);
+  --lt-color-bg-base: var(--card);
+  --lt-color-bg-card: rgba(255, 254, 250, 0.73);
+  --lt-color-bg-card-solid: var(--card);
+  --lt-color-bg-paper-alt: #f8fafc;
+  --lt-color-bg-input: #f4f2ec;
+  --lt-color-bg-overlay-75: rgba(250, 248, 241, 0.75);
+  --lt-color-bg-overlay-95: rgba(250, 248, 241, 0.95);
+  --lt-color-carbon-black: var(--foreground);
+  --lt-color-carbon-muted: var(--muted-foreground);
+  --lt-color-border: var(--border);
+  --lt-color-grid-line: rgba(45, 65, 67, 0.04);
+  --lt-color-hud-line: rgba(45, 65, 67, 0.1);
+  --lt-color-rhine-blue: var(--primary);
+  --lt-color-rhine-blue-rgb: 113, 140, 151;
+  --lt-color-rhine-blue-glow: rgba(113, 140, 151, 0.12);
+  --lt-color-warning-orange: #8a7441;
+  --lt-color-warning-bg: #f4eee2;
+  --lt-color-alarm-red: #a75850;
+  --lt-color-alarm-bg: #f5e8e4;
+  --lt-color-safe-green: #6e8977;
+  --lt-color-safe-bg: #e9f0ea;
+  --lt-color-info-cyan: var(--info);
+  --lt-color-status-success: var(--lt-color-safe-green);
+  --lt-color-status-success-bg: var(--lt-color-safe-bg);
+  --lt-color-status-success-border: rgba(110, 137, 119, 0.24);
+  --lt-color-status-warning: var(--lt-color-warning-orange);
+  --lt-color-status-warning-bg: var(--lt-color-warning-bg);
+  --lt-color-status-warning-border: rgba(138, 116, 65, 0.24);
+  --lt-color-status-danger: #b65c25;
+  --lt-color-status-danger-bg: rgba(182, 92, 37, 0.1);
+  --lt-color-status-danger-border: rgba(182, 92, 37, 0.22);
+  --lt-color-status-alarm: var(--lt-color-alarm-red);
+  --lt-color-status-alarm-bg: var(--lt-color-alarm-bg);
+  --lt-color-status-alarm-border: rgba(167, 88, 80, 0.24);
+  --lt-color-status-order: var(--lt-color-rhine-blue);
+  --lt-color-status-order-bg: var(--lt-color-rhine-blue-glow);
+  --lt-color-status-order-border: rgba(113, 140, 151, 0.24);
+  --lt-color-white: #ffffff;
+  --lt-color-white-rgb: 255, 255, 255;
+  --lt-color-neutral-bg: #f0f0f0;
+  --lt-color-neutral-border: #cccccc;
+  --lt-color-grid-surface: #fcfbf6;
+  --lt-spacing-xs: 4px;
+  --lt-spacing-sm: 6px;
+  --lt-spacing-md: 12px;
+  --lt-spacing-lg: 20px;
+  --radius: 2px;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-pill: 9999px;
+  --lt-radius: 2px;
+  --lt-radius-xs: 2px;
+  --lt-radius-sm: 2px;
+  --lt-radius-md: 2px;
+  --lt-radius-lg: 2px;
+  --lt-radius-xl: 2px;
+  --lt-radius-pill: 9999px;
+  --arc-color-bg-base: var(--lt-color-bg-paper);
+  --arc-color-bg-surface: var(--lt-color-bg-card-solid);
+  --arc-color-bg-card-alt: var(--card);
+  --arc-color-bg-hover: var(--accent);
+  --arc-color-bg-muted: var(--muted);
+  --arc-color-bg-input: var(--muted);
+  --arc-color-border-subtle: var(--lt-color-border);
+  --arc-color-border-hover: rgba(45, 65, 67, 0.28);
+  --arc-color-border-focus: var(--primary);
+  --arc-color-text-primary: var(--lt-color-carbon-black);
+  --arc-color-text-secondary: var(--lt-color-carbon-muted);
+  --arc-color-text-muted: var(--lt-color-carbon-muted);
+  --arc-color-text-inverse: var(--lt-color-white);
+  --arc-color-primary: var(--primary);
+  --arc-color-primary-hover: #5d7580;
+  --arc-color-primary-light: var(--lt-color-rhine-blue-glow);
+  --lt-shadow-sm: 0 2px 8px rgba(26, 26, 26, 0.04);
+  --lt-shadow-md: 0 8px 24px rgba(26, 26, 26, 0.08);
+  --paper: var(--lt-color-bg-paper);
+  --ink: var(--lt-color-carbon-black);
+  --line: var(--lt-color-border);
+  --cyan: var(--lt-color-rhine-blue);
+  --cyan-soft: var(--lt-color-rhine-blue-glow);
+  --orange: var(--lt-color-warning-orange);
+  --orange-bg: var(--lt-color-warning-bg);
+  --red: var(--lt-color-alarm-red);
+  --red-bg: var(--lt-color-alarm-bg);
+  --green: var(--lt-color-safe-green);
+  --green-bg: var(--lt-color-safe-bg);
+}
+
+/* 全局规范：所有表格不要隔行填色 */
+table tbody tr,
+table tbody tr:nth-child(even),
+table tbody tr:nth-child(odd),
+.lt-rank-table tbody tr:nth-child(even),
+.home-risk-table tbody tr:nth-child(even),
+.ag-theme-alpine .ag-row-even,
+.ag-theme-alpine .ag-row-odd {
+  background-color: transparent !important;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #111516;
+  --foreground: #d2d9d7;
+  --card: #1b2021;
+  --card-foreground: #d2d9d7;
+  --card-border: rgba(228, 232, 231, 0.14);
+  --popover: #1b2021;
+  --popover-foreground: #d2d9d7;
+  --primary: #91acb6;
+  --primary-foreground: #111516;
+  --secondary: #242a2b;
+  --secondary-foreground: #d2d9d7;
+  --muted: #242a2b;
+  --muted-foreground: #a5b0ad;
+  --accent: #303737;
+  --accent-foreground: #d2d9d7;
+  --info: #91acb6;
+  --info-foreground: #111516;
+  --destructive: #d58b82;
+  --destructive-foreground: #111516;
+  --success: #98b3a0;
+  --success-foreground: #111516;
+  --warning: #c7b27a;
+  --warning-foreground: #111516;
+  --border: rgba(228, 232, 231, 0.15);
+  --input: rgba(228, 232, 231, 0.19);
+  --ring: #91acb6;
+  --chart-1: #91acb6;
+  --chart-2: #98b3a0;
+  --chart-3: #c7b27a;
+  --chart-4: #d58b82;
+  --chart-5: #9bb7c0;
+  --sidebar: #171c1d;
+  --sidebar-foreground: #d2d9d7;
+  --sidebar-primary: #91acb6;
+  --sidebar-primary-foreground: #111516;
+  --sidebar-accent: #303737;
+  --sidebar-accent-foreground: #d2d9d7;
+  --sidebar-border: rgba(228, 232, 231, 0.15);
+  --sidebar-ring: #91acb6;
+  --scrollbar-size: 6px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(228, 232, 231, 0.2);
+  --scrollbar-thumb-hover: rgba(228, 232, 231, 0.38);
+  --scrollbar-thumb-active: rgba(228, 232, 231, 0.55);
+  --button-outline: rgba(228, 232, 231, 0.18);
+  --badge-outline: rgba(228, 232, 231, 0.15);
+  --primary-border: rgba(145, 172, 182, 0.62);
+  --secondary-border: rgba(228, 232, 231, 0.16);
+  --destructive-border: rgba(213, 139, 130, 0.62);
+  --accent-border: rgba(228, 232, 231, 0.16);
+  --muted-border: rgba(228, 232, 231, 0.12);
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+  --lt-color-bg-paper: var(--background);
+  --lt-color-bg-base: var(--card);
+  --lt-color-bg-card: rgba(27, 32, 33, 0.78);
+  --lt-color-bg-card-solid: var(--card);
+  --lt-color-bg-paper-alt: #171c1d;
+  --lt-color-bg-input: rgba(255, 255, 255, 0.08);
+  --lt-color-bg-overlay-75: rgba(17, 21, 22, 0.75);
+  --lt-color-bg-overlay-95: rgba(17, 21, 22, 0.95);
+  --lt-color-carbon-black: var(--foreground);
+  --lt-color-carbon-muted: var(--muted-foreground);
+  --lt-color-border: var(--border);
+  --lt-color-grid-line: rgba(228, 232, 231, 0.05);
+  --lt-color-hud-line: rgba(228, 232, 231, 0.12);
+  --lt-color-rhine-blue: var(--primary);
+  --lt-color-rhine-blue-rgb: 145, 172, 182;
+  --lt-color-rhine-blue-glow: rgba(145, 172, 182, 0.15);
+  --lt-color-warning-orange: #c7b27a;
+  --lt-color-warning-bg: rgba(199, 178, 122, 0.14);
+  --lt-color-alarm-red: #d58b82;
+  --lt-color-alarm-bg: rgba(213, 139, 130, 0.14);
+  --lt-color-safe-green: #98b3a0;
+  --lt-color-safe-bg: rgba(152, 179, 160, 0.14);
+  --lt-color-info-cyan: var(--info);
+  --lt-color-status-success: var(--lt-color-safe-green);
+  --lt-color-status-success-bg: var(--lt-color-safe-bg);
+  --lt-color-status-success-border: rgba(152, 179, 160, 0.3);
+  --lt-color-status-warning: var(--lt-color-warning-orange);
+  --lt-color-status-warning-bg: var(--lt-color-warning-bg);
+  --lt-color-status-warning-border: rgba(199, 178, 122, 0.3);
+  --lt-color-status-danger: #e39a68;
+  --lt-color-status-danger-bg: rgba(227, 154, 104, 0.15);
+  --lt-color-status-danger-border: rgba(227, 154, 104, 0.3);
+  --lt-color-status-alarm: var(--lt-color-alarm-red);
+  --lt-color-status-alarm-bg: var(--lt-color-alarm-bg);
+  --lt-color-status-alarm-border: rgba(213, 139, 130, 0.3);
+  --lt-color-status-order: var(--lt-color-rhine-blue);
+  --lt-color-status-order-bg: var(--lt-color-rhine-blue-glow);
+  --lt-color-status-order-border: rgba(145, 172, 182, 0.3);
+  --lt-color-white: #f5f7f6;
+  --lt-color-white-rgb: 245, 247, 246;
+  --lt-color-neutral-bg: #242a2b;
+  --lt-color-neutral-border: #465050;
+  --lt-color-grid-surface: #1b2021;
+  --lt-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --lt-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --arc-color-bg-base: var(--lt-color-bg-paper);
+  --arc-color-bg-surface: var(--lt-color-bg-card-solid);
+  --arc-color-bg-card-alt: var(--card);
+  --arc-color-bg-hover: var(--accent);
+  --arc-color-bg-muted: var(--muted);
+  --arc-color-bg-input: var(--muted);
+  --arc-color-border-subtle: var(--lt-color-border);
+  --arc-color-border-hover: rgba(228, 232, 231, 0.3);
+  --arc-color-border-focus: var(--primary);
+  --arc-color-text-primary: var(--lt-color-carbon-black);
+  --arc-color-text-secondary: var(--lt-color-carbon-muted);
+  --arc-color-text-muted: var(--lt-color-carbon-muted);
+  --arc-color-text-inverse: #111516;
+  --arc-color-primary: var(--primary);
+  --arc-color-primary-hover: #7b9ba7;
+  --arc-color-primary-light: var(--lt-color-rhine-blue-glow);
+}
+
+html,
+body,
+#root {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+/* Dark mode keeps controls dense while restoring readable foreground/surface contrast. */
+
+.dark .executive-overview {
+  --overview-ink: var(--lt-color-carbon-black);
+  --overview-muted: var(--lt-color-carbon-muted);
+  --overview-line: var(--lt-color-border);
+  --overview-paper: var(--lt-color-bg-card-solid);
+}
+
+.dark .executive-overview .data-freshness-panel,
+.dark .executive-overview .kpi-card,
+.dark .executive-overview .kpi-card--featured,
+.dark .executive-overview .lt-hud-card,
+.dark .home-dashboard .lt-hud-card {
+  border-color: var(--glass-border-color, var(--lt-color-border));
+  background: var(--glass-card-bg, var(--lt-color-bg-card));
+  color: var(--lt-color-carbon-black);
+}
+
+.dark .hud-app .config-batch-actions .hud-btn:disabled {
+  border-color: var(--lt-color-border) !important;
+  background: var(--lt-color-neutral-bg);
+  color: var(--lt-color-carbon-muted);
+  opacity: .78;
+}
+
+/* White-background product photos are softened in dark mode without inverting colors. */
+.dark .hud-app .raw-grid-image,
+.dark .hud-app .raw-detail-image-button img,
+.dark .hud-app .wb-sku-image,
+.dark .hud-app .spu-product-image,
+.dark .hud-app .spu-v2-card-poster img,
+.dark .hud-app .color-image-preview-trigger img,
+.dark .hud-app .side-preview-card img,
+.dark .image-hover-preview-card img,
+.dark .raw-image-modal-stage img {
+  filter: brightness(.74) contrast(.92) saturate(.92);
+}
+
+.dark .hud-app .raw-grid-image:hover,
+.dark .hud-app .raw-detail-image-button:hover img,
+.dark .hud-app .wb-image-preview-button:hover .wb-sku-image {
+  filter: brightness(.86) contrast(.96) saturate(.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   全局系统规范：统一 Theme 变量应用 (2px 圆角、点透明米背景色、表格禁用隔行填色)
+   ========================================================================== */
+.lt-hud-card,
+.kpi-card,
+.spu-v2-card,
+.spu-v2-sticky-bar,
+.hud-btn,
+.chip,
+.top-country-select-wrapper,
+.spu-card-secondary-metrics,
+.country-avail-bar,
+.poster-category-tag,
+.poster-badges span,
+.top-country-tabs button,
+.spu-popover-trigger,
+.spu-v2-reset-filters-btn,
+.spu-filter-popover-content,
+.spu-popover-search,
+.spu-status-option-item,
+.spu-checkbox-item,
+.pmc-chip,
+.range-input-group input,
+.spu-v2-reset-empty-btn,
+.form-grid input,
+.form-grid select,
+.template-field textarea,
+.recipient-self-toggle,
+.webhook-bot-item,
+.webhook-bot-btn,
+.image-template-note,
+.approval-center-toolbar,
+.approval-panel,
+.approval-editor-field input,
+.approval-editor-field textarea,
+.approval-list input,
+.approval-list select,
+.approval-comment-field input,
+.approval-list-row,
+.approval-field-row,
+.approval-step-index,
+.approval-config-hint,
+.approval-empty-state,
+.aw-hud-toolbar,
+.aw-search-box,
+.aw-hud-select,
+.aw-view-segment,
+.aw-telemetry-pill,
+.telemetry-breadcrumb-badge,
+.snapshot-degraded-badge,
+.sp-hud-header,
+.sp-stat-card,
+.sp-filter-toolbar,
+.sp-batch-toolbar,
+.sp-spu-card,
+.sp-floating-draft-dock,
+.sp-dock-icon,
+.sp-expand-btn,
+.sp-spu-expand-btn,
+.sp-spu-img-wrapper,
+.sp-spu-poster-wrap,
+.sp-tag-pill,
+.sp-country-chip,
+.sp-badge,
+.sp-badge-obsolete,
+.tm-floating-draft-dock,
+.tm-scope-tag,
+.tm-country-pill,
+.config-placeholder-badge,
+.aw-floating-draft-dock,
+.dock-tab-badge,
+.status-pill-badge,
+.ccp-role,
+.ccp-pending,
+.ccp-status,
+.ccp-drawer-domain-badge,
+.approval-badge-pending-count,
+.approval-status-tag,
+.approval-status-badge,
+.admin-denied-header-badge,
+.filter-pill,
+.wish-status-badge,
+.tab-count,
+.changelog-current-badge,
+.wishpool-header-badge,
+.export-speed-badge {
+  border-radius: var(--lt-radius, 2px) !important;
+}
+
+/* 卡片统一使用 Theme 提供的点透明米背景色 */
+.lt-hud-card,
+.kpi-card,
+.spu-v2-card {
+  background: var(--lt-color-bg-card, rgba(250, 248, 241, 0.85));
+}
+
+/* 全站所有表格严禁隔行变色/斑马纹，保持纯净点米色背景 */
+table tbody tr,
+table tbody tr:nth-child(even),
+table tbody tr:nth-child(odd),
+.lt-rank-table tbody tr:nth-child(even),
+.home-risk-table tbody tr:nth-child(even),
+.raw-grid-table tbody tr:nth-child(even) {
+  background-color: transparent !important;
+}
+
+
+/* ==========================================================================
+   Snapshot Update Notice & Action Button Theming
+   ========================================================================== */
+.snapshot-update-notice {
+  background: var(--card) !important;
+  border-bottom: 1px solid var(--card-border) !important;
+  color: var(--card-foreground) !important;
+}
+
+.snapshot-update-notice strong {
+  color: var(--card-foreground) !important;
+}
+
+.snapshot-update-notice span {
+  color: var(--muted-foreground) !important;
+}
+
+.snapshot-update-action {
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground, #ffffff) !important;
+  border: 1px solid var(--primary-border, var(--primary)) !important;
+  box-shadow: 0 2px 6px var(--lt-color-rhine-blue-glow, rgba(0, 0, 0, 0.12));
+}
+
+.snapshot-update-action:hover:not(:disabled) {
+  background-color: var(--primary-hover, var(--primary)) !important;
+  opacity: 0.92;
+}
+
+.snapshot-notify-action {
+  background-color: transparent !important;
+  color: var(--muted-foreground) !important;
+  border: 1px solid var(--card-border) !important;
+}
+
+.snapshot-notify-action:hover {
+  background-color: var(--secondary, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--foreground) !important;
+}
+
+/* ==========================================================================
+   Classic Industrial Theme - SPU Poster Badges & Positioning Badges
+   ========================================================================== */
+[data-theme-style="classic"] .poster-badges .badge-order,
+.theme-classic .poster-badges .badge-order {
+  border-radius: 2px !important;
+  padding: 2px 6.5px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  background: #718c97 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+}
+
+[data-theme-style="classic"] .poster-badges .badge-status,
+.theme-classic .poster-badges .badge-status {
+  border-radius: 2px !important;
+  padding: 2px 6.5px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+}
+
+[data-theme-style="classic"] .poster-badges .badge-status.badge-safe,
+.theme-classic .poster-badges .badge-status.badge-safe {
+  background: #869f82 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .badge-status.badge-below,
+.theme-classic .poster-badges .badge-status.badge-below,
+[data-theme-style="classic"] .poster-badges .badge-status.badge-warning,
+.theme-classic .poster-badges .badge-status.badge-warning {
+  background: #aa9a73 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .badge-status.badge-alarm,
+.theme-classic .poster-badges .badge-status.badge-alarm {
+  background: #c96f5c !important;
+  color: #FFFFFF !important;
+}
+
+/* SPU 卡片封面定位角标 (Classic 工业高对比) */
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge,
+.theme-classic .poster-badges .spu-main-pos-badge {
+  border-radius: 2px !important;
+  padding: 2px 6.5px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  border: none !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.02em !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="t0"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="t0"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-t0,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-t0,
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-cmp-pos-t0,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-cmp-pos-t0,
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-pos-badge-focus,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-pos-badge-focus {
+  background: #b45309 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="t1"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="t1"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-t1,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-t1,
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-cmp-pos-t1,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-cmp-pos-t1 {
+  background: #1d4ed8 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="t2"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="t2"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-t2,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-t2 {
+  background: #047857 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="new"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="new"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-new,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-new {
+  background: #6d28d9 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="gift"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="gift"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-gift,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-gift {
+  background: #0e7490 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="eliminated"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="eliminated"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-eliminated,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-eliminated,
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-pos-badge-danger,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-pos-badge-danger {
+  background: #b91c1c !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge[data-tier="mixed"],
+.theme-classic .poster-badges .spu-main-pos-badge[data-tier="mixed"],
+[data-theme-style="classic"] .poster-badges .spu-main-pos-badge.spu-tier-mixed,
+.theme-classic .poster-badges .spu-main-pos-badge.spu-tier-mixed {
+  background: #475569 !important;
+  color: #FFFFFF !important;
+}
+
+/* Classic 列表/表格内嵌定位徽章 */
+html[data-theme-style="classic"] .spu-cmp-pos-badge,
+html .theme-classic .spu-cmp-pos-badge {
+  border-radius: 3px;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t0"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="t0"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t0,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-t0,
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-t0,
+html .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t0 {
+  background: rgba(180, 83, 9, 0.14);
+  color: #92400e;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t1"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="t1"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t1,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-t1,
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-t1,
+html .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t1 {
+  background: rgba(29, 78, 216, 0.14);
+  color: #1e40af;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t2"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="t2"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t2,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-t2 {
+  background: rgba(4, 120, 87, 0.14);
+  color: #065f46;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="new"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="new"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-new,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-new {
+  background: rgba(109, 40, 217, 0.14);
+  color: #5b21b6;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="gift"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="gift"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-gift,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-gift {
+  background: rgba(14, 116, 144, 0.14);
+  color: #155e75;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="eliminated"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="eliminated"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-eliminated,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-eliminated,
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-pos-badge-danger,
+html .theme-classic .spu-cmp-pos-badge.spu-pos-badge-danger {
+  background: rgba(185, 28, 28, 0.14);
+  color: #991b1b;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="mixed"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="mixed"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-mixed,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-mixed,
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-mixed,
+html .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-mixed {
+  background: rgba(71, 85, 105, 0.14);
+  color: #334155;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="other"],
+html .theme-classic .spu-cmp-pos-badge[data-tier="other"],
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-other,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-other {
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+  border: none;
+}
+
+html[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="other"].spu-pos-badge-warning,
+html .theme-classic .spu-cmp-pos-badge[data-tier="other"].spu-pos-badge-warning,
+html[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-other.spu-pos-badge-warning,
+html .theme-classic .spu-cmp-pos-badge.spu-tier-other.spu-pos-badge-warning {
+  background: rgba(217, 119, 6, 0.14);
+  color: #92400e;
+  border: none;
+}
+
+/* 深色模式下的 Classic 内嵌定位徽章 */
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t0"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="t0"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="t0"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t0,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-t0,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-t0,
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-t0,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t0,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t0 {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t1"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="t1"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="t1"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t1,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-t1,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-t1,
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-t1,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t1,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-t1 {
+  background: rgba(96, 165, 250, 0.22);
+  color: #93c5fd;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="t2"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="t2"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="t2"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-t2,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-t2,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-t2 {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="new"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="new"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="new"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-new,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-new,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-new {
+  background: rgba(167, 139, 250, 0.22);
+  color: #c4b5fd;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="gift"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="gift"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="gift"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-gift,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-gift,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-gift {
+  background: rgba(34, 211, 238, 0.2);
+  color: #67e8f9;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="eliminated"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="eliminated"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="eliminated"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-eliminated,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-eliminated,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-eliminated,
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-pos-badge-danger,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-pos-badge-danger,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-pos-badge-danger {
+  background: rgba(251, 113, 133, 0.22);
+  color: #fda4af;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="mixed"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="mixed"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="mixed"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-mixed,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-mixed,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-mixed,
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-cmp-pos-mixed,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-cmp-pos-mixed,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-cmp-pos-mixed {
+  background: rgba(145, 172, 182, 0.22);
+  color: #cbd5e1;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="other"],
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="other"],
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="other"],
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-other,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-other,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-other {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  border: none;
+}
+
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge[data-tier="other"].spu-pos-badge-warning,
+html.dark.theme-classic .spu-cmp-pos-badge[data-tier="other"].spu-pos-badge-warning,
+html.dark .theme-classic .spu-cmp-pos-badge[data-tier="other"].spu-pos-badge-warning,
+html.dark[data-theme-style="classic"] .spu-cmp-pos-badge.spu-tier-other.spu-pos-badge-warning,
+html.dark.theme-classic .spu-cmp-pos-badge.spu-tier-other.spu-pos-badge-warning,
+html.dark .theme-classic .spu-cmp-pos-badge.spu-tier-other.spu-pos-badge-warning {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+  border: none;
+}
+
+/* ==========================================================================
+   通用浮层毛玻璃：76% 高可读磨砂半透明 + 18px 背景模糊（以及嵌套浮层防穿底基底）
+   ========================================================================== */
+.frosted-popover,
+[data-slot="popover-content"].frosted-popover,
+[data-slot="select-content"].frosted-popover,
+[data-slot="dropdown-menu-content"].frosted-popover {
+  background: color-mix(in srgb, var(--lt-color-bg-card-solid, var(--card, #ffffff)) 76%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+}
+
+/* 处于已开启毛玻璃模糊的模态弹窗内部非 Portal 下拉，使用高不透明度底座避免底层表单控件穿透 */
+html body .glass-modal-panel .frosted-popover,
+html body .glass-modal-panel .glass-modal-nested-popover,
+html body .glass-modal-nested-popover {
+  background: color-mix(in srgb, var(--lt-color-bg-card-solid, var(--card, #ffffff)) 98%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+/* 通用下拉菜单 / 气泡 / 选择器：统一轻量毛玻璃底（高可读防重影） */
+[data-slot="select-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"]:not(.raw-wb-popover) {
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 76%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+}
+
+/* 侧边坞悬浮详情：内部卡片跟随毛玻璃底，避免不透明白块盖住磨砂效果 */
+.dock-left-hover-popover [class*="bg-card"] {
+  background-color: transparent;
+}

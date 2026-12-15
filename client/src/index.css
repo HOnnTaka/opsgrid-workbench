@@ -1,0 +1,177 @@
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./theme.css";
+@import "./theme-arc.css";
+@import "./theme-modern.css";
+@import "./theme-glass.css";
+@import "./typography.css";
+@import "./components/business-ui/DualTrackInventoryChart/inventory-chart.css";
+
+@config "../../tailwind.config.ts";
+
+/* body 在日常看板样式中为 display: flex，显式拉满 #root 宽度，避免内部 w-full 容器按固有内容缩窄 */
+#root {
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+/* ==========================================================================
+   React View Transitions & Reduced Motion Guidelines
+   ========================================================================== */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(morph),
+::view-transition-new(morph) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vt-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes vt-slide-from-right {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes vt-slide-to-left {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-24px); opacity: 0; }
+}
+
+@keyframes vt-slide-from-left {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes vt-slide-to-right {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(24px); opacity: 0; }
+}
+
+::view-transition-old(.slide-from-right) {
+  animation: 180ms cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-to-left;
+}
+::view-transition-new(.slide-from-right) {
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-from-right;
+}
+
+::view-transition-old(.slide-from-left) {
+  animation: 180ms cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-to-right;
+}
+::view-transition-new(.slide-from-left) {
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) both vt-slide-from-left;
+}
+
+/* Reduced Motion Override */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   ECharts 全局 Tooltip 字体统一规范（杜绝 Windows 下宋体 SimSun 回退）
+   ========================================================================== */
+.echarts-tooltip,
+.echarts-dashboard-tooltip {
+  font-family: var(--font-sans) !important;
+}
+
+.echarts-tooltip *,
+.echarts-dashboard-tooltip * {
+  font-family: inherit;
+}
+
+/* ==========================================================================
+   全局定位徽章基础样式标准 (Position Badge Specification)
+   ========================================================================== */
+.spu-cmp-pos-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs, 4px);
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-family: var(--font-sans, sans-serif);
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.spu-cmp-pos-badge.is-mini {
+  font-size: 10px;
+  line-height: 1.25;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs, 4px);
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+  width: auto;
+  min-width: 24px;
+  max-width: none;
+  box-sizing: border-box;
+  text-align: center;
+  justify-content: center;
+}
+
+.spu-cmp-pos-badge.is-block {
+  height: 22px;
+  min-width: 46px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: var(--radius-xs, 4px);
+  letter-spacing: 0;
+}
+
+/* 兼容外层固定宽度容器，自适应收窄徽章容器 */
+.w-\[36px\]:has(> .spu-cmp-pos-badge) {
+  width: auto;
+}
+
+.spu-cmp-pos-none {
+  color: var(--muted-foreground, #94a3b8);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+}
+
+.spu-cmp-pos-none.is-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 46px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* 首页颜色卡「产」标识与全站定位徽章统一无框风格 */
+html .color-header-prod-badge,
+html.dark .color-header-prod-badge {
+  border: none;
+  padding: 1px 5px;
+}
+
+

@@ -1,0 +1,1320 @@
+/* ==========================================================================
+   原始数据工作表 (Raw Data Workbook)
+   全主题自适应（modern | arc | classic）× 明暗 × 毛玻璃，零 !important，零斑马纹
+   ========================================================================== */
+
+.raw-data-page {
+  --raw-header-bg: color-mix(in oklab, var(--muted) 90%, var(--card));
+  --raw-header-fg: var(--muted-foreground);
+  --raw-row-hover-bg: color-mix(in oklab, var(--primary) 5.5%, transparent);
+  --raw-row-selected-bg: color-mix(in oklab, var(--primary) 10%, transparent);
+  --raw-pin-shadow: 4px 0 10px -4px color-mix(in oklab, var(--foreground) 14%, transparent);
+  --raw-bar-primary-bg: color-mix(in oklab, var(--primary) 18%, transparent);
+  --raw-bar-info-bg: color-mix(in oklab, var(--info) 15%, transparent);
+
+  /* 分组顶边识别色 */
+  --raw-group-identity: var(--muted-foreground);
+  --raw-group-summary: var(--primary);
+  --raw-group-q8: var(--info);
+  --raw-group-th: var(--success);
+  --raw-group-ph: var(--warning);
+  --raw-group-id: var(--destructive);
+  --raw-group-my: var(--primary);
+  --raw-group-vn: var(--info);
+
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 12px;
+  color: var(--foreground);
+  position: relative;
+  box-sizing: border-box;
+  overflow-anchor: none;
+}
+
+.raw-wb-workspace {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--card);
+  box-shadow: var(--lt-shadow-sm);
+  overflow: hidden;
+}
+
+/* 1. 紧凑单行工具栏 */
+.raw-wb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--card) 92%, var(--muted));
+  flex-wrap: wrap;
+}
+
+.raw-wb-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+}
+
+.raw-wb-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.raw-wb-search {
+  min-width: 140px;
+  max-width: 240px;
+  height: 30px;
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--muted-foreground);
+  box-sizing: border-box;
+}
+
+.raw-wb-search:focus-within {
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
+.raw-wb-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  padding: 0;
+}
+
+.raw-wb-search input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.raw-wb-search button,
+.raw-wb-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  border: 0;
+  border-radius: var(--radius-pill, 9999px);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+}
+
+.raw-wb-sep {
+  display: inline-block;
+  width: 1px;
+  height: 18px;
+  border-inline-start: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.raw-wb-quick-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.raw-wb-quick-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.raw-wb-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill, 9999px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.raw-wb-filter-chip small {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+.raw-wb-filter-chip[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+  background: color-mix(in oklab, var(--primary) 13%, var(--card));
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.raw-wb-filter-chip[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.raw-wb-action-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 24px;
+  min-block-size: 30px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.raw-wb-count-pill {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-wb-dot-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--primary);
+}
+
+.raw-wb-export-group {
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--primary) 80%, var(--border));
+}
+
+.raw-wb-export-main,
+.raw-wb-export-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 26px;
+  min-block-size: 28px;
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.raw-wb-export-main {
+  padding: 0 10px;
+}
+
+.raw-wb-export-main:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.raw-wb-export-more {
+  padding: 0 6px;
+  border-inline-start: 1px solid color-mix(in oklab, var(--primary-foreground) 24%, transparent);
+}
+
+/* 2. 切面标签栏（单行 Tabs + 规则指示） */
+.raw-wb-scope-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.raw-wb-scope-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  flex: 1 1 auto;
+  scrollbar-width: none;
+}
+
+.raw-wb-scope-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.raw-wb-scope-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 34px;
+  height: 35px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xs, 4px) var(--radius-xs, 4px) 0 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.raw-wb-scope-tab[aria-selected="true"] {
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+}
+
+.raw-wb-scope-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px 0;
+  border-block-end: 2.5px solid var(--primary);
+}
+
+.raw-wb-scope-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.raw-wb-sort-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 65%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.raw-wb-reset-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 24px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border));
+  border-radius: var(--radius-pill, 9999px);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 3. 工作表容器与 AG Grid 36 样式精调 */
+.raw-wb-grid-wrap {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 260px;
+}
+
+.raw-wb-grid-wrap .ag-root-wrapper {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 全局不变量：严禁隔行斑马纹 */
+.raw-wb-grid-wrap .ag-row,
+.raw-wb-grid-wrap .ag-row-even,
+.raw-wb-grid-wrap .ag-row-odd {
+  background-color: transparent;
+}
+
+.raw-wb-grid-wrap .ag-row:hover {
+  background-color: var(--raw-row-hover-bg);
+}
+
+/* 冻结左侧分割阴影 */
+.raw-wb-grid-wrap .ag-pinned-left-cols-container,
+.raw-wb-grid-wrap .ag-pinned-left-header,
+.raw-wb-grid-wrap .ag-grid-pinned-left-cells {
+  box-shadow: var(--raw-pin-shadow);
+  z-index: 2;
+}
+
+.raw-wb-grid-wrap .ag-pinned-left-cols-container .ag-cell,
+.raw-wb-grid-wrap .ag-grid-pinned-left-cells .ag-cell {
+  background-color: var(--glass-sticky-bg, var(--card));
+}
+
+.raw-wb-grid-wrap .ag-header {
+  background-color: var(--raw-header-bg);
+}
+
+.raw-wb-grid-wrap .ag-pinned-left-header {
+  background-color: var(--raw-header-bg);
+}
+
+.raw-wb-grid-wrap .ag-header-cell {
+  font-weight: 600;
+  padding-inline: 8px;
+}
+
+.raw-wb-grid-wrap .ag-header-group-cell {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.raw-wb-grid-wrap .ag-header-group-cell-label {
+  justify-content: center;
+}
+
+.raw-wb-grid-wrap .raw-col-group {
+  border-top: 2.5px solid var(--raw-group-summary);
+}
+
+.raw-wb-grid-wrap .raw-col-group--identity {
+  border-top-color: var(--raw-group-identity);
+}
+
+.raw-wb-grid-wrap .raw-col-group--q8 {
+  border-top-color: var(--raw-group-q8);
+}
+
+.raw-wb-grid-wrap .raw-col-group--th {
+  border-top-color: var(--raw-group-th);
+}
+
+.raw-wb-grid-wrap .raw-col-group--ph {
+  border-top-color: var(--raw-group-ph);
+}
+
+.raw-wb-grid-wrap .raw-col-group--id {
+  border-top-color: var(--raw-group-id);
+}
+
+.raw-wb-grid-wrap .raw-col-group--my {
+  border-top-color: var(--raw-group-my);
+}
+
+.raw-wb-grid-wrap .raw-col-group--vn {
+  border-top-color: var(--raw-group-vn);
+}
+
+/* 单元格对齐、等宽数字与数据条 */
+.raw-wb-grid-wrap .ag-cell {
+  display: flex;
+  align-items: center;
+  padding-inline: 8px;
+  user-select: none;
+  cursor: cell;
+}
+
+.raw-wb-grid-wrap .raw-cell--numeric {
+  justify-content: flex-end;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-wb-grid-wrap .raw-cell--code {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.raw-wb-grid-wrap .raw-cell--empty,
+.raw-wb-grid-wrap .raw-cell--zero {
+  color: color-mix(in oklab, var(--muted-foreground) 68%, transparent);
+}
+
+.raw-wb-grid-wrap .raw-cell--bar-primary {
+  background-image: linear-gradient(
+    to left,
+    var(--raw-bar-primary-bg) 0%,
+    var(--raw-bar-primary-bg) var(--raw-bar-pct, 0%),
+    transparent var(--raw-bar-pct, 0%)
+  );
+  background-size: 100% 62%;
+  background-position: center right;
+  background-repeat: no-repeat;
+}
+
+.raw-wb-grid-wrap .raw-cell--bar-info {
+  background-image: linear-gradient(
+    to left,
+    var(--raw-bar-info-bg) 0%,
+    var(--raw-bar-info-bg) var(--raw-bar-pct, 0%),
+    transparent var(--raw-bar-pct, 0%)
+  );
+  background-size: 100% 62%;
+  background-position: center right;
+  background-repeat: no-repeat;
+}
+
+/* 条件语义文本与胶囊 */
+.raw-wb-grid-wrap .raw-val--up {
+  color: var(--lt-color-status-success, var(--success));
+  font-weight: 600;
+}
+
+.raw-wb-grid-wrap .raw-val--down {
+  color: var(--lt-color-status-danger, var(--destructive));
+  font-weight: 600;
+}
+
+.raw-wb-grid-wrap .raw-val--order {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.raw-wb-grid-wrap .raw-val--danger {
+  color: var(--lt-color-status-danger, var(--destructive));
+  font-weight: 600;
+}
+
+.raw-wb-grid-wrap .raw-val--warning {
+  color: var(--lt-color-status-warning, var(--warning));
+  font-weight: 600;
+}
+
+.raw-wb-grid-wrap .raw-val--safe {
+  color: var(--lt-color-status-success, var(--success));
+  font-weight: 500;
+}
+
+.raw-wb-grid-wrap .raw-val--primary {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.raw-wb-grid-wrap .raw-pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs, 4px);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.raw-wb-grid-wrap .raw-pill--danger {
+  color: var(--lt-color-status-alarm, var(--destructive));
+  background: var(--lt-color-status-alarm-bg, color-mix(in oklab, var(--destructive) 14%, transparent));
+}
+
+.raw-wb-grid-wrap .raw-pill--warning {
+  color: var(--lt-color-status-warning, var(--warning));
+  background: var(--lt-color-status-warning-bg, color-mix(in oklab, var(--warning) 18%, transparent));
+}
+
+.raw-wb-grid-wrap .raw-pill--safe {
+  color: var(--lt-color-status-success, var(--success));
+  background: var(--lt-color-status-success-bg, color-mix(in oklab, var(--success) 15%, transparent));
+}
+
+.raw-wb-grid-wrap .raw-pill--primary {
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+}
+
+.raw-wb-grid-wrap .raw-pill--muted {
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--muted) 75%, transparent);
+}
+
+/* 序号勾选列与商品缩略图 */
+.raw-wb-row-selector {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.raw-wb-row-selector--header {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.raw-wb-row-selector input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.raw-wb-img-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 2px;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.raw-wb-img-btn .spu-lazy-img-slot {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.raw-grid-image {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs, 4px);
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.raw-wb-img-placeholder {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 9px;
+}
+
+.raw-wb-no-rows {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+/* 高性能 Overlay 框选层（零单元格 DOM 抖动） */
+.raw-wb-selection-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.raw-wb-selection-overlay > span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0 solid var(--primary);
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+}
+
+/* 4. Excel 底部实时汇总状态栏 */
+.raw-wb-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+
+.raw-wb-status-left,
+.raw-wb-status-right,
+.raw-wb-calc-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.raw-wb-status-dot {
+  opacity: 0.5;
+}
+
+.raw-wb-status-highlight {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.raw-wb-status-link {
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 11.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.raw-wb-calc-strip strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.raw-wb-calc-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border));
+  border-radius: var(--radius-xs, 4px);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  color: var(--primary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.raw-wb-status-hint {
+  font-size: 11px;
+  opacity: 0.86;
+}
+
+/* 5. 字段管理器 & 样式设置 Popover */
+.raw-wb-popover {
+  width: 396px;
+  max-width: min(92vw, 440px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--lt-shadow-lg);
+}
+
+.raw-wb-style-popover {
+  width: 340px;
+}
+
+.raw-wb-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 45%, var(--popover));
+}
+
+.raw-wb-popover-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.raw-wb-popover-title strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.raw-wb-popover-title span {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.raw-wb-popover-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.raw-wb-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs, 4px);
+  background: transparent;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.raw-wb-popover-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px;
+  padding: 0 9px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.raw-wb-popover-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.raw-wb-columns-scroll {
+  --raw-scroll-thumb: var(--scrollbar-thumb, color-mix(in oklab, var(--foreground) 24%, transparent));
+  --raw-scroll-track: var(--scrollbar-track, transparent);
+
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--raw-scroll-thumb) var(--raw-scroll-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .raw-wb-columns-scroll {
+    scrollbar-width: auto;
+  }
+
+  .raw-wb-columns-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .raw-wb-columns-scroll::-webkit-scrollbar-thumb {
+    background: var(--raw-scroll-thumb);
+    border-radius: var(--radius-pill, 9999px);
+  }
+
+  .raw-wb-columns-scroll::-webkit-scrollbar-track {
+    background: var(--raw-scroll-track);
+  }
+}
+
+.raw-wb-empty-note {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.raw-wb-col-group {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: color-mix(in oklab, var(--muted) 26%, var(--popover));
+  overflow: hidden;
+}
+
+.raw-wb-col-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 52%, var(--popover));
+}
+
+.raw-wb-col-group-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.raw-wb-col-group-name small {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-wb-group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--primary);
+}
+
+.raw-wb-group-dot--identity { background: var(--muted-foreground); }
+.raw-wb-group-dot--q8 { background: var(--info); }
+.raw-wb-group-dot--th { background: var(--success); }
+.raw-wb-group-dot--ph { background: var(--warning); }
+.raw-wb-group-dot--id { background: var(--destructive); }
+.raw-wb-group-dot--my { background: var(--primary); }
+.raw-wb-group-dot--vn { background: var(--info); }
+
+.raw-wb-col-items {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+.raw-wb-col-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs, 4px);
+}
+
+.raw-wb-col-check {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.raw-wb-col-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.raw-wb-col-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.raw-wb-col-width {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.raw-wb-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs, 4px);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.raw-wb-pin-btn[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+
+/* 样式设置 Popover 内部布局 */
+.raw-wb-style-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.raw-wb-style-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.raw-wb-style-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.raw-wb-seg-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--muted);
+}
+
+.raw-wb-seg-btn {
+  min-block-size: 26px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-xs, 4px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.raw-wb-seg-btn[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: var(--lt-shadow-sm);
+}
+
+.raw-wb-style-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.raw-wb-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.raw-wb-switch-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.raw-wb-switch-row label strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.raw-wb-switch-row label span {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+
+.raw-wb-style-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.raw-wb-footer-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-block-size: 30px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.raw-wb-footer-btn--danger {
+  color: var(--destructive);
+}
+
+/* 6. 右键上下文菜单 */
+.raw-wb-context-menu {
+  position: fixed;
+  z-index: 2200;
+  min-width: 196px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--lt-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.raw-wb-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-block-size: 28px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--radius-xs, 4px);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.raw-wb-menu-divider {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--border);
+}
+
+/* 7. 焦点可访问性与交互动画守卫 */
+.raw-data-page :is(button, input):focus-visible,
+.raw-wb-context-menu button:focus-visible,
+.raw-wb-popover :is(button, input):focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .raw-wb-filter-chip:hover:not([aria-pressed="true"]):not([aria-disabled="true"]),
+  .raw-wb-action-btn:hover,
+  .raw-wb-scope-tab:hover:not([aria-selected="true"]),
+  .raw-wb-col-item:hover,
+  .raw-wb-link-btn:hover,
+  .raw-wb-footer-btn:hover,
+  .raw-wb-context-menu button:hover {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .raw-wb-search button:hover,
+  .raw-wb-clear-btn:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .raw-wb-filter-chip,
+  .raw-wb-action-btn,
+  .raw-wb-scope-tab,
+  .raw-wb-context-menu button {
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+}
+
+/* 8. 右侧 SKU 决策抽屉层（桌面端并排无遮盖对齐工作区；中屏与移动端自适应抽屉） */
+.raw-detail-layer {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: clamp(360px, 38vw, 560px);
+  max-width: 48%;
+  flex-shrink: 0;
+  height: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--lt-shadow-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: raw-unified-detail-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.raw-detail-drawer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+.raw-unified-detail {
+  border: 0;
+  box-shadow: none;
+  height: 100%;
+}
+
+@keyframes raw-unified-detail-enter {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 9. 毛玻璃主题兼容增强（关闭 !important） */
+html[data-glass-mode="on"] .raw-data-page {
+  --raw-header-bg: var(--glass-sticky-head-bg);
+}
+
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-header,
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-pinned-left-header {
+  background-color: var(--glass-sticky-head-bg);
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+}
+
+html[data-glass-mode="on"] .raw-detail-layer {
+  background: var(--glass-drawer-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border-color: var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+html[data-glass-mode="on"] .raw-detail-drawer {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-left: 0;
+  box-shadow: none;
+}
+
+html[data-glass-mode="on"] .raw-wb-toolbar,
+html[data-glass-mode="on"] .raw-wb-scope-bar,
+html[data-glass-mode="on"] .raw-wb-statusbar {
+  background: var(--glass-shell-bg);
+  border-color: var(--glass-border-color);
+}
+
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-pinned-left-cols-container,
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-pinned-left-cols-container .ag-cell,
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-grid-pinned-left-cells .ag-cell {
+  background-color: var(--glass-sticky-head-bg);
+}
+
+html[data-glass-mode="on"] .raw-wb-grid-wrap .ag-pinned-left-cols-container {
+  -webkit-backdrop-filter: var(--glass-shell-backdrop);
+  backdrop-filter: var(--glass-shell-backdrop);
+}
+
+html[data-glass-mode="on"] .raw-wb-context-menu,
+html[data-glass-mode="on"] .raw-wb-popover {
+  background: var(--glass-popover-bg);
+  -webkit-backdrop-filter: var(--glass-popover-backdrop);
+  backdrop-filter: var(--glass-popover-backdrop);
+  border-color: var(--glass-popover-border-color);
+  box-shadow: var(--glass-popover-shadow);
+}
+
+@media (max-width: 860px) {
+  .raw-detail-layer {
+    position: fixed;
+    z-index: 120;
+    top: 64px;
+    right: 16px;
+    bottom: 16px;
+    left: auto;
+    width: min(560px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    height: auto;
+    box-shadow: -12px 0 36px color-mix(in oklab, var(--foreground) 18%, transparent);
+  }
+}
+
+@media (max-width: 960px) {
+  .raw-wb-toolbar {
+    padding: 8px 10px;
+  }
+
+  .raw-wb-toolbar-left {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+
+  .raw-wb-search {
+    min-width: 150px;
+    max-width: none;
+  }
+
+  .raw-wb-sep {
+    display: none;
+  }
+
+  .raw-wb-scope-meta {
+    display: none;
+  }
+
+  .raw-wb-status-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .raw-wb-search {
+    min-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-glass-mode="on"] .raw-detail-layer,
+  .raw-detail-layer {
+    position: fixed;
+    z-index: 1200;
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .raw-detail-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100%;
+    box-shadow: none;
+  }
+
+  .raw-unified-detail {
+    border: 0;
+  }
+}

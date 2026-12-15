@@ -1,0 +1,460 @@
+/* ==========================================================================
+   ConfigChangePanel (配置权限与变更记录面板)
+   设计准则：
+   - 100% 消费系统 CSS Token 变量，禁止硬编码色值
+   - 与三个配置维护页顶栏同一呼吸感节奏（高 32px 控件、14px 流式间距）
+   - 只读态用 --muted 收敛，运营待审批态用 --warning，管理员态用 --success
+   ========================================================================== */
+
+.config-change-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.config-change-panel.is-reader {
+  border-color: var(--border);
+  background: var(--muted);
+}
+
+.config-change-panel.is-operator {
+  border-color: var(--warning);
+}
+
+.config-change-panel.is-admin {
+  border-color: var(--success);
+}
+
+.ccp-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  min-width: 0;
+}
+
+.ccp-role {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ccp-hint {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ccp-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ccp-bar-jump-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.ccp-bar-jump-btn:hover {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.ccp-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.ccp-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ccp-pending {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--warning);
+  color: var(--background);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ccp-body {
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.ccp-empty {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+.ccp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ccp-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+}
+
+.ccp-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ccp-row-main strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ccp-row-main span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.ccp-row-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ccp-row-requester {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.ccp-row-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ccp-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.ccp-jump-btn:hover {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.ccp-status {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ccp-status.is-pending {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.ccp-status.is-applied {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.ccp-status.is-failed,
+.ccp-status.is-rejected {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+
+.ccp-status.is-withdrawn,
+.ccp-status.is-collecting {
+  color: var(--muted-foreground);
+}
+
+.ccp-detail {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--muted);
+}
+
+.ccp-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ccp-detail-title {
+  font-weight: 600;
+}
+
+.ccp-detail-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.ccp-detail-label {
+  min-width: 84px;
+  color: var(--foreground);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.ccp-detail-before {
+  text-decoration: line-through;
+}
+
+.ccp-detail-arrow {
+  color: var(--muted-foreground);
+}
+
+.ccp-detail-after {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.ccp-detail-remark,
+.ccp-detail-error {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.ccp-detail-error {
+  color: var(--destructive);
+}
+
+/* ==========================================================================
+   侧边抽屉 Drawer 专用样式（方案 A：右侧滑出，不占用主工作区首屏空间）
+   ========================================================================== */
+
+.ccp-drawer-panel {
+  width: 100%;
+  max-width: 600px;
+}
+
+.ccp-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  flex-shrink: 0;
+}
+
+.ccp-drawer-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ccp-drawer-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  line-height: 1.4;
+}
+
+.ccp-drawer-domain-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ccp-drawer-count {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.ccp-drawer-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ccp-drawer-icon-btn,
+.ccp-drawer-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.ccp-drawer-icon-btn:hover,
+.ccp-drawer-close-btn:hover {
+  color: var(--foreground);
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.ccp-drawer-subheader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.ccp-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+
+.ccp-row-title-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+
+.ccp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.ccp-empty-desc {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+
+.ccp-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  flex-shrink: 0;
+}
+
+.ccp-drawer-footer-hint {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ccp-toggle,
+  .ccp-bar-jump-btn,
+  .ccp-jump-btn,
+  .ccp-drawer-icon-btn,
+  .ccp-drawer-close-btn {
+    transition: none;
+  }
+}

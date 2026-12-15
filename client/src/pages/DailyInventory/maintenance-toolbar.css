@@ -1,0 +1,376 @@
+/* ==========================================================================
+   三个配置维护页共用工具栏（比例维护 / 定位维护 / 目标维护）
+   结构与库销看板首页 .spu-v2-sticky-bar 对齐：左搜索筛选排序统计，右页面操作。
+   ========================================================================== */
+
+.maint-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  min-height: 48px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.maint-toolbar-row-primary,
+.maint-toolbar-row-secondary {
+  display: contents;
+}
+
+.maint-toolbar-search {
+  order: 1;
+  display: flex;
+  align-items: center;
+  flex: 1 1 160px;
+  width: auto;
+  min-width: 140px;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  box-sizing: border-box;
+}
+
+.maint-toolbar-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.maint-toolbar-search .search-icon {
+  color: var(--muted-foreground);
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.maint-toolbar-search input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--foreground);
+  font-family: var(--font-sans, sans-serif);
+}
+
+.maint-toolbar-search input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.maint-toolbar-search .clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+  margin-left: 2px;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.maint-toolbar-search .clear-btn:hover {
+  background: var(--muted, rgba(0, 0, 0, 0.08));
+  color: var(--foreground);
+}
+
+.maint-toolbar-filters,
+.maint-toolbar-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.maint-toolbar-filters {
+  order: 2;
+}
+
+.maint-toolbar-sort {
+  order: 3;
+}
+
+.maint-toolbar-row-primary .spu-v2-reset-filters-btn {
+  order: 4;
+}
+
+.maint-toolbar-stats {
+  order: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.maint-toolbar-notice {
+  order: 6;
+  flex-shrink: 0;
+}
+
+.maint-toolbar-stats b {
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.maint-toolbar-stats .alarm-text b {
+  color: var(--destructive);
+}
+
+.maint-toolbar-right {
+  order: 10;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+/* 工具栏内统一的操作按钮高度，避免 Button / Popover 触发行高不一致 */
+.maint-toolbar-right > button,
+.maint-toolbar-right .spu-popover-trigger {
+  height: 30px;
+  font-size: 12px;
+}
+
+.maint-toolbar-right > button > svg {
+  flex-shrink: 0;
+}
+
+/* 刷新按钮固定在最右侧：权限提示条收起后仍保留手动拉取入口 */
+.maint-toolbar-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  max-width: 88px;
+  padding: 0 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-family: var(--font-sans, sans-serif);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.maint-toolbar-refresh--mobile {
+  display: none;
+}
+
+.maint-toolbar-refresh:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+
+.maint-toolbar-refresh:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.maint-toolbar-refresh.is-refreshing {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 4%, var(--card));
+}
+
+.maint-toolbar-refresh:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.maint-toolbar-refresh .is-spinning {
+  animation: maint-toolbar-spin 0.9s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes maint-toolbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .maint-toolbar {
+    gap: 6px 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .maint-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 8px;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .maint-toolbar-row-primary {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .maint-toolbar-search {
+    order: 0;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 28px;
+    padding: 0 7px;
+  }
+
+  .maint-toolbar-search:focus-within {
+    width: auto;
+  }
+
+  .maint-toolbar-sort {
+    order: 0;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-sort .spu-popover-trigger {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .maint-toolbar-row-primary .spu-v2-reset-filters-btn {
+    order: 0;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 7px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-refresh--mobile {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-refresh--desktop {
+    display: none;
+  }
+
+  .maint-toolbar-row-secondary {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 12px;
+  }
+
+  .maint-toolbar-row-secondary::-webkit-scrollbar {
+    display: none;
+  }
+
+  .maint-toolbar-filters {
+    order: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-right {
+    order: 0;
+    margin-left: 0;
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    justify-content: flex-start;
+  }
+
+  .maint-toolbar-stats {
+    order: 0;
+    flex-basis: auto;
+    flex-shrink: 0;
+    gap: 6px;
+    font-size: 11px;
+    padding-left: 2px;
+  }
+
+  .maint-toolbar-notice {
+    order: 0;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-row-secondary .spu-popover-trigger,
+  .maint-toolbar-right > button,
+  .maint-toolbar-row-secondary .target-workbook-range .target-workbook-range-trigger[data-slot="select-trigger"] {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-right > div {
+    flex-shrink: 0;
+  }
+
+  .maint-toolbar-right > div > button {
+    height: 22px;
+    min-height: 22px;
+    padding: 0 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-toolbar-search,
+  .maint-toolbar-refresh {
+    transition: none;
+  }
+
+  .maint-toolbar-refresh .is-spinning {
+    animation: none;
+  }
+}
