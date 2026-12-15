@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useLocale } from '@/i18n';
 import {
   REPLENISHMENT_V9_COUNTRIES,
   type FourCountryReplenishmentResultRow,
@@ -63,6 +64,7 @@ export function useFourCountryBoardState({
   countryScope: Exclude<CountryScope, 'vietnam'>;
   isActive?: boolean;
 }) {
+  const { t } = useLocale();
   const [view, setView] = useState<FourCountryReplenishmentBoardTab>('cards');
   const [planSubView, setPlanSubView] = useState<FourCountryReplenishmentPlanSubView>('allocation');
   const [filters, setFilters] = useState<FourCountryReplenishmentPageFilters>(
@@ -600,16 +602,16 @@ export function useFourCountryBoardState({
         });
         toast.success(
           includeSim
-            ? '已按当前筛选导出完整 9 页签（含逐日库存模拟）'
-            : '已按当前筛选导出 V10 补货结果（8 页签，快速模式）',
+            ? t('已按当前筛选导出完整 9 页签（含逐日库存模拟）', 'Exported full 9-sheet workbook (with daily simulation)')
+            : t('已按当前筛选导出 V10 补货结果（8 页签，快速模式）', 'Exported V10 replenishment results (8 sheets, fast mode)'),
         );
       } catch {
-        toast.error('补货结果导出失败，请重试');
+        toast.error(t('补货结果导出失败，请重试', 'Failed to export replenishment workbook. Please retry.'));
       } finally {
         setExporting(false);
       }
     },
-    [snapshot, includeSimulationExport, displayedEntries, view, shipments, countries],
+    [snapshot, includeSimulationExport, displayedEntries, view, shipments, countries, t],
   );
 
   return {

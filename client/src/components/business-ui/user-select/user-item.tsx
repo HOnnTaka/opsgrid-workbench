@@ -20,12 +20,16 @@ import {
   AvatarFallback,
   AvatarImage,
 } from '@client/src/components/ui/avatar';
+import { useLocale } from '@/i18n';
 
-const ExternalUserTag = () => (
-  <span className="dark:blue-200 inline-flex shrink-0 items-center rounded-sm bg-blue-500/20 px-1.5 py-0.5 text-xs leading-4 text-blue-900">
-    外部
-  </span>
-);
+const ExternalUserTag = () => {
+  const { t } = useLocale();
+  return (
+    <span className="dark:blue-200 inline-flex shrink-0 items-center rounded-sm bg-blue-500/20 px-1.5 py-0.5 text-xs leading-4 text-blue-900">
+      {t('外部', 'External')}
+    </span>
+  );
+};
 
 export const UserItem = ({
   userValue,

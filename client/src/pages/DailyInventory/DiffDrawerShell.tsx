@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useState, type ReactNode } from 'r
 import { createPortal } from 'react-dom';
 import { X, type LucideIcon } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
+import { useLocale } from '@/i18n';
 
 interface DiffDrawerShellProps {
   open: boolean;
@@ -37,6 +38,7 @@ export const DiffDrawerShell: React.FC<DiffDrawerShellProps> = memo(({
   children,
   footer,
 }) => {
+  const { t } = useLocale();
   const [isClosing, setIsClosing] = useState(false);
   const closingRef = React.useRef(false);
   const closeTimerRef = React.useRef<number | null>(null);
@@ -126,7 +128,7 @@ export const DiffDrawerShell: React.FC<DiffDrawerShellProps> = memo(({
                 event.stopPropagation();
                 handleClose();
               }}
-              aria-label="关闭抽屉"
+              aria-label={t('关闭抽屉', 'Close drawer')}
               disabled={saving}
             >
               <X className="h-4 w-4" />

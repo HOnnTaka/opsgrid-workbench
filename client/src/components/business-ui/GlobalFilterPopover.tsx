@@ -17,6 +17,7 @@ import {
 } from '../ui/popover';
 import { matchesRetainedProductPosition } from '@shared/daily-inventory-fields';
 import type { CountryScope, Item } from '../../pages/DailyInventory/types';
+import { useLocale } from '@/i18n';
 import './SpuFilterPopovers/spu-filter-popovers.css';
 
 export type ProductStatusType = '在售' | '待上架' | '清货中' | '停售';
@@ -318,6 +319,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
   filteredSkuCount,
   className = '',
 }) {
+  const { t, td } = useLocale();
   const [open, setOpen] = useState(false);
 
   // 默认只看保留品，并过滤停售商品。
@@ -419,15 +421,20 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
         <button
           type="button"
           className={`global-filter-trigger spu-popover-trigger ${!isDefault ? 'active' : ''} ${className}`}
-          aria-label="全局商品状态与多维筛选"
+          aria-label={t('全局商品状态与多维筛选', 'Global product & multi-dimension filters')}
         >
           <Filter size={13} className="trigger-icon" />
-          <span className="trigger-label">全局筛选</span>
+          <span className="trigger-label">{t('全局筛选', 'Global Filter')}</span>
           {isDefault && (
-            <span className="trigger-default-badge font-mono" title="只看保留，已过滤停售">只看保留</span>
+            <span
+              className="trigger-default-badge font-mono"
+              title={t('只看保留，已过滤停售', 'Retained only, discontinued excluded')}
+            >
+              {t('只看保留', 'Retained')}
+            </span>
           )}
           {isShowAll && (
-            <span className="trigger-count font-mono">(全量)</span>
+            <span className="trigger-count font-mono">{t('(全量)', '(All)')}</span>
           )}
           {!isDefault && !isShowAll && (
             <span className="trigger-badge font-mono">+{activeCustomFilterCount}</span>
@@ -446,26 +453,26 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
         <div className="global-filter-header flex items-center justify-between pb-2 mb-3 border-b border-border/50">
           <div className="flex items-center gap-1.5 font-bold text-xs text-foreground">
             <Filter size={14} className="text-primary" />
-            <span>全局数据筛选</span>
+            <span>{t('全局数据筛选', 'Global Data Filter')}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
               onClick={handleShowAll}
-              title="展示所有商品状态与定位（包含停售）"
+              title={t('展示所有商品状态与定位（包含停售）', 'Show all product statuses and tiers (incl. discontinued)')}
             >
-              全选显示
+              {t('全选显示', 'Show All')}
             </button>
             <span className="text-border">|</span>
             <button
               type="button"
               className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium"
               onClick={handleResetToDefault}
-              title="恢复只看保留，并过滤停售商品"
+              title={t('恢复只看保留，并过滤停售商品', 'Reset to retained only & active')}
             >
               <RotateCcw size={10} />
-              恢复默认
+              {t('恢复默认', 'Reset')}
             </button>
           </div>
         </div>
@@ -475,10 +482,12 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
           <div className="section-title-row flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold text-foreground/80 flex items-center gap-1">
               <Tag size={12} className="text-primary/70" />
-              商品状态
+              {t('商品状态', 'Product Status')}
             </span>
             <span className="text-[10px] text-muted-foreground">
-              {filter.productStatuses.includes('停售') ? '已包含停售商品' : '默认已剔除停售'}
+              {filter.productStatuses.includes('停售')
+                ? t('已包含停售商品', 'Includes discontinued')
+                : t('默认已剔除停售', 'Discontinued hidden')}
             </span>
           </div>
           <div className="chip-grid grid grid-cols-2 gap-1.5">
@@ -498,7 +507,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                       : 'bg-muted/40 border-transparent text-muted-foreground hover:bg-muted/70'
                   }`}
                 >
-                  {st}
+                  {td(st)}
                 </button>
               );
             })}
@@ -510,10 +519,10 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
           <div className="section-title-row flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold text-foreground/80 flex items-center gap-1">
               <Users size={12} className="text-purple-500/80" />
-              适用性别
+              {t('适用性别', 'Gender Segment')}
             </span>
             <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/40 font-normal">
-              全局筛选大于页内
+              {t('全局筛选大于页内', 'Global overrides page')}
             </span>
           </div>
           <div className="chip-grid grid grid-cols-4 gap-1.5">
@@ -531,7 +540,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                       : 'bg-muted/40 border-transparent text-muted-foreground hover:bg-muted/70'
                   }`}
                 >
-                  {g}
+                  {td(g)}
                 </button>
               );
             })}
@@ -543,7 +552,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
           <div className="section-title-row flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold text-foreground/80 flex items-center gap-1">
               <Sparkles size={12} className="text-amber-500/70" />
-              货盘定位
+              {t('货盘定位', 'Style & Color Tier')}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -555,10 +564,13 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                 }`}
                 onClick={() => onChange({ ...filter, onlyActiveSku: !filter.onlyActiveSku })}
                 aria-pressed={Boolean(filter.onlyActiveSku)}
-                title="只显示产品定位为保留的 SKU；定位维护不受此项限制"
+                title={t(
+                  '只显示产品定位为保留的 SKU；定位维护不受此项限制',
+                  'Only show retained SKUs; positioning page is unaffected',
+                )}
               >
                 {filter.onlyActiveSku && <span aria-hidden="true">✓ </span>}
-                只看保留
+                {t('只看保留', 'Retained Only')}
               </button>
               <button
                 type="button"
@@ -577,8 +589,8 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                 {filter.positionTiers.length === 2 &&
                 filter.positionTiers.includes('T0') &&
                 filter.positionTiers.includes('T1')
-                  ? '全选定位'
-                  : '仅看T0/T1主力'}
+                  ? t('全选定位', 'All Tiers')
+                  : t('仅看T0/T1主力', 'T0/T1 Core')}
               </button>
             </div>
           </div>
@@ -596,7 +608,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                       : 'bg-muted/40 border-transparent text-muted-foreground hover:bg-muted/70'
                   }`}
                 >
-                  {tier}
+                  {td(tier)}
                 </button>
               );
             })}
@@ -608,7 +620,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
           <div className="section-title-row flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold text-foreground/80 flex items-center gap-1">
               <Layers size={12} className="text-blue-500/70" />
-              工艺
+              {t('工艺', 'Craft')}
             </span>
             {filter.pmcCategories.length > 0 && (
               <button
@@ -616,7 +628,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                 className="text-[10px] text-destructive hover:underline"
                 onClick={() => onChange({ ...filter, pmcCategories: [] })}
               >
-                清除
+                {t('清除', 'Clear')}
               </button>
             )}
           </div>
@@ -639,7 +651,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
                       : 'bg-muted/40 border-transparent text-muted-foreground hover:bg-muted/70'
                   }`}
                 >
-                  {craft}
+                  {td(craft)}
                 </button>
               );
             })}
@@ -652,7 +664,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
             <div className="flex items-center gap-1 font-mono">
               <Info size={11} />
               <span>
-                匹配: <strong className="text-foreground">{filteredSkuCount ?? totalSkuCount}</strong> / {totalSkuCount} SKU
+                {t('匹配:', 'Matched:')} <strong className="text-foreground">{filteredSkuCount ?? totalSkuCount}</strong> / {totalSkuCount} SKUs
               </span>
             </div>
             <button
@@ -660,7 +672,7 @@ export const GlobalFilterPopover = memo<GlobalFilterPopoverProps>(function Globa
               className="text-primary font-medium hover:underline"
               onClick={() => setOpen(false)}
             >
-              完成
+              {t('完成', 'Done')}
             </button>
           </div>
         )}

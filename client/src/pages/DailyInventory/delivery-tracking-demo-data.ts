@@ -1,3 +1,4 @@
+import { getActiveLocale, tdStatic, type AppLocale } from '@/i18n';
 import {
   applyDeliveryTrackingFifoDeduction,
   normalizeDeliveryTrackingRow,
@@ -784,4 +785,59 @@ export function getDemoNormalizedRows(
     normalized,
     DELIVERY_TRACKING_DEMO_TABLE5A_SUMMARIES,
   );
+}
+
+const DEMO_TEXT_EN: Record<string, string> = {
+  // Demo events & PMC feedback
+  '鞋面材料延期，模具返修；暴雨影响运输，待复核后更新承诺日期。':
+    'Upper material delayed & mold rework; rainstorm impacted transit, awaiting revised ETD.',
+  '工厂反馈：检验返工与排产调整并行，预计明日补充进度。':
+    'Plant update: inspection rework & schedule adjustment running in parallel; update expected tomorrow.',
+  '原始文字：齐料正常，但尚未同步结构化结果。':
+    'Raw note: Materials ready, awaiting structured sync.',
+  'PMC反馈原文：原急单申请仍待确认，仅保留原文。':
+    'PMC feedback note: Urgent order request pending confirmation; raw note kept.',
+  '仅留原文，不猜测齐料状态。':
+    'Raw text retained only; material readiness not inferred.',
+  // Demo TMS factory raw labels
+  '广源物流原名': 'Guangyuan (Logistics Raw Name)',
+  '模拟 Meridian 仓': 'Demo Meridian Warehouse',
+  '模拟瑞步仓': 'Demo Ruibu Warehouse',
+  '广源杭州仓（物流原名）': 'Guangyuan Hangzhou Warehouse (Logistics Raw)',
+  // Demo factories
+  '瑞步': 'Ruibu',
+  '广源': 'Guangyuan',
+  '广源（杭州）': 'Guangyuan (Hangzhou)',
+  '青岚': 'Qinglan',
+  '森途': 'Sentu',
+  '远禾': 'Yuanhe',
+  '锦程': 'Jincheng',
+  // Demo styles
+  '模拟云行01': 'Demo CloudWalk 01',
+  '模拟晴步02': 'Demo SunStep 02',
+  '模拟晨风03': 'Demo DawnBreeze 03',
+  '模拟轻岚04': 'Demo MistLite 04',
+  '模拟远山05': 'Demo FarPeak 05',
+  '模拟舒跃06': 'Demo FlexLeap 06',
+  '模拟云渡07': 'Demo CloudCross 07',
+  '模拟行歌08': 'Demo StrideSong 08',
+  '模拟缓风09': 'Demo SoftWind 09',
+  '模拟听雨10': 'Demo RainDrop 10',
+  '模拟林间11': 'Demo ForestPath 11',
+  '模拟溪岸12': 'Demo CreekBank 12',
+  '模拟月台13': 'Demo Platform 13',
+  '模拟随行14': 'Demo GoAlong 14',
+  '模拟松影15': 'Demo PineShade 15',
+  '模拟长街16': 'Demo LongStreet 16',
+};
+
+export function translateDemoTrackingText(
+  text: string | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  if (!text) return '';
+  if (locale === 'zh-CN') return text;
+  const direct = DEMO_TEXT_EN[text];
+  if (direct) return direct;
+  return tdStatic(text, locale);
 }

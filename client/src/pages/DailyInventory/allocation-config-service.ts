@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { getActiveLocale, tStatic, tdStatic, tfStatic, translateCountryScope } from '@/i18n';
 import type {
   GetAllSizeCurveHistoryOutput,
   GetSizeCurveHistoryOutput,
@@ -414,19 +415,38 @@ export function clearAuditLogs(domain?: string): void {
  * 导出审计日志为 CSV 文本
  */
 export function exportAuditLogsToCsv(logs: Array<ConfigAuditLogEntry & { color?: string }>): string {
-  const headers = ['时间', '操作人', '业务模块', '销售国家', '款号(SPU)', '颜色', 'SKU编码', '修改字段', '修改前值', '修改后值', '变更类型', '策略备注'];
+  const isEn = getActiveLocale() === 'en';
+  const headers = [
+    tStatic('时间', 'Time'),
+    tStatic('操作人', 'Operator'),
+    tStatic('业务模块', 'Module'),
+    tStatic('销售国家', 'Country / Site'),
+    tStatic('款号(SPU)', 'Style (SPU)'),
+    tStatic('颜色', 'Color'),
+    tStatic('SKU编码', 'SKU Code'),
+    tStatic('修改字段', 'Field'),
+    tStatic('修改前值', 'Before'),
+    tStatic('修改后值', 'After'),
+    tStatic('变更类型', 'Change Type'),
+    tStatic('策略备注', 'Remark'),
+  ];
+  const changeTypeMap: Record<string, string> = {
+    create: 'Create',
+    update: 'Update',
+    delete: 'Delete',
+  };
   const rows = logs.map((log) => [
     `"${formatAuditTimestamp(log.timestamp)}"`,
     `"${log.operator}"`,
-    `"${log.domainName}"`,
-    `"${log.country || '-'}"`,
+    `"${isEn ? tdStatic(log.domainName) : log.domainName}"`,
+    `"${log.country ? (isEn ? translateCountryScope(log.country) : log.country) : '-'}"`,
     `"${log.spu || '-'}"`,
     `"${(log.color || '-').replace(/"/g, '""')}"`,
     `"${log.sku || '-'}"`,
-    `"${log.fieldName}"`,
-    `"${log.oldValue ?? '-'}"`,
-    `"${log.newValue ?? '-'}"`,
-    `"${log.changeType}"`,
+    `"${isEn ? tdStatic(log.fieldName) : log.fieldName}"`,
+    `"${log.oldValue != null ? (isEn ? tdStatic(String(log.oldValue)) : log.oldValue) : '-'}"`,
+    `"${log.newValue != null ? (isEn ? tdStatic(String(log.newValue)) : log.newValue) : '-'}"`,
+    `"${isEn ? (changeTypeMap[log.changeType] ?? log.changeType) : log.changeType}"`,
     `"${(log.remark || '').replace(/"/g, '""')}"`,
   ]);
   return '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -1091,18 +1111,20 @@ export function autoBalanceSpuGroup(
           const adjusted = Math.max(0, Number((sku.finalRatio + delta).toFixed(4)));
           result[sku.sku] = {
             overrideRatio: adjusted,
-            remark: `自动微调配平 (${delta > 0 ? '+' : ''}${(delta * 100).toFixed(2)}%)`,
+            remark: tfStatic('自动微调配平 ({delta}%)', 'Auto fine-tune balance ({delta}%)', {
+              delta: `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(2)}`,
+            }),
           };
         } else {
           result[sku.sku] = {
             overrideRatio: Number(sku.finalRatio.toFixed(4)),
-            remark: sku.remark || '保留比例',
+            remark: sku.remark || tStatic('保留比例', 'Keep ratio'),
           };
         }
       } else {
         result[sku.sku] = {
           overrideRatio: 0.0,
-          remark: '未分配款置0%',
+          remark: tStatic('未分配款置0%', 'Unallocated SKU set to 0%'),
         };
       }
     }
@@ -1131,7 +1153,7 @@ export function autoBalanceSpuGroup(
       allocatedSum += rounded;
       result[sku.sku] = {
         overrideRatio: rounded,
-        remark: '等比归一配平 100%',
+        remark: tStatic('等比归一配平 100%', 'Proportional normalization to 100%'),
       };
     }
     // 补齐尾差给 maxSku
@@ -1140,7 +1162,7 @@ export function autoBalanceSpuGroup(
       const prev = result[maxSku.sku]?.overrideRatio ?? 0;
       result[maxSku.sku] = {
         overrideRatio: Number((prev + resDelta).toFixed(4)),
-        remark: '尾差归一补齐',
+        remark: tStatic('尾差归一补齐', 'Rounding residual adjustment'),
       };
     }
     return result;
@@ -1161,7 +1183,7 @@ export function autoBalanceSpuGroup(
     distributedSum += finalVal;
     result[sku.sku] = {
       overrideRatio: finalVal,
-      remark: '动销等比自动分配',
+      remark: tStatic('动销等比自动分配', 'Sales-weighted auto allocation'),
     };
   }
 
@@ -1172,7 +1194,7 @@ export function autoBalanceSpuGroup(
     const curr = result[leadSku.sku]?.overrideRatio ?? 0;
     result[leadSku.sku] = {
       overrideRatio: Number((curr + finalDelta).toFixed(4)),
-      remark: '动销分配+微差平衡',
+      remark: tStatic('动销分配+微差平衡', 'Sales allocation + rounding balance'),
     };
   }
 
@@ -1181,7 +1203,7 @@ export function autoBalanceSpuGroup(
     if (lockedSkus.has(sku.sku)) {
       result[sku.sku] = {
         overrideRatio: sku.overrideRatio,
-        remark: sku.remark || '保留人工覆盖值',
+        remark: sku.remark || tStatic('保留人工覆盖值', 'Keep manual override'),
       };
     }
   }
@@ -1215,7 +1237,7 @@ export function autoAllocateColorBySizeCurve(
       if (obs.overrideRatio === null) {
         result[obs.sku] = {
           overrideRatio: 0.0,
-          remark: '淘汰款未覆盖清零 (0%)',
+          remark: tStatic('淘汰款未覆盖清零 (0%)', 'Unoverridden discontinued SKU cleared to 0%'),
           isCustomManual: false,
         };
       }
@@ -1285,7 +1307,9 @@ export function autoAllocateColorBySizeCurve(
 
       result[sku.sku] = {
         overrideRatio: calculatedRatio,
-        remark: `颜色动销×${matchedCurve.name.replace(/^8\.17\s*/, '')}自动分配`,
+        remark: tfStatic('颜色动销×{curve}自动分配', 'Color sales x {curve} auto allocation', {
+          curve: tdStatic(matchedCurve.name.replace(/^8\.17\s*/, '')),
+        }),
       };
 
       if (sku.weightedDailySales > maxSalesSku.weightedDailySales) {
@@ -1301,7 +1325,9 @@ export function autoAllocateColorBySizeCurve(
     const adjusted = Math.max(0, Number((prev + residual).toFixed(4)));
     result[maxSalesSku.sku] = {
       overrideRatio: adjusted,
-      remark: `颜色动销×${matchedCurve.name.replace(/^8\.17\s*/, '')}自动分配 (含微差配平)`,
+      remark: tfStatic('颜色动销×{curve}自动分配 (含微差配平)', 'Color sales x {curve} auto allocation (balanced)', {
+        curve: tdStatic(matchedCurve.name.replace(/^8\.17\s*/, '')),
+      }),
     };
   }
 
@@ -1389,7 +1415,9 @@ export function applyColorLevelRatio(
       if (sku.finalRatio >= anchorSku.finalRatio) anchorSku = sku;
       result[sku.sku] = {
         overrideRatio: ratio,
-        remark: `维护颜色占比 ${(nextColorRatio * 100).toFixed(2)}%`,
+        remark: tfStatic('维护颜色占比 {pct}%', 'Maintained color share {pct}%', {
+          pct: (nextColorRatio * 100).toFixed(2),
+        }),
       };
     });
 
@@ -1568,14 +1596,16 @@ export function applyColorRatioTargets(
       applicableTargets.set(color, ratio);
     } else if (obsoleteColors.has(color)) {
       if (Number.isFinite(ratio) && ratio > 0) obsoleteTargetSum += ratio;
-    } else throw new Error(`【${color}】没有在售尺码，无法应用比例`);
+    } else throw new Error(tfStatic('【{color}】没有在售尺码，无法应用比例', '[{color}] has no active sizes; cannot apply ratio', { color }));
   }
   if (applicableTargets.size === 0 && skippedInactiveZeroTargets.size > 0) {
     skippedInactiveZeroTargets.forEach((ratio, color) => applicableTargets.set(color, ratio));
   }
-  if (!applicableTargets.size || !totals.size) throw new Error('没有可维护的在售颜色');
+  if (!applicableTargets.size || !totals.size) throw new Error(tStatic('没有可维护的在售颜色', 'No active colors available to maintain'));
   for (const [color, ratio] of applicableTargets) {
-    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) throw new Error(`【${color}】比例必须在 0% 到 100% 之间`);
+    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
+      throw new Error(tfStatic('【{color}】比例必须在 0% 到 100% 之间', '[{color}] ratio must be between 0% and 100%', { color }));
+    }
   }
   const targetSum = [...applicableTargets.values()].reduce((sum, ratio) => sum + ratio, 0);
   const remainingColors = [...totals.keys()].filter(
@@ -1583,11 +1613,11 @@ export function applyColorRatioTargets(
   );
   if ((remainingColors.length > 0 && targetSum > 1.0001) ||
       (!remainingColors.length && Math.abs(targetSum + obsoleteTargetSum - 1) > 0.005)) {
-    throw new Error('所选颜色比例合计超过 100%，或全款比例未配平，请检查后重新应用');
+    throw new Error(tStatic('所选颜色比例合计超过 100%，或全款比例未配平，请检查后重新应用', 'Selected color ratios exceed 100% or the style is unbalanced. Please check and retry.'));
   }
   const next = new Map(applicableTargets);
   if (!remainingColors.length) {
-    if (targetSum <= 0) throw new Error('没有可应用的销量参考');
+    if (targetSum <= 0) throw new Error(tStatic('没有可应用的销量参考', 'No sales reference available to apply'));
     next.forEach((ratio, color) => next.set(color, ratio / targetSum));
   } else {
     const remainingTotal = remainingColors.reduce((sum, color) => sum + (totals.get(color) || 0), 0);
@@ -1741,7 +1771,7 @@ export async function fetchSmoothedSizeCurveReference(
       participatingDays: 0,
       archiveDates: [],
       items: [],
-      message: '暂无尺码曲线每日原始归档数据。',
+      message: tStatic('暂无尺码曲线每日原始归档数据。', 'No daily raw size-curve archive data available yet.'),
     };
   } catch (error) {
     logger.warn('获取 7 日平滑尺码曲线参考失败，已优雅降级', error);
@@ -1753,7 +1783,7 @@ export async function fetchSmoothedSizeCurveReference(
       participatingDays: 0,
       archiveDates: [],
       items: [],
-      message: '平滑参考接口暂不可用，可继续手动维护或稍后重试。',
+      message: tStatic('平滑参考接口暂不可用，可继续手动维护或稍后重试。', 'Smoothed reference API temporarily unavailable; continue manual edits or retry later.'),
     };
   }
 }
@@ -1865,7 +1895,7 @@ export async function submitSizeCurveChange(
     {
       domain: 'size-curve',
       updates,
-      remark: remark || '尺码曲线维护变更',
+      remark: remark || tStatic('尺码曲线维护变更', 'Size curve update'),
     },
   );
   try {
@@ -1900,7 +1930,10 @@ export async function saveCustomSizeCurve(
       isActive: curve.isActive,
     },
   );
-  return submitSizeCurveChange([item], remark || (action === 'create' ? '新建尺码模板' : '修改尺码模板'));
+  return submitSizeCurveChange(
+    [item],
+    remark || (action === 'create' ? tStatic('新建尺码模板', 'Create size curve template') : tStatic('修改尺码模板', 'Update size curve template')),
+  );
 }
 
 /** 删除模板；失败向上抛出，本地不做乐观删除 */
@@ -1908,7 +1941,7 @@ export async function deleteCustomSizeCurve(
   target: string | SizeCurveMutationTarget,
   remark?: string,
 ): Promise<SizeCurveSaveResult> {
-  return submitSizeCurveChange([buildSizeCurveItem(target, 'delete')], remark || '删除自定义尺码模板');
+  return submitSizeCurveChange([buildSizeCurveItem(target, 'delete')], remark || tStatic('删除自定义尺码模板', 'Delete custom size curve template'));
 }
 
 /**
@@ -1921,7 +1954,7 @@ export async function resetOfficialSizeCurve(
 ): Promise<SizeCurveSaveResult> {
   return submitSizeCurveChange(
     [buildSizeCurveItem(target, 'reset')],
-    remark || '重置为初次导入的 31 条权威模板比例',
+    remark || tStatic('重置为初次导入的 31 条权威模板比例', 'Reset to initial 31 baseline curve templates'),
   );
 }
 
@@ -1932,7 +1965,7 @@ export async function setDefaultSizeCurve(
 ): Promise<SizeCurveSaveResult> {
   return submitSizeCurveChange(
     [buildSizeCurveItem(target, 'set_default', { isDefault: true })],
-    remark || '设为默认尺码基准',
+    remark || tStatic('设为默认尺码基准', 'Set as default size curve baseline'),
   );
 }
 
@@ -1944,7 +1977,7 @@ export async function setSizeCurveActive(
 ): Promise<SizeCurveSaveResult> {
   return submitSizeCurveChange(
     [buildSizeCurveItem(target, 'update', { isActive })],
-    remark || (isActive ? '启用码段模板' : '停用码段模板'),
+    remark || (isActive ? tStatic('启用码段模板', 'Enable size curve template') : tStatic('停用码段模板', 'Disable size curve template')),
   );
 }
 
@@ -1957,7 +1990,7 @@ export async function restoreSizeCurveVersion(
 ): Promise<SizeCurveSaveResult> {
   const hasValidVersion =
     typeof restoreVersion === 'number' && Number.isFinite(restoreVersion) && restoreVersion > 0;
-  const versionLabel = hasValidVersion ? `v${restoreVersion}` : '历史快照';
+  const versionLabel = hasValidVersion ? `v${restoreVersion}` : tStatic('历史快照', 'historical snapshot');
   return submitSizeCurveChange(
     [
       buildSizeCurveItem(target, 'restore', {
@@ -1965,7 +1998,7 @@ export async function restoreSizeCurveVersion(
         ...(restoreAuditId ? { restoreAuditId } : {}),
       }),
     ],
-    remark || `回退到历史版本 ${versionLabel}`,
+    remark || tfStatic('回退到历史版本 {version}', 'Rollback to version {version}', { version: versionLabel }),
   );
 }
 
@@ -2318,9 +2351,9 @@ function colorRatioRequestSignature(input: ColorRatioSaveInput): string {
 
 function readAxiosErrorMessage(error: unknown, fallback: string): string {
   const response = (error as { response?: { data?: { message?: unknown } } })?.response?.data;
-  if (typeof response?.message === 'string' && response.message.trim() !== '') return response.message;
+  if (typeof response?.message === 'string' && response.message.trim() !== '') return tdStatic(response.message);
   const rawMessage = (error as { message?: unknown })?.message;
-  if (typeof rawMessage === 'string' && rawMessage.trim() !== '') return rawMessage;
+  if (typeof rawMessage === 'string' && rawMessage.trim() !== '') return tdStatic(rawMessage);
   return fallback;
 }
 
@@ -2328,20 +2361,20 @@ function readAxiosErrorMessage(error: unknown, fallback: string): string {
 function verifyColorRatioReceipt(receipt: unknown, input: ColorRatioSaveInput): ColorRatioSaveReceipt {
   const row = receipt as Partial<ColorRatioSaveReceipt> | null;
   if (!row || typeof row !== 'object') {
-    throw new Error('保存回执为空，不能确认颜色确认值已保存。');
+    throw new Error(tStatic('保存回执为空，不能确认颜色确认值已保存。', 'Save receipt is empty; cannot confirm color ratio was saved.'));
   }
   if (row.country !== input.country || row.spu !== input.spu || row.color !== input.color) {
-    throw new Error('保存回执与提交款色不匹配，不能确认已保存。');
+    throw new Error(tStatic('保存回执与提交款色不匹配，不能确认已保存。', 'Save receipt does not match submitted style/color; cannot confirm save.'));
   }
   const submitted = input.confirmedRatio === null ? null : Number(input.confirmedRatio);
   const returned = row.confirmedRatio === null || row.confirmedRatio === undefined ? null : Number(row.confirmedRatio);
   const ratioMatched =
     submitted === null ? returned === null : returned !== null && Math.abs(returned - submitted) <= 1e-6;
   if (!ratioMatched) {
-    throw new Error('保存回执确认值与提交值不一致，不能确认已保存。');
+    throw new Error(tStatic('保存回执确认值与提交值不一致，不能确认已保存。', 'Saved receipt ratio differs from submitted value; cannot confirm save.'));
   }
   if (row.syncStatus !== 'synced' && row.syncStatus !== 'base_saved') {
-    throw new Error('保存回执缺少同步状态，不能确认已保存。');
+    throw new Error(tStatic('保存回执缺少同步状态，不能确认已保存。', 'Save receipt missing sync status; cannot confirm save.'));
   }
   return row as ColorRatioSaveReceipt;
 }
@@ -2390,7 +2423,7 @@ export async function saveColorRatio(input: ColorRatioSaveInput): Promise<ColorR
     }
     return { ...receipt, requestId: effectiveRequestId };
   } catch (error) {
-    throw new Error(readAxiosErrorMessage(error, '颜色确认比例保存失败，草稿已保留，请重试。'));
+    throw new Error(readAxiosErrorMessage(error, tStatic('颜色确认比例保存失败，草稿已保留，请重试。', 'Failed to save color ratio; draft preserved—please retry.')));
   }
 }
 
@@ -2402,11 +2435,11 @@ export async function retryColorRatioSync(requestId: string): Promise<ColorRatio
     );
     const receipt = resp.data as Partial<ColorRatioSaveReceipt> | null;
     if (!receipt || (receipt.syncStatus !== 'synced' && receipt.syncStatus !== 'base_saved')) {
-      throw new Error('重试回执缺少同步状态，不能确认已同步。');
+      throw new Error(tStatic('重试回执缺少同步状态，不能确认已同步。', 'Retry receipt missing sync status; cannot confirm sync.'));
     }
     return { ...(receipt as ColorRatioSaveReceipt), requestId: receipt.requestId || requestId };
   } catch (error) {
-    throw new Error(readAxiosErrorMessage(error, '重试镜像同步失败，请稍后重试。'));
+    throw new Error(readAxiosErrorMessage(error, tStatic('重试镜像同步失败，请稍后重试。', 'Failed to retry mirror sync. Please try again later.')));
   }
 }
 
@@ -2536,7 +2569,7 @@ export async function triggerColorReviewSchedule(
   );
   const data = resp?.data;
   if (!data || typeof data !== 'object') {
-    throw new Error('复核调度接口未返回结果。');
+    throw new Error(tStatic('复核调度接口未返回结果。', 'Review schedule API returned no result.'));
   }
   return data;
 }
@@ -2763,7 +2796,15 @@ export async function prepareColorRatioUpdates(
 ): Promise<ColorRatioUpdateItem[]> {
   return colorDiffs.map((diff) => {
     const baseline = diff.colorBaseline;
-    if (!baseline?.version) throw new Error(`${diff.country} ${diff.spu} ${diff.color} 草稿缺少编辑时版本，请核对最新值后撤销并重新编辑，草稿已保留`);
+    if (!baseline?.version) {
+      throw new Error(
+        tfStatic(
+          '{country} {spu} {color} 草稿缺少编辑时版本，请核对最新值后撤销并重新编辑，草稿已保留',
+          '{country} {spu} {color} draft lacks edit-time version; check latest value, revert and re-edit (draft preserved)',
+          { country: translateCountryScope(diff.country), spu: diff.spu, color: diff.color },
+        ),
+      );
+    }
     return {
       country: normalizeCountryName(diff.country), spu: diff.spu, color: diff.color,
       confirmedRatio: Number(diff.newRatio.toFixed(4)), oldConfirmedRatio: baseline.confirmedRatio,
@@ -2782,7 +2823,9 @@ export async function persistColorRatioOverrides(
   const receipts = updates.map((update) => {
     const identity = colorAllocationKey(update.country, update.spu, update.color);
     const record = records.get(identity);
-    if (!record || record.confirmedRatio !== update.confirmedRatio) throw new Error('数据库回读与已核验确认值不一致，草稿已保留。');
+    if (!record || record.confirmedRatio !== update.confirmedRatio) {
+      throw new Error(tStatic('数据库回读与已核验确认值不一致，草稿已保留。', 'DB readback differs from verified value; draft preserved.'));
+    }
     return { ...record, requestId: batch.requestId, syncStatus: 'synced' as const };
   });
   completeMaintenanceReadback(batch.requestId);

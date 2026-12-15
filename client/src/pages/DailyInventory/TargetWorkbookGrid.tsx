@@ -12,6 +12,8 @@ import {
   type ColDef, type ColGroupDef, type GetRowIdParams, type GridApi, type ICellRendererParams, type RowClassParams,
 } from 'ag-grid-community';
 import { toast } from 'sonner';
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
+import { useLocale } from '@/i18n';
 import type {
   MaintenanceContextMenuAction,
   MaintenanceContextMenuTarget,
@@ -21,7 +23,7 @@ import {
   type TargetQuarter, type TargetWorkbookSales, type TargetWorkbookSalesRow,
 } from '@shared/target-workbook';
 import { parseCategory, type TargetMatrixItem } from './target-monthly-service';
-import { POSITION_TIER_CONFIGS, type PositionTier } from './style-position-service';
+import { getPositionTierDesc, type PositionTier } from './style-position-service';
 import { SpuCardImage } from './SpuCardImage';
 import { PositionBadge } from './SkuCountryComparisonDrawer';
 import { parseTargetClipboard, parseTargetQuantity } from './target-workbook-input';
@@ -56,9 +58,6 @@ const themeOverrides = {
 // 汇总视图保留行间横线以区分款式分组；单国视图每行就是一个款式，横线只会制造噪声。
 const theme = createWorkbookGridTheme(themeOverrides);
 const themeWithoutRowBorders = createWorkbookGridTheme({ ...themeOverrides, rowBorder: false });
-const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
-const percentFormat = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const displayNumber = ({ value }: { value: number | null }) => value == null ? '—' : numberFormat.format(value);
 const monthFromTarget = (id: string) => id.startsWith('target:') ? id.slice(7) : null;
 const monthFromForecast = (id: string) => id.startsWith('forecast:') ? id.slice(9) : null;
 const readOnlyCell = 'target-workbook-readonly';
@@ -110,7 +109,6 @@ type Props = {
 };
 
 const getRowId = ({ data }: GetRowIdParams<WorkbookRow>) => data.target.key;
-const clipboardError = '目标销量须为非负数字，空白表示清除。';
 
 function collectEditableTargetsInRange(
   api: GridApi<WorkbookRow>,
@@ -146,23 +144,47 @@ function isPastWorkbookMonth(month: string, sales?: TargetWorkbookSales): boolea
   return Boolean(anchor && month < anchor);
 }
 
-function forecastBasis(row: WorkbookRow, month: string, sales?: TargetWorkbookSales) {
+function forecastBasis(
+  row: WorkbookRow,
+  month: string,
+  sales: TargetWorkbookSales | undefined,
+  numberFormat: Intl.NumberFormat,
+  t: (zh: string, en: string) => string,
+  tf: (zh: string, en: string, vars?: Record<string, string | number | null | undefined>) => string,
+  td: (text: string | null | undefined) => string,
+) {
   if (isPastWorkbookMonth(month, sales)) {
     const actual = row.sales?.forecast[month] ?? null;
     const archive = sales?.actualArchives?.[month];
     if (archive && actual != null) {
-      return `实际销量 ${numberFormat.format(actual)}；来源：${month} 月度 30D 封存归档（${archive.snapshotDate} 快照）`;
+      return tf(
+        '实际销量 {actual}；来源：{month} 月度 30D 封存归档（{date} 快照）',
+        'Actual sales {actual}; source: {month} 30D sealed archive ({date} snapshot)',
+        { actual: numberFormat.format(actual), month, date: archive.snapshotDate },
+      );
     }
     if (archive) {
-      return `历史月份不预测；${month} 月度 30D 封存归档（${archive.snapshotDate}）中无该款该站点销量记录`;
+      return tf(
+        '历史月份不预测；{month} 月度 30D 封存归档（{date}）中无该款该站点销量记录',
+        'No forecast for past months; no sales record for this style & site in {month} 30D archive ({date})',
+        { month, date: archive.snapshotDate },
+      );
     }
-    return `历史月份不预测；暂无 ${month} 月度 30D 封存归档`;
+    return tf(
+      '历史月份不预测；暂无 {month} 月度 30D 封存归档',
+      'No forecast for past months; {month} 30D archive unavailable',
+      { month },
+    );
   }
   const factor = sales?.factors[month]?.[row.target.country];
   const base = row.sales?.current.sales30d;
-  if (factor == null) return '该月没有增长指数';
-  if (base == null) return '当前快照缺少近 30 天销量';
-  return `近 30 天销量 ${numberFormat.format(base)} × 相对指数 ${factor}；来源：${sales?.factorSource}`;
+  if (factor == null) return t('该月没有增长指数', 'No growth index for this month');
+  if (base == null) return t('当前快照缺少近 30 天销量', 'Missing 30D sales in current snapshot');
+  return tf(
+    '近 30 天销量 {base} × 相对指数 {factor}；来源：{source}',
+    '30D sales {base} × relative index {factor}; source: {source}',
+    { base: numberFormat.format(base), factor, source: td(sales?.factorSource) },
+  );
 }
 
 type PasteTarget = WorkbookPosition & { rowKey: string; range: WorkbookSelection | null };
@@ -170,13 +192,14 @@ type TierMenuTarget = { rowIndex: number; rowKey: string; x: number; y: number; 
 
 const WorkbookThumbnail = memo(function WorkbookThumbnail({ src, spu, onImage }: { src: string; spu: string; onImage: Props['onImage'] }) {
   // 与排行页共用 SpuCardImage 缩略图链路：内存 LRU 同步命中 → IndexedDB → 鉴权代理 → 原链接。
+  const { t, tf } = useLocale();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
   }, [src]);
   return (
-    <button type="button" tabIndex={-1} className="target-workbook-image" onClick={() => onImage(src, spu)} aria-label={`查看 ${spu} 图片`}>
-      {failed ? '查看图片' : <SpuCardImage src={src} alt="" size="thumb" className="bg-none" onAllFailed={() => setFailed(true)} />}
+    <button type="button" tabIndex={-1} className="target-workbook-image" onClick={() => onImage(src, spu)} aria-label={tf('查看 {spu} 图片', 'View image for {spu}', { spu })}>
+      {failed ? t('查看图片', 'View Image') : <SpuCardImage src={src} alt="" size="thumb" className="bg-none" onAllFailed={() => setFailed(true)} />}
     </button>
   );
 });
@@ -184,6 +207,21 @@ const WorkbookThumbnail = memo(function WorkbookThumbnail({ src, spu, onImage }:
 export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
   rows, quarters, sales, loading, editable, rowDividers = true, drafts, draftTierKeys, getTier, onEdit, onEditTier, onRevertTier, onHistory, onImage, onStyle, onOnlyStyle, onOpenContextMenu, onSort,
 }: Props) {
+  const { locale, isEn, t, tf, td, tc, agGridLocale } = useLocale();
+  const intlLocale = locale === 'en' ? 'en-US' : 'zh-CN';
+  const numberFormat = useMemo(
+    () => new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 }),
+    [intlLocale],
+  );
+  const percentFormat = useMemo(
+    () => new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1 }),
+    [intlLocale],
+  );
+  const displayNumber = useCallback(
+    ({ value }: { value: number | null }) => (value == null ? '—' : numberFormat.format(value)),
+    [numberFormat],
+  );
+  const clipboardError = t('目标销量须为非负数字，空白表示清除。', 'Target sales must be a non-negative number, or blank to clear.');
   const gridRef = useRef<AgGridReact<WorkbookRow>>(null);
   const editStart = useRef<(WorkbookCell & { value: number | null }) | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -213,9 +251,10 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     const element = tierMenuRef.current;
     if (!element) return;
     const inset = 6;
+    const { width: vw, height: vh } = getZoomedViewportSize();
     element.style.minWidth = `${tierMenu.width}px`;
-    element.style.left = `${Math.max(inset, Math.min(tierMenu.x, window.innerWidth - element.offsetWidth - inset))}px`;
-    element.style.top = `${Math.max(inset, Math.min(tierMenu.y, window.innerHeight - element.offsetHeight - inset))}px`;
+    element.style.left = `${Math.max(inset, Math.min(tierMenu.x, vw - element.offsetWidth - inset))}px`;
+    element.style.top = `${Math.max(inset, Math.min(tierMenu.y, vh - element.offsetHeight - inset))}px`;
   }, [tierMenu, editable]);
   useEffect(() => {
     if (!tierMenu) return;
@@ -286,8 +325,11 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         'target-workbook-below': ({ data }) => targetSalesDeviation(data?.sales?.current[key] ?? null, data?.sales?.previous?.[key] ?? null) === 'below',
       },
       tooltipValueGetter: ({ data }) => data?.sales?.previous?.[key] != null
-        ? `上期 ${sales?.previousDate}：${numberFormat.format(data.sales.previous[key])}`
-        : '无可用的上期销量',
+        ? tf('上期 {date}：{value}', 'Prev {date}: {value}', {
+            date: sales?.previousDate ?? '',
+            value: numberFormat.format(data.sales.previous[key]),
+          })
+        : t('无可用的上期销量', 'No prior period sales available'),
     });
     const image = ({ data }: ICellRendererParams<WorkbookRow>) => data?.styleImage && (pinConfig.enableCellSpan || data.firstOfStyle)
       ? <WorkbookThumbnail key={data.styleImage} src={data.styleImage} spu={data.target.spu} onImage={onImage} /> : null;
@@ -295,26 +337,50 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
       ? <button type="button" tabIndex={-1} className="target-workbook-style" onClick={() => onStyle(data.target.spu)}>{data.target.spu}</button> : null;
     const meta: ColDef<WorkbookRow>[] = [
       {
-        ...metaPin, colId: 'image', headerName: '图片', width: pinConfig.imageWidth, minWidth: 44,
+        ...metaPin, colId: 'image', headerName: t('图片', 'Image'), width: pinConfig.imageWidth, minWidth: 44,
         field: 'styleKey',
         spanRows: pinConfig.enableCellSpan ? ({ valueA, valueB }) => !!valueA && valueA === valueB : false,
         cellClass: 'target-workbook-image-cell', cellRenderer: image,
         cellClassRules: { 'target-workbook-image-start': ({ node }) => rowDividers && (node.rowIndex ?? 0) > 0 },
       },
-      { ...identifierPin, colId: 'style', headerName: '款号', width: pinConfig.styleWidth, field: 'target.spu', cellRenderer: style, cellClass: 'target-workbook-identifier' },
-      { ...metaPin, colId: 'category', headerName: '类型', width: 64, minWidth: 56, hide: pinConfig.hideAuxiliaryMeta, field: 'category', cellClass: readOnlyCell },
-      { ...metaPin, colId: 'craft', headerName: '工艺', width: 66, minWidth: 56, hide: pinConfig.hideAuxiliaryMeta, valueGetter: ({ data }) => data?.target.craft || '—', cellClass: readOnlyCell },
+      { ...identifierPin, colId: 'style', headerName: t('款号', 'Style'), width: pinConfig.styleWidth, field: 'target.spu', cellRenderer: style, cellClass: 'target-workbook-identifier' },
       {
-        ...identifierPin, colId: 'country', headerName: '站点', width: pinConfig.countryWidth, field: 'target.country', cellClass: 'target-workbook-identifier',
-        valueFormatter: pinConfig.compactCountryLabel
-          ? ({ value }) => compactSiteLabel[value as TargetMatrixItem['country']] || value
-          : undefined,
+        ...metaPin,
+        colId: 'category',
+        headerName: t('类型', 'Type'),
+        width: 64,
+        minWidth: 56,
+        hide: pinConfig.hideAuxiliaryMeta,
+        field: 'category',
+        valueFormatter: ({ value }) => (value && value !== '—' ? td(String(value)) : '—'),
+        cellClass: readOnlyCell,
       },
-      { ...metaPin, colId: 'price', headerName: '客价', width: 66, minWidth: 56, hide: pinConfig.hideAuxiliaryMeta, field: 'target.customerPrice', valueFormatter: displayNumber, cellClass: readOnlyNumber },
+      {
+        ...metaPin,
+        colId: 'craft',
+        headerName: t('工艺', 'Craft'),
+        width: 66,
+        minWidth: 56,
+        hide: pinConfig.hideAuxiliaryMeta,
+        valueGetter: ({ data }) => (data?.target.craft ? td(data.target.craft) : '—'),
+        cellClass: readOnlyCell,
+      },
+      {
+        ...identifierPin, colId: 'country', headerName: t('站点', 'Market'), width: pinConfig.countryWidth, field: 'target.country', cellClass: 'target-workbook-identifier',
+        valueFormatter: ({ value }) => {
+          if (!value) return '';
+          const str = String(value);
+          if (isEn) return tc(str, pinConfig.compactCountryLabel);
+          return pinConfig.compactCountryLabel
+            ? (compactSiteLabel[str as TargetMatrixItem['country']] || str)
+            : str;
+        },
+      },
+      { ...metaPin, colId: 'price', headerName: t('客价', 'ASP'), width: 66, minWidth: 56, hide: pinConfig.hideAuxiliaryMeta, field: 'target.customerPrice', valueFormatter: displayNumber, cellClass: readOnlyNumber },
       {
         ...metaPin,
         colId: 'tier',
-        headerName: '款式定位',
+        headerName: t('款式定位', 'Style Tier'),
         width: pinConfig.tier === 'narrow' ? 66 : 84,
         field: 'tier',
         cellClassRules: {
@@ -324,16 +390,17 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         tooltipValueGetter: ({ data }) => {
           if (!editable || !onEditTier) return undefined;
           return data?.isTierDraft
-            ? '待保存款式定位草稿（单击修改或按 Delete 撤销）'
-            : '单击修改款式定位';
+            ? t('待保存款式定位草稿（单击修改或按 Delete 撤销）', 'Unsaved style tier draft (click to edit or press Delete to revert)')
+            : t('单击修改款式定位', 'Click to edit style tier');
         },
         cellRenderer: ({ data, value, node, eGridCell }: ICellRendererParams<WorkbookRow>) => {
           if (!data) return null;
           const tierVal = value || '未找到';
+          const badgeTitle = tf('定位: {tier}', 'Tier: {tier}', { tier: td(tierVal) });
           if (!editable || !onEditTier) {
             return (
               <div className="target-workbook-tier-display">
-                <PositionBadge tier={tierVal} block />
+                <PositionBadge tier={tierVal} block title={badgeTitle} />
               </div>
             );
           }
@@ -347,15 +414,18 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
                 openTierMenu(node.rowIndex, eGridCell);
               }}
               className="target-workbook-tier-trigger"
-              title="单击修改款式定位"
+              title={t('单击修改款式定位', 'Click to edit style tier')}
             >
-              <PositionBadge tier={tierVal} block />
+              <PositionBadge tier={tierVal} block title={badgeTitle} />
             </button>
           );
         },
       },
     ];
-    const metrics: ColDef<WorkbookRow>[] = [recent('sales30d', '近30天销量'), recent('sales7d', '近7天销量')];
+    const metrics: ColDef<WorkbookRow>[] = [
+      recent('sales30d', t('近30天销量', '30D Sales')),
+      recent('sales7d', t('近7天销量', '7D Sales')),
+    ];
     const periods: ColGroupDef<WorkbookRow>[] = quarters.map((quarter) => {
       const pastCount = quarter.months.filter((month) => isPastWorkbookMonth(month, sales)).length;
       const totals = (field: 'target' | 'forecast' | 'ratio' | 'gmv', headerName: string): ColDef<WorkbookRow> => ({
@@ -367,11 +437,21 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         tooltipValueGetter: ({ data }) => {
           const covered = data?.totals[quarter.index]?.covered ?? 0;
           if (field === 'forecast' || field === 'ratio') {
-            if (pastCount === 3) return `实际销量覆盖 ${covered}/3 个月`;
-            if (pastCount > 0) return `含 ${pastCount} 个过去月实际销量 + ${3 - pastCount} 个月预计销量（覆盖 ${covered}/3 个月）`;
-            return `预计销量覆盖 ${covered}/3 个月`;
+            if (pastCount === 3) {
+              return tf('实际销量覆盖 {covered}/3 个月', 'Actual sales cover {covered}/3 months', { covered });
+            }
+            if (pastCount > 0) {
+              return tf(
+                '含 {past} 个过去月实际销量 + {future} 个月预计销量（覆盖 {covered}/3 个月）',
+                '{past} past actual month(s) + {future} forecast month(s) ({covered}/3 months covered)',
+                { past: pastCount, future: 3 - pastCount, covered },
+              );
+            }
+            return tf('预计销量覆盖 {covered}/3 个月', 'Forecast sales cover {covered}/3 months', { covered });
           }
-          return field === 'gmv' ? '季度目标 × 站点客价' : '三个月目标之和';
+          return field === 'gmv'
+            ? t('季度目标 × 站点客价', 'Quarterly target × site ASP')
+            : t('三个月目标之和', 'Sum of 3-month targets');
         },
       });
       return {
@@ -380,9 +460,11 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
           ...quarter.months.map((month): ColGroupDef<WorkbookRow> => {
             const past = isPastWorkbookMonth(month, sales);
             return {
-              headerName: `${month.slice(0, 4)}.${Number(month.slice(5))}月`, groupId: `month:${month}`, marryChildren: true,
+              headerName: isEn ? month : `${month.slice(0, 4)}.${Number(month.slice(5))}月`,
+              groupId: `month:${month}`,
+              marryChildren: true,
               children: [{
-                colId: `target:${month}`, headerName: '目标', width: 90, editable,
+                colId: `target:${month}`, headerName: t('目标', 'Target'), width: 90, editable,
                 cellEditor: 'agTextCellEditor', valueFormatter: displayNumber,
                 valueGetter: ({ data }) => data?.target.monthlyTargets[month] ?? null,
                 cellClass: 'target-workbook-number',
@@ -394,31 +476,34 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
                   'target-workbook-draft': ({ data }) => !!data?.draftMonths.has(month),
                 },
               }, {
-                colId: `forecast:${month}`, headerName: past ? '实际销量' : '预计销量', width: 94, valueFormatter: displayNumber,
+                colId: `forecast:${month}`,
+                headerName: past ? t('实际销量', 'Actual') : t('预计销量', 'Forecast'),
+                width: 94,
+                valueFormatter: displayNumber,
                 headerClass: past ? 'target-workbook-actual-header' : 'target-workbook-forecast-header', cellClass: readOnlyNumber,
                 valueGetter: ({ data }) => data?.sales?.forecast[month] ?? null,
-                tooltipValueGetter: ({ data }) => data ? forecastBasis(data, month, sales) : '',
+                tooltipValueGetter: ({ data }) => data ? forecastBasis(data, month, sales, numberFormat, t, tf, td) : '',
               }],
             };
           }),
-          { headerName: '季度统计', groupId: `summary:${quarter.index}`, children: [
-            totals('target', '季度目标'),
+          { headerName: t('季度统计', 'Quarter Summary'), groupId: `summary:${quarter.index}`, children: [
+            totals('target', t('季度目标', 'Qtr Target')),
             totals(
               'forecast',
               pastCount === quarter.months.length
-                ? '实际总销量'
+                ? t('实际总销量', 'Actual Total')
                 : pastCount > 0
-                  ? '实际＋预计总销量'
-                  : '预计总销量',
+                  ? t('实际＋预计总销量', 'Actual+Fcst')
+                  : t('预计总销量', 'Fcst Total'),
             ),
-            totals('ratio', '差值率'),
-            totals('gmv', '目标 GMV'),
+            totals('ratio', t('差值率', 'Target/Fcst')),
+            totals('gmv', t('目标 GMV', 'Target GMV')),
           ] },
         ],
       };
     });
     return [...meta, ...metrics, ...periods];
-  }, [pinConfig, quarters, editable, sales, rowDividers, onImage, onStyle, onEditTier]);
+  }, [pinConfig, quarters, editable, sales, rowDividers, onImage, onStyle, onEditTier, locale, isEn, t, tf, td, tc, numberFormat, percentFormat, displayNumber]);
 
   function applyPasteText(
     clipboard: string,
@@ -492,12 +577,12 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         })),
       );
       if (updates.length > 1) {
-        toast.success(`已粘贴 ${updates.length} 项月度目标`);
+        toast.success(tf('已粘贴 {count} 项月度目标', 'Pasted {count} monthly target(s)', { count: updates.length }));
       }
       return true;
     }
     if (hasMultiSelection && selectedTargetMonths.length === 0) {
-      toast.info('当前选区不包含可编辑的目标月列');
+      toast.info(t('当前选区不包含可编辑的目标月列', 'Selected range contains no editable target month columns'));
       return true;
     }
     return false;
@@ -519,7 +604,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     const cellEl =
       anchorEl?.closest('.ag-cell[col-id="tier"]') ||
       wrapperRef.current?.querySelector(`[row-index="${rowIndex}"] .ag-cell[col-id="tier"]`);
-    const bounds = cellEl?.getBoundingClientRect();
+    const bounds = cellEl ? getZoomedBoundingClientRect(cellEl, getAppZoomFactor()) : undefined;
     setTierMenu({
       rowIndex,
       rowKey: row.target.key,
@@ -552,7 +637,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     const customActions: MaintenanceContextMenuAction[] = [
       {
         key: 'copy-cell',
-        label: activeSelection ? '复制选区' : '复制单元格',
+        label: activeSelection ? t('复制选区', 'Copy Selection') : t('复制单元格', 'Copy Cell'),
         icon: Copy,
         iconColor: 'text-primary',
         onSelect: () => copyCell(pasteTarget),
@@ -562,7 +647,9 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (canMutateTarget) {
       customActions.push({
         key: 'paste-cell',
-        label: selectedTargets.length > 1 ? `粘贴至选区 (${selectedTargets.length} 格)` : '粘贴',
+        label: selectedTargets.length > 1
+          ? tf('粘贴至选区 ({count} 格)', 'Paste to Selection ({count})', { count: selectedTargets.length })
+          : t('粘贴', 'Paste'),
         icon: ClipboardPaste,
         iconColor: 'text-primary',
         onSelect: () => {
@@ -574,7 +661,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (month && editable) {
       customActions.push({
         key: 'edit-target',
-        label: '编辑目标',
+        label: t('编辑目标', 'Edit Target'),
         icon: Pencil,
         iconColor: 'text-indigo-500',
         onSelect: () => {
@@ -587,13 +674,15 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (canMutateTarget) {
       customActions.push({
         key: 'clear-target',
-        label: selectedTargets.length > 1 ? `清空选区目标 (${selectedTargets.length} 格)` : '清空目标',
+        label: selectedTargets.length > 1
+          ? tf('清空选区目标 ({count} 格)', 'Clear Selected Targets ({count})', { count: selectedTargets.length })
+          : t('清空目标', 'Clear Target'),
         icon: Trash2,
         variant: 'destructive',
         onSelect: () => {
           if (selectedTargets.length > 1) {
             onEdit(selectedTargets);
-            toast.success(`已清空 ${selectedTargets.length} 项月度目标`);
+            toast.success(tf('已清空 {count} 项月度目标', 'Cleared {count} monthly target(s)', { count: selectedTargets.length }));
           } else if (month) {
             onEdit([{ row: row.target, month, value: null, original: row.target.monthlyTargets[month] ?? null }]);
           } else if (selectedTargets.length === 1) {
@@ -606,7 +695,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (month) {
       customActions.push({
         key: 'cell-history',
-        label: '查看单格历史',
+        label: t('查看单格历史', 'View Cell History'),
         icon: History,
         iconColor: 'text-sky-600',
         onSelect: () => onHistory({ row: row.target, month }),
@@ -615,16 +704,16 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
 
     if (forecastMonth) {
       const past = isPastWorkbookMonth(forecastMonth, sales);
-      const basisText = forecastBasis(row, forecastMonth, sales);
+      const basisText = forecastBasis(row, forecastMonth, sales, numberFormat, t, tf, td);
       customActions.push({
         key: 'forecast-basis',
-        label: past ? '查看实际销量来源' : '查看预测依据',
+        label: past ? t('查看实际销量来源', 'View Actual Sales Source') : t('查看预测依据', 'View Forecast Basis'),
         desc: basisText,
         icon: Sparkles,
         iconColor: 'text-amber-500',
         onSelect: () => {
           toast.info(basisText, {
-            description: `${row.target.spu} · ${row.target.country} · ${forecastMonth}`,
+            description: `${row.target.spu} · ${tc(row.target.country)} · ${forecastMonth}`,
             duration: 6000,
           });
         },
@@ -634,7 +723,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (editable && onEditTier) {
       customActions.push({
         key: 'edit-tier',
-        label: '修改款式定位',
+        label: t('修改款式定位', 'Edit Style Tier'),
         icon: Tags,
         iconColor: 'text-indigo-500',
         onSelect: () => openTierMenu(cell.rowIndex),
@@ -642,7 +731,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
       if (row.isTierDraft && onRevertTier) {
         customActions.push({
           key: 'revert-tier',
-          label: '撤销定位修改',
+          label: t('撤销定位修改', 'Revert Tier Edit'),
           icon: RotateCcw,
           iconColor: 'text-amber-600',
           onSelect: () => onRevertTier(row.target),
@@ -652,7 +741,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
 
     customActions.push({
       key: 'style-detail',
-      label: '查看款号详情',
+      label: t('查看款号详情', 'View Style Details'),
       icon: Eye,
       iconColor: 'text-blue-500',
       onSelect: () => onStyle(row.target.spu),
@@ -661,7 +750,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (row.styleImage) {
       customActions.push({
         key: 'preview-image',
-        label: '预览商品大图',
+        label: t('预览商品大图', 'Preview Product Image'),
         icon: Eye,
         iconColor: 'text-blue-500',
         onSelect: () => {
@@ -673,7 +762,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     if (onOnlyStyle) {
       customActions.push({
         key: 'only-spu',
-        label: `筛选仅看此款 (${row.target.spu})`,
+        label: tf('筛选仅看此款 ({spu})', 'Filter to Style ({spu})', { spu: row.target.spu }),
         icon: Search,
         iconColor: 'text-primary',
         onSelect: () => onOnlyStyle(row.target.spu),
@@ -732,8 +821,8 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
     const formats = copyFormats(cell, cell.range);
     if (!formats) return;
     void writeWorkbookClipboard(formats).then((copied) => {
-      if (copied) toast.success('已复制');
-      else toast.info('当前环境无法通过菜单复制，请使用 Ctrl+C');
+      if (copied) toast.success(t('已复制', 'Copied'));
+      else toast.info(t('当前环境无法通过菜单复制，请使用 Ctrl+C', 'Menu copy is unavailable here; please use Ctrl+C'));
     });
   }
 
@@ -753,7 +842,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         event.stopPropagation();
         onEdit(edits);
         if (edits.length > 1) {
-          toast.success(`已清空 ${edits.length} 项月度目标`);
+          toast.success(tf('已清空 {count} 项月度目标', 'Cleared {count} monthly target(s)', { count: edits.length }));
         }
         return;
       }
@@ -803,18 +892,18 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
 
   const handleMenuPaste = async (cell: PasteTarget) => {
     if (!navigator.clipboard?.read) {
-      toast.info('当前环境不支持菜单直接读取剪贴板，请使用 Ctrl+V 粘贴');
+      toast.info(t('当前环境不支持菜单直接读取剪贴板，请使用 Ctrl+V 粘贴', 'Direct clipboard read is unavailable; please use Ctrl+V to paste'));
       return;
     }
     try {
       const clipboard = await readWorkbookClipboard(navigator.clipboard, 'target');
       if (!clipboard?.text) {
-        toast.info('剪贴板没有可粘贴的目标数据');
+        toast.info(t('剪贴板没有可粘贴的目标数据', 'No valid target data in clipboard'));
         return;
       }
       applyPasteText(clipboard.text, clipboard.sourceColumns, cell);
     } catch {
-      toast.info('菜单无法读取完整剪贴板信息，请直接按 Ctrl+V 粘贴');
+      toast.info(t('菜单无法读取完整剪贴板信息，请直接按 Ctrl+V 粘贴', 'Unable to read full clipboard data via menu; please press Ctrl+V'));
     }
   };
 
@@ -823,7 +912,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
       className="target-workbook-grid"
       ref={wrapperRef}
       role="region"
-      aria-label="目标月工作簿"
+      aria-label={t('目标月工作簿', 'Monthly Target Workbook')}
       tabIndex={-1}
       onPasteCapture={paste}
       onCopyCapture={copy}
@@ -844,9 +933,10 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         if (event.target instanceof Element && event.target.closest('.ag-cell[col-id]')) event.preventDefault();
       }}
     >
-      <AgGridReact<WorkbookRow>
+        <AgGridReact<WorkbookRow>
         ref={gridRef}
         theme={rowDividers ? theme : themeWithoutRowBorders}
+        localeText={agGridLocale}
         rowData={rowData}
         columnDefs={columnDefs}
         defaultColDef={defaultColDef}
@@ -858,8 +948,8 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         rowHeight={36}
         rowBuffer={4}
         loading={loading && !rowData.length}
-        overlayNoRowsTemplate="没有符合条件的目标"
-        overlayLoadingTemplate="正在加载目标…"
+        overlayNoRowsTemplate={t('没有符合条件的目标', 'No matching targets')}
+        overlayLoadingTemplate={t('正在加载目标…', 'Loading targets…')}
         readOnlyEdit
         stopEditingWhenCellsLoseFocus
         enterNavigatesVerticallyAfterEdit
@@ -934,7 +1024,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
         <div
           ref={tierMenuRef}
           role="listbox"
-          aria-label="选择款式定位"
+          aria-label={t('选择款式定位', 'Select Style Tier')}
           className="target-workbook-menu target-workbook-tier-menu frosted-popover"
           onKeyDown={(event) => tierMenuKeyDown(event, tierMenu)}
           onBlur={(event) => {
@@ -942,10 +1032,12 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
           }}
         >
           <div className="target-workbook-popover-section-label">
-            {tierMenuRow.target.spu} · {tierMenuRow.target.country}款式定位
+            {tf('{spu} · {country}款式定位', '{spu} · {country} Style Tier', {
+              spu: tierMenuRow.target.spu,
+              country: tc(tierMenuRow.target.country),
+            })}
           </div>
           {EDITABLE_TIERS.map((tier) => {
-            const tierCfg = POSITION_TIER_CONFIGS[tier];
             const isSelected = tierMenuRow.tier === tier;
             return (
               <button
@@ -955,7 +1047,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
                 type="button"
                 tabIndex={-1}
                 className={`target-workbook-tier-option${isSelected ? ' is-selected' : ''}`}
-                title={tierCfg?.desc}
+                title={getPositionTierDesc(tier, locale)}
                 onClick={() => {
                   closeTierAndFocus(tierMenu);
                   onEditTier({
@@ -965,7 +1057,11 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
                   });
                 }}
               >
-                <PositionBadge tier={tier} block />
+                <PositionBadge
+                  tier={tier}
+                  block
+                  title={tf('定位: {tier}', 'Tier: {tier}', { tier: td(tier) })}
+                />
                 {isSelected && <Check className="w-3 h-3" />}
               </button>
             );
@@ -984,7 +1080,7 @@ export const TargetWorkbookGrid = memo(function TargetWorkbookGrid({
                   onRevertTier(tierMenuRow.target);
                 }}
               >
-                撤销本次修改
+                {t('撤销本次修改', 'Revert Tier Change')}
               </button>
             </>
           )}

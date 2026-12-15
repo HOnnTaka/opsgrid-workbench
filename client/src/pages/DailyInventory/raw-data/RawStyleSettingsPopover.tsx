@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Maximize2, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { useLocale } from '@/i18n';
 import {
   Popover,
   PopoverContent,
@@ -23,10 +24,6 @@ interface RawStyleSettingsPopoverProps {
 }
 
 const DENSITY_OPTIONS: RawDensity[] = ['compact', 'standard', 'comfortable'];
-const GRID_LINE_OPTIONS: Array<{ id: RawGridLinesMode; label: string }> = [
-  { id: 'both', label: 'Excel 全框线' },
-  { id: 'horizontal', label: '简约横线' },
-];
 
 export function RawStyleSettingsPopover({
   appearance,
@@ -36,10 +33,16 @@ export function RawStyleSettingsPopover({
   onResetCurrentScopeLayout,
   onResetAllPreferences,
 }: RawStyleSettingsPopoverProps) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const condId = useId();
   const barId = useId();
   const wrapId = useId();
+
+  const gridLineOptions: Array<{ id: RawGridLinesMode; label: string }> = [
+    { id: 'both', label: t('Excel 全框线', 'Full Grid') },
+    { id: 'horizontal', label: t('简约横线', 'Horizontal Only') },
+  ];
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -47,11 +50,14 @@ export function RawStyleSettingsPopover({
         <button
           type="button"
           className="raw-wb-action-btn"
-          aria-label="表格样式与记忆设置"
-          title="调整密度、网格线、条件格式、数据条与列宽记忆"
+          aria-label={t('表格样式与记忆设置', 'Sheet style & layout settings')}
+          title={t(
+            '调整密度、网格线、条件格式、数据条与列宽记忆',
+            'Adjust density, grid lines, conditional formatting, data bars & layout memory',
+          )}
         >
           <SlidersHorizontal size={14} aria-hidden="true" />
-          <span>样式</span>
+          <span>{t('样式', 'Style')}</span>
           {hasCustomLayout && (
             <span className="raw-wb-dot-indicator" aria-hidden="true" />
           )}
@@ -65,18 +71,18 @@ export function RawStyleSettingsPopover({
       >
         <div className="raw-wb-popover-head">
           <div className="raw-wb-popover-title">
-            <strong>工作表样式与记忆</strong>
-            <span>列宽、列序与排序自动记忆</span>
+            <strong>{t('工作表样式与记忆', 'Sheet Style & Memory')}</strong>
+            <span>{t('列宽、列序与排序自动记忆', 'Auto-saves column widths, order & sort')}</span>
           </div>
         </div>
 
         <div className="raw-wb-style-body">
           <div className="raw-wb-style-section">
-            <span className="raw-wb-style-label">行高密度</span>
+            <span className="raw-wb-style-label">{t('行高密度', 'Row Density')}</span>
             <div
               className="raw-wb-seg-group"
               role="group"
-              aria-label="行高密度"
+              aria-label={t('行高密度', 'Row density')}
             >
               {DENSITY_OPTIONS.map((density) => (
                 <button
@@ -93,13 +99,13 @@ export function RawStyleSettingsPopover({
           </div>
 
           <div className="raw-wb-style-section">
-            <span className="raw-wb-style-label">单元格网格线</span>
+            <span className="raw-wb-style-label">{t('单元格网格线', 'Grid Lines')}</span>
             <div
               className="raw-wb-seg-group"
               role="group"
-              aria-label="网格线模式"
+              aria-label={t('网格线模式', 'Grid line mode')}
             >
-              {GRID_LINE_OPTIONS.map((option) => (
+              {gridLineOptions.map((option) => (
                 <button
                   key={option.id}
                   type="button"
@@ -116,8 +122,8 @@ export function RawStyleSettingsPopover({
           <div className="raw-wb-style-switches">
             <div className="raw-wb-switch-row">
               <label htmlFor={condId}>
-                <strong>条件着色</strong>
-                <span>预警状态、变化趋势、覆盖天数与补货突出</span>
+                <strong>{t('条件着色', 'Conditional Formatting')}</strong>
+                <span>{t('预警状态、变化趋势、覆盖天数与补货突出', 'Highlight alerts, trends, coverage & orders')}</span>
               </label>
               <Switch
                 id={condId}
@@ -130,8 +136,8 @@ export function RawStyleSettingsPopover({
 
             <div className="raw-wb-switch-row">
               <label htmlFor={barId}>
-                <strong>销量与下单数据条</strong>
-                <span>基于 P95 分位自动缩放条形比例</span>
+                <strong>{t('销量与下单数据条', 'Sales & Order Data Bars')}</strong>
+                <span>{t('基于 P95 分位自动缩放条形比例', 'Auto-scaled bar width based on P95')}</span>
               </label>
               <Switch
                 id={barId}
@@ -144,8 +150,8 @@ export function RawStyleSettingsPopover({
 
             <div className="raw-wb-switch-row">
               <label htmlFor={wrapId}>
-                <strong>表头自动换行</strong>
-                <span>折行展示超长列标题</span>
+                <strong>{t('表头自动换行', 'Wrap Header Text')}</strong>
+                <span>{t('折行展示超长列标题', 'Wrap long column headers')}</span>
               </label>
               <Switch
                 id={wrapId}
@@ -167,7 +173,7 @@ export function RawStyleSettingsPopover({
               }}
             >
               <Maximize2 size={13} aria-hidden="true" />
-              <span>自动适配当前全部列宽</span>
+              <span>{t('自动适配当前全部列宽', 'Auto-fit All Column Widths')}</span>
             </button>
             <button
               type="button"
@@ -178,7 +184,7 @@ export function RawStyleSettingsPopover({
               }}
             >
               <RotateCcw size={13} aria-hidden="true" />
-              <span>恢复当前切面默认列宽与排序</span>
+              <span>{t('恢复当前切面默认列宽与排序', 'Reset View Layout & Sort')}</span>
             </button>
             <button
               type="button"
@@ -189,7 +195,7 @@ export function RawStyleSettingsPopover({
               }}
             >
               <Trash2 size={13} aria-hidden="true" />
-              <span>重置全页面所有已保存偏好</span>
+              <span>{t('重置全页面所有已保存偏好', 'Reset All Saved Preferences')}</span>
             </button>
           </div>
         </div>

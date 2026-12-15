@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import ReactECharts from '@client/src/components/ui/DashboardECharts';
 import type { EChartsOption } from 'echarts';
 import { toast } from 'sonner';
+import { useLocale } from '@/i18n';
 import {
   Check,
   ChevronDown,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
 import {
   type SpuAllocationGroup,
   type SkuAllocationOverrideItem,
@@ -37,8 +39,8 @@ import { PositionBadge } from './SkuCountryComparisonDrawer';
 import { AllocationReferenceActions } from './AllocationReferenceActions';
 import { AllocationRatioDeviationCell } from './AllocationDifferenceCells';
 import {
-  ALLOCATION_BALANCE_LABELS, buildNormalizedSizeCategories, createMaintainedSizeCurveMatcher, formatSizeFittingPercent,
-  getAllocationBalanceStatus, normalizeAllocationSize, normalizeMaintainedSizeWeights as normalizeSizeWeights,
+  buildNormalizedSizeCategories, createMaintainedSizeCurveMatcher, formatSizeFittingPercent,
+  getAllocationBalanceLabel, getAllocationBalanceStatus, normalizeAllocationSize, normalizeMaintainedSizeWeights as normalizeSizeWeights,
   parseColorRatioInput, resolveColorRatioCellInitialText, resolveDisplayedColorRatio, resolveSizeBenchmarkWeights,
 } from './allocation-maintenance';
 import { formatCurvePercent } from '@shared/size-curve-ratio-scale';
@@ -60,6 +62,8 @@ import {
 } from './style-position-service';
 import {
   EDITABLE_POSITION_TIERS,
+  getColorStatusDesc,
+  getPositionTierDesc,
   resolveColorStatusBadgeStyle,
 } from './allocation-workbook-helpers';
 import './allocation-workbook-grid.css';
@@ -154,6 +158,7 @@ const InteractiveColorRatioBar: React.FC<InteractiveColorRatioBarProps> = ({
   onCommitColorRatio,
   readOnly,
 }) => {
+  const { t, tf } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [tempRatios, setTempRatios] = useState<number[] | null>(null);
@@ -294,11 +299,12 @@ const InteractiveColorRatioBar: React.FC<InteractiveColorRatioBarProps> = ({
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="w-2.5 h-2.5 rounded-sm bg-primary shrink-0" />
           <span className="truncate">
-            横条颜色占比分布 {!readOnly && <span className="hidden sm:inline font-normal text-muted-foreground">(可拖动分割线微调比例)</span>}
+            {t('横条颜色占比分布', 'Color Ratio Distribution')}{' '}
+            {!readOnly && <span className="hidden sm:inline font-normal text-muted-foreground">{t('(可拖动分割线微调比例)', '(Drag dividers to adjust ratios)')}</span>}
           </span>
         </span>
         <span className="text-[11px] text-muted-foreground font-mono whitespace-nowrap shrink-0">
-          共 {colors.length} 颜色
+          {tf('共 {count} 颜色', '{count} colors', { count: colors.length })}
         </span>
       </div>
       <div
@@ -321,7 +327,7 @@ const InteractiveColorRatioBar: React.FC<InteractiveColorRatioBarProps> = ({
                 className={`h-full min-w-0 flex items-center justify-center text-white text-[10.5px] font-medium font-mono cursor-pointer transition-opacity relative overflow-hidden ${
                   isSelected ? 'ring-2 ring-white/90 ring-inset font-bold' : 'hover:opacity-90'
                 }`}
-                title={`${item.colorName}: ${pct}% (点击高亮)`}
+                title={tf('{color}: {pct}% (点击高亮)', '{color}: {pct}% (Click to highlight)', { color: item.colorName, pct })}
               >
                 <span className="truncate drop-shadow-[0_1px_1px_rgba(0_0_0_0.7)]">
                   {item.colorName} {pct}%
@@ -331,7 +337,7 @@ const InteractiveColorRatioBar: React.FC<InteractiveColorRatioBarProps> = ({
                 <div
                   onMouseDown={(e) => handleMouseDown(e, idx)}
                   className="w-2.5 -ml-1.5 -mr-1.5 h-full z-20 cursor-col-resize flex items-center justify-center group"
-                  title="左右拖动调整两色分配比例"
+                  title={t('左右拖动调整两色分配比例', 'Drag horizontally to adjust adjacent color ratios')}
                 >
                   <div className="w-1 h-5 rounded-full bg-white/95 shadow-md border border-black/30 group-hover:scale-125 transition-transform" />
                 </div>
@@ -384,6 +390,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
       onOpenPosition,
       findSizeCurveTemplate: findMatchingSizeCurveTemplate = createMaintainedSizeCurveMatcher([]),
     }) => {
+      const { locale, t, tf, td, tc, nf } = useLocale();
       const palette = useDashboardPalette();
       const {
         hoveredImage,
@@ -421,9 +428,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
         const el = posPopupRef.current;
         if (!el) return;
         const inset = 6;
+        const { width: vw, height: vh } = getZoomedViewportSize();
         el.style.minWidth = `${Math.min(200, Math.max(144, posPopup.width))}px`;
-        el.style.left = `${Math.max(inset, Math.min(posPopup.x, window.innerWidth - el.offsetWidth - inset))}px`;
-        el.style.top = `${Math.max(inset, Math.min(posPopup.y, window.innerHeight - el.offsetHeight - inset))}px`;
+        el.style.left = `${Math.max(inset, Math.min(posPopup.x, vw - el.offsetWidth - inset))}px`;
+        el.style.top = `${Math.max(inset, Math.min(posPopup.y, vh - el.offsetHeight - inset))}px`;
       }, [posPopup]);
 
       useEffect(() => {
@@ -751,8 +759,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
       const needsBalance = balanceStatus === 'unbalanced';
       const balanceDifference = (group.totalFinalRatio - 1) * 100;
       const autoBalanceHint = needsBalance
-        ? '按当前比例自动等比配平至 100.00%'
-        : balanceStatus === 'balanced' ? '款内比例已配平' : '当前款无需配平';
+        ? t('按当前比例自动等比配平至 100.00%', 'Auto-balance proportionally to 100.00%')
+        : balanceStatus === 'balanced'
+          ? t('款内比例已配平', 'Style ratios balanced')
+          : t('当前款无需配平', 'No balancing needed');
 
       // 2. 颜色占比 Donut ECharts 配置
       const colorDonutOption: EChartsOption = useMemo(() => {
@@ -776,10 +786,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           ? `${String(Number(((colorSummaries.find((c) => c.colorName === selectedColor)?.colorRatioSum || 0) * 100).toFixed(4)))}%`
           : `${String(Number((group.totalFinalRatio * 100).toFixed(4)))}%`;
         const centerSubText = selectedColor
-          ? '透视中'
+          ? t('透视中', 'Focused')
           : needsBalance
-            ? `偏差 ${balanceDifference.toFixed(2)}%`
-            : ALLOCATION_BALANCE_LABELS[balanceStatus];
+            ? tf('偏差 {diff}%', 'Diff {diff}%', { diff: balanceDifference.toFixed(2) })
+            : getAllocationBalanceLabel(balanceStatus, locale);
 
         return {
           backgroundColor: 'transparent',
@@ -820,7 +830,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
               return `
             <div style="padding: 4px 6px; font-size: 12px; line-height: 1.4; font-family: ${SANS_FONT_FAMILY};">
               <strong style="font-size: 13px;">${params.name}</strong><br/>
-              <span>分摊比例: <strong>${params.value}%</strong></span>
+              <span>${t('分摊比例', 'Ratio')}: <strong>${params.value}%</strong></span>
             </div>
           `;
             },
@@ -844,7 +854,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           },
           series: [
             {
-              name: '颜色占比',
+              name: t('颜色占比', 'Color Share'),
               type: 'pie',
               radius: ['52%', '76%'],
               center: ['30%', '50%'],
@@ -863,21 +873,26 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                 },
               },
               data:
-                pieData.length > 0 ? pieData : [{ name: '未分摊', value: 100, itemStyle: { color: palette.textMuted } }],
+                pieData.length > 0 ? pieData : [{ name: t('未分摊', 'Unallocated'), value: 100, itemStyle: { color: palette.textMuted } }],
               color: colorPalette,
             },
           ],
         };
-      }, [colorSummaries, palette, selectedColor, group.totalFinalRatio, balanceStatus, needsBalance, balanceDifference]);
+      }, [colorSummaries, palette, selectedColor, group.totalFinalRatio, balanceStatus, needsBalance, balanceDifference, locale, t, tf]);
 
       // 3. 尺码拟合对比 Double-Bar & Line ECharts 配置 (支持全款与单颜色联动透视)
       const sizeFittingOption: EChartsOption = useMemo(() => {
-        const xData = sizeFittingSeries.map((s) => s.label);
+        const xData = sizeFittingSeries.map((s) =>
+          s.label === '均码' ? t('均码', 'One Size') : td(s.label),
+        );
         const allocatedData = sizeFittingSeries.map((s) => s.allocatedPercent);
         const actualSalesData = sizeFittingSeries.map(
           (s) => s.actualSalesPercent,
         );
         const benchmarkData = sizeFittingSeries.map((s) => s.benchmarkPercent);
+        const seriesNameAllocated = t('生效分摊比例', 'Active Ratio');
+        const seriesNameSales = t('30d实际日销走势', '30D Sales Share');
+        const seriesNameBenchmark = t('命中尺码模板', 'Matched Curve');
 
         return {
           backgroundColor: 'transparent',
@@ -892,14 +907,14 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
             textStyle: { color: palette.textColor, fontSize: 12, fontFamily: SANS_FONT_FAMILY },
             formatter: (params: any) => {
               const titlePrefix = selectedColor
-                ? `【${selectedColor}】`
-                : '【全款汇总】';
-              let html = `<div style="padding: 6px 8px; font-size: 12px; line-height: 1.5; font-family: ${SANS_FONT_FAMILY};"><strong style="font-size: 13px;">${titlePrefix} ${params[0].axisValue} 尺码拟合透视</strong><br/>`;
+                ? tf('【{color}】', '[{color}]', { color: selectedColor })
+                : t('【全款汇总】', '[All Colors]');
+              let html = `<div style="padding: 6px 8px; font-size: 12px; line-height: 1.5; font-family: ${SANS_FONT_FAMILY};"><strong style="font-size: 13px;">${titlePrefix} ${params[0].axisValue} ${t('尺码拟合透视', 'Size Fit View')}</strong><br/>`;
               params.forEach((p: any) => {
                 html += `
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 3px;">
                 <span style="display: flex; align-items: center; gap: 5px;">
-                  <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};"></span>
+                  <span style="display:inline-block;width:8px;height:8px;border-radius:3px;background:${p.color};"></span>
                   ${p.seriesName}:
                 </span>
                 <strong>${formatSizeFittingPercent(p.value)}</strong>
@@ -920,7 +935,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
               fontSize: 11,
               fontFamily: SANS_FONT_FAMILY,
             },
-            data: ['生效分摊比例', '30d实际日销走势', '命中尺码模板'],
+            data: [seriesNameAllocated, seriesNameSales, seriesNameBenchmark],
           },
           grid: {
             top: '18%',
@@ -943,7 +958,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           },
           yAxis: {
             type: 'value',
-            name: '占比 (%)',
+            name: t('占比 (%)', 'Share (%)'),
             nameTextStyle: {
               color: palette.textMuted,
               fontSize: 10,
@@ -964,7 +979,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           },
           series: [
             {
-              name: '生效分摊比例',
+              name: seriesNameAllocated,
               type: 'bar',
               barMaxWidth: 26,
               itemStyle: {
@@ -974,7 +989,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
               data: allocatedData,
             },
             {
-              name: '30d实际日销走势',
+              name: seriesNameSales,
               type: 'line',
               smooth: true,
               symbol: 'circle',
@@ -987,7 +1002,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
               data: actualSalesData,
             },
             {
-              name: '命中尺码模板',
+              name: seriesNameBenchmark,
               type: 'line',
               smooth: true,
               symbol: 'diamond',
@@ -1002,7 +1017,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
             },
           ],
         };
-      }, [selectedColor, sizeFittingSeries, palette]);
+      }, [selectedColor, sizeFittingSeries, palette, locale, t, tf, td]);
 
       const themedColorDonutChart = useDashboardChartTheme(colorDonutOption);
       const themedSizeFittingChart = useDashboardChartTheme(sizeFittingOption);
@@ -1028,7 +1043,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           click: (params: any) => {
             const sizeName = params?.name || params?.axisValue;
             if (!sizeName) return;
-            const sizeKey = normalizeAllocationSize(String(sizeName));
+            const dataIndex = typeof params?.dataIndex === 'number' ? params.dataIndex : -1;
+            const sizeKey =
+              (dataIndex >= 0 && sizeFittingSeries[dataIndex]?.sizeKey) ||
+              normalizeAllocationSize(String(sizeName));
             const candidates = group.skus.filter((sku) =>
               (!retainedSkuCodes || retainedSkuCodes.has(sku.sku)) &&
               (!selectedColor || (sku.color || '默认色') === selectedColor) &&
@@ -1039,7 +1057,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
             if (targetSku) onOpenSkuDetail(targetSku, group);
           },
         }),
-        [selectedColor, retainedSkuCodes, group, onOpenSkuDetail],
+        [selectedColor, retainedSkuCodes, group, onOpenSkuDetail, sizeFittingSeries],
       );
 
       // 颜色级比例维护：运营维护颜色占款内比例，系统按尺码结构摊分到该颜色各 SKU
@@ -1051,7 +1069,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           if (!text.trim()) return;
           const nextRatio = parseColorRatioInput(text);
           if (nextRatio === null) {
-            toast.error('请输入 0 到 100 之间的有效比例');
+            toast.error(t('请输入 0 到 100 之间的有效比例', 'Enter a valid ratio between 0 and 100'));
             return;
           }
           // 仅比较编辑框初值，不能用 SKU 派生值吞掉显式修改（ADR-0007）。
@@ -1089,6 +1107,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
           getConfirmedRatio,
           onBatchRatioChange,
           onRatioChange,
+          t,
         ],
       );
 
@@ -1120,7 +1139,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   onMouseMove={handleImageMouseMove}
                   onMouseLeave={handleImageMouseLeave}
                   className={`aw-style-thumb inline-block overflow-hidden shrink-0 ${onImageClick ? 'cursor-zoom-in hover:scale-105 transition-transform' : ''}`}
-                  title="查看大图"
+                  title={t('查看大图', 'Preview image')}
                 >
                   <SpuCardImage
                     src={group.image}
@@ -1131,7 +1150,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                 </span>
               ) : (
                 <div className="w-10 h-10 rounded-[var(--radius-sm,8px)] bg-muted border border-border flex items-center justify-center text-[10px] text-muted-foreground font-mono shrink-0">
-                  无图
+                  {t('无图', 'N/A')}
                 </div>
               )}
 
@@ -1141,7 +1160,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   variant="outline"
                   className="text-[11.5px] h-6 px-2 font-normal bg-muted/40"
                 >
-                  {group.category || inferredCategory}
+                  {td(group.category || inferredCategory)}
                 </Badge>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -1163,10 +1182,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                       if (sku) onOpenSpuHierarchy(sku, group);
                     }}
                     className="text-[11px] text-muted-foreground hover:text-primary hover:bg-primary/10 px-2 py-0.5 rounded border border-border/70 hover:border-primary/40 transition-colors flex items-center gap-1 font-sans cursor-pointer"
-                    title={`前往库销看板展开【${group.spu}】款色码分析`}
+                    title={tf('前往库销看板展开【{spu}】款色码分析', 'Open [{spu}] color-size breakdown on Inventory Board', { spu: group.spu })}
                   >
                     <ExternalLink className="w-3 h-3 text-primary" />
-                    <span>款色码分析</span>
+                    <span>{t('款色码分析', 'Color-Size Analysis')}</span>
                   </button>
                 )}
 
@@ -1178,19 +1197,21 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                       onOpenPosition();
                     }}
                     className="text-[11px] text-muted-foreground hover:text-primary hover:bg-primary/10 px-2 py-0.5 rounded border border-border/70 hover:border-primary/40 transition-colors flex items-center gap-1 font-sans cursor-pointer"
-                    title={`前往【${group.spu}】款色定位维护`}
+                    title={tf('前往【{spu}】款色定位维护', 'Go to [{spu}] positioning', { spu: group.spu })}
                   >
                     <Tags className="w-3 h-3 text-primary" />
-                    <span>款色定位</span>
+                    <span>{t('款色定位', 'Positioning')}</span>
                   </button>
                 )}
 
                 <span className="text-[11.5px] text-muted-foreground font-mono ml-1.5">
-                  共 {retainedSkuCodes ? group.skus.filter(({ sku }) => retainedSkuCodes.has(sku)).length : group.skus.length} SKU · 30d日销:{' '}
+                  {tf('共 {count} SKU · 30d日销: ', '{count} SKUs · 30D Daily: ', {
+                    count: retainedSkuCodes ? group.skus.filter(({ sku }) => retainedSkuCodes.has(sku)).length : group.skus.length,
+                  })}
                   <strong className="text-foreground">
                     {group.totalWeightedDailySales.toFixed(1)}
                   </strong>{' '}
-                  件/天
+                  {t('件/天', 'pcs/d')}
                 </span>
 
                 {group.hasDraft && (
@@ -1198,7 +1219,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                     variant="outline"
                     className="text-[10.5px] h-5 px-2 font-medium bg-primary/10 text-primary border-primary/30"
                   >
-                    草稿变更
+                    {t('草稿变更', 'Draft')}
                   </Badge>
                 )}
 
@@ -1206,10 +1227,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   <Badge
                     variant="outline"
                     className="text-[11px] h-5 px-2 bg-primary/10 text-primary border-primary/30 flex items-center gap-1 font-mono"
-                    title={`生效尺码模板: ${matchingCurveTemplate.sizeSegment} (${matchingCurveTemplate.id})`}
+                    title={tf('生效尺码模板: {seg} ({id})', 'Active size curve: {seg} ({id})', { seg: matchingCurveTemplate.sizeSegment, id: matchingCurveTemplate.id })}
                   >
                     <Layers className="w-3 h-3 text-primary" />
-                    <span>生效模板: {matchingCurveTemplate.sizeSegment}</span>
+                    <span>{tf('生效模板: {seg}', 'Active Curve: {seg}', { seg: matchingCurveTemplate.sizeSegment })}</span>
                   </Badge>
                 )}
               </div>
@@ -1226,22 +1247,25 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                     ? balanceStatus
                     : 'bg-muted/40 text-muted-foreground border border-border'
                 }`}
-                title={`款内合计分摊: ${(group.totalFinalRatio * 100).toFixed(2)}%`}
+                title={tf('款内合计分摊: {pct}%', 'Style total ratio: {pct}%', { pct: (group.totalFinalRatio * 100).toFixed(2) })}
               >
                 {balanceStatus === 'discontinued' ? (
-                  <span className="text-muted-foreground">已停售 (淘汰不返单)</span>
+                  <span className="text-muted-foreground">{t('已停售 (淘汰不返单)', 'Discontinued (Obsolete)')}</span>
                 ) : balanceStatus === 'not-required' ? (
-                  <span className="text-muted-foreground">{group.isUnpositioned ? '未定位（无需配平）' : '无需配平'}</span>
+                  <span className="text-muted-foreground">{group.isUnpositioned ? t('未定位（无需配平）', 'Unassigned (No Balance Needed)') : t('无需配平', 'Not Required')}</span>
                 ) : balanceStatus === 'balanced' ? (
                   <>
                     <CheckCircle2 className="w-3.5 h-3.5 text-primary inline-block mr-1" />
-                    合计 {sumPercent}%（已配平）
+                    {tf('合计 {pct}%（已配平）', 'Total {pct}% (Balanced)', { pct: sumPercent })}
                   </>
                 ) : (
                   <>
                     <AlertCircle className="w-3.5 h-3.5 text-destructive inline-block mr-1" />
-                    合计 {sumPercent}% (偏差 {balanceDifference > 0 ? '+' : ''}
-                    {balanceDifference.toFixed(2)}%)
+                    {tf('合计 {pct}% (偏差 {sign}{diff}%)', 'Total {pct}% (Diff {sign}{diff}%)', {
+                      pct: sumPercent,
+                      sign: balanceDifference > 0 ? '+' : '',
+                      diff: balanceDifference.toFixed(2),
+                    })}
                   </>
                 )}
               </span>
@@ -1251,10 +1275,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   type="button"
                   className="aw-btn-action"
                   onClick={() => onAutoBalanceSpu(group)}
-                  title="消除尾差并等比配平为 100.00%"
+                  title={t('消除尾差并等比配平为 100.00%', 'Eliminate rounding diff and balance to 100.00%')}
                 >
                   <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  一键配平 100%
+                  {t('一键配平 100%', 'Balance to 100%')}
                 </button>
               )}
 
@@ -1263,10 +1287,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   type="button"
                   className="aw-btn-action"
                   onClick={() => onOpenColorSplitDialog(group)}
-                  title="按颜色分摊×标准尺码曲线一键生成"
+                  title={t('按颜色分摊×标准尺码曲线一键生成', 'Generate from Color Ratio × Standard Size Curve')}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  颜色分配×尺码
+                  {t('颜色分配×尺码', 'Color × Size')}
                 </button>
               )}
 
@@ -1275,9 +1299,9 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   type="button"
                   className="aw-btn-action"
                   onClick={() => onClearSpuOverrides(group)}
-                  title="全款恢复日销自动兜底"
+                  title={t('全款恢复日销自动兜底', 'Reset style to daily sales auto-ratio')}
                 >
-                  全款恢复日销
+                  {t('全款恢复日销', 'Reset to Auto')}
                 </button>
               )}
 
@@ -1286,10 +1310,10 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                   type="button"
                   className="aw-btn-action"
                   onClick={() => onRevertSpuDrafts(group)}
-                  title="撤销当前款未保存草稿"
+                  title={t('撤销当前款未保存草稿', 'Discard unsaved drafts for this style')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  撤销草稿
+                  {t('撤销草稿', 'Discard Drafts')}
                 </button>
               )}
             </div>
@@ -1340,7 +1364,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                       className="text-xs h-7 px-2.5 flex items-center gap-1.5"
                     >
                       <BarChart3 className="w-3.5 h-3.5 text-primary" />
-                      <span>{showSizeFittingChart ? '收起尺码拟合图' : '查看尺码拟合图'}</span>
+                      <span>{showSizeFittingChart ? t('收起尺码拟合图', 'Hide Size Fit Chart') : t('查看尺码拟合图', 'Size Fit Chart')}</span>
                     </Button>
                   </div>
                 </div>
@@ -1352,8 +1376,8 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                         <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                           <BarChart3 className="w-3.5 h-3.5 text-primary" />
                           {selectedColor
-                            ? `【${selectedColor}】尺码拟合透视`
-                            : '全款各尺码拟合对比'}
+                            ? tf('【{color}】尺码拟合透视', '[{color}] Size Fit View', { color: selectedColor })
+                            : t('全款各尺码拟合对比', 'Style Size Fit Comparison')}
                         </span>
                         {selectedColor && (
                           <button
@@ -1361,21 +1385,23 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                             onClick={() => setSelectedColor(null)}
                             className="text-[10.5px] text-primary hover:underline px-2 py-0.5 rounded bg-primary/10 transition-colors"
                           >
-                            切回全款
+                            {t('切回全款', 'Show Full Style')}
                           </button>
                         )}
                       </div>
                       <span
                         className="text-[11px] text-muted-foreground font-mono"
-                        title={officialBenchmarkCurve?.status === 'REVIEW_REQUIRED' ? officialBenchmarkCurve.reason : undefined}
+                        title={officialBenchmarkCurve?.status === 'REVIEW_REQUIRED' ? td(officialBenchmarkCurve.reason) : undefined}
                       >
-                        命中模板: {officialBenchmarkCurve?.name || '-'}
-                        {officialBenchmarkCurve?.status === 'REVIEW_REQUIRED' ? '（权重待复核）' : ''}
+                        {tf('命中模板: {name}', 'Matched Curve: {name}', {
+                          name: officialBenchmarkCurve?.name ? td(officialBenchmarkCurve.name) : '-',
+                        })}
+                        {officialBenchmarkCurve?.status === 'REVIEW_REQUIRED' ? t('（权重待复核）', ' (Weights Pending Review)') : ''}
                       </span>
                     </div>
                     <div className="w-full h-36 mt-1">
                       <ReactECharts
-                        key={themedSizeFittingChart.themeKey}
+                        key={`${themedSizeFittingChart.themeKey}-${locale}`}
                         option={themedSizeFittingChart.option}
                         onEvents={onSizeFittingEvents}
                         style={{ width: '100%', height: '100%' }}
@@ -1393,17 +1419,17 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                     <div className="flex items-center gap-2">
                       <PieChart className="w-4 h-4 text-primary shrink-0" />
                       <span className="text-xs font-semibold text-foreground">
-                        款内颜色确认比例维护
+                        {t('款内颜色确认比例维护', 'Style Color Confirmed Ratios')}
                       </span>
                       <span className="text-[11px] text-muted-foreground font-mono">
-                        共 {colors.length} 色
+                        {tf('共 {count} 色', '{count} colors', { count: colors.length })}
                       </span>
                       {!readOnly && onApplyReference && !group.isAllObsolete && (
                         <span className="inline-flex gap-1">
                           {(['7d', '30d', '90d'] as const).map((period) => (
                             <button key={period} type="button" className="text-[11px] text-primary px-1.5 py-0.5 rounded hover:bg-primary/10"
-                              onClick={() => onApplyReference(period)} title={`整款应用 ${period} 参考，待保存或审批`}>
-                              应用{period}
+                              onClick={() => onApplyReference(period)} title={tf('整款应用 {period} 参考，待保存或审批', 'Apply {period} sales ref to style (pending save/approval)', { period })}>
+                              {tf('应用{period}', 'Use {period}', { period })}
                             </button>
                           ))}
                         </span>
@@ -1420,20 +1446,20 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                           }`}
                           title={autoBalanceHint}
                         >
-                          自动配平
+                          {t('自动配平', 'Auto-Balance')}
                         </button>
                       )}
                       {needsBalance && (
                         <span className="text-[11px] text-destructive inline-flex items-center gap-1 font-mono">
                           <AlertTriangle className="w-3 h-3 shrink-0" />
-                          <span>未配平：{(group.totalFinalRatio * 100).toFixed(2)}%</span>
+                          <span>{tf('未配平：{pct}%', 'Unbalanced: {pct}%', { pct: (group.totalFinalRatio * 100).toFixed(2) })}</span>
                         </span>
                       )}
                     </div>
                     <span className="text-[11px] text-muted-foreground">
                       {readOnly
-                        ? '只读视图：确认比例由“颜色确认比例”维护入口调整'
-                        : '点击输入框或拖动上方横条直接调整确认比例'}
+                        ? t('只读视图：确认比例由“颜色确认比例”维护入口调整', 'Read-only: edit ratios in the Color Ratios workbench')
+                        : t('点击输入框或拖动上方横条直接调整确认比例', 'Click a cell or drag the bar above to adjust ratios')}
                     </span>
                   </div>
 
@@ -1442,31 +1468,31 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                       <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs">
                         <tr className="border-b border-border text-muted-foreground">
                           <th className="py-2.5 px-3 text-left font-medium w-36 whitespace-nowrap sticky top-0 left-0 z-30 bg-muted/95 backdrop-blur-xs shadow-[1px_1px_0_0_var(--border)]">
-                            颜色 / 缩略图
+                            {t('颜色 / 缩略图', 'Color / Image')}
                           </th>
                           <th className="py-2.5 px-2 text-center font-medium w-28 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]">
-                            颜色比例
+                            {t('颜色比例', 'Color Ratio')}
                           </th>
-                          <th className="py-2.5 px-2 text-center font-medium w-24 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title="新品首单测算颜色比例（仅供参考展示，不作为生效确认值）">
-                            新品比例
+                          <th className="py-2.5 px-2 text-center font-medium w-24 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title={t('新品首单测算颜色比例（仅供参考展示，不作为生效确认值）', 'Estimated new-arrival color ratio (reference only, not applied)')}>
+                            {t('新品比例', 'New Ratio')}
                           </th>
-                          <th className="py-2.5 px-2 text-center font-medium w-36 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title="近7天、近30天与近90天销量计算的颜色参考比例">
-                            7d/30d/90d参考
+                          <th className="py-2.5 px-2 text-center font-medium w-36 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title={t('近7天、近30天与近90天销量计算的颜色参考比例', 'Color sales share over past 7D, 30D, and 90D')}>
+                            {t('7d/30d/90d参考', '7D/30D/90D Ref')}
                           </th>
-                          <th className="py-2.5 px-2 text-center font-medium w-52 min-w-[212px] whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title="当前确认比例分别减去7d、30d、90d销量参考比例（百分点）">
-                            比例偏差
+                          <th className="py-2.5 px-2 text-center font-medium w-52 min-w-[212px] whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title={t('当前确认比例分别减去7d、30d、90d销量参考比例（百分点）', 'Confirmed ratio minus 7D/30D/90D sales ref ratios (pp)')}>
+                            {t('比例偏差', 'Ratio Divergence')}
                           </th>
-                          <th className="py-2.5 px-2 text-center font-medium w-28 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title="近 30 天销量合计；悬浮单元格查看 30d / 90d 日均销量">
-                            30d销量
+                          <th className="py-2.5 px-2 text-center font-medium w-28 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title={t('近 30 天销量合计；悬浮单元格查看 30d / 90d 日均销量', 'Total 30D sales; hover cell for 30D / 90D daily avg')}>
+                            {t('30d销量', '30D Sales')}
                           </th>
                           <th className="py-2.5 px-2 text-center font-medium w-24 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]">
-                            可用库存
+                            {t('可用库存', 'Avail Stock')}
                           </th>
-                          <th className="py-2.5 px-2 text-center font-medium w-36 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title="款式定位与颜色定位">
-                            款式/产品定位
+                          <th className="py-2.5 px-2 text-center font-medium w-36 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]" title={t('款式定位与颜色定位', 'Style tier and color positioning')}>
+                            {t('款式/产品定位', 'Style / Color Tier')}
                           </th>
                           <th className="py-2.5 px-2 text-left font-medium w-44 whitespace-nowrap sticky top-0 z-20 bg-muted/95 backdrop-blur-xs shadow-[0_1px_0_0_var(--border)]">
-                            命中尺码模板比例
+                            {t('命中尺码模板比例', 'Matched Size Curve Ratios')}
                           </th>
                         </tr>
                       </thead>
@@ -1498,7 +1524,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                     ? 'bg-muted/20 hover:bg-muted/30'
                                     : 'hover:bg-muted/15'
                               }`}
-                              title="点击选中该颜色，在右侧面板透视尺码推导明细"
+                              title={t('点击选中该颜色，在右侧面板透视尺码推导明细', 'Click to select color and focus size breakdown')}
                             >
                               <td
                                 className={`py-2.5 px-3.5 sticky left-0 z-10 shadow-[1px_0_0_0_var(--border)] transition-colors ${
@@ -1533,7 +1559,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                           ? 'cursor-zoom-in hover:scale-105 transition-transform'
                                           : ''
                                       }`}
-                                      title="查看大图"
+                                      title={t('查看大图', 'Preview image')}
                                     >
                                       <SpuCardImage
                                         src={cSummary.image}
@@ -1558,7 +1584,9 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                       )}
                                     </span>
                                     <span className="text-[10px] text-muted-foreground font-mono">
-                                      共 {group.skus.filter((s) => (s.color || '默认色') === colorName && (!retainedSkuCodes || retainedSkuCodes.has(s.sku))).length} 个在盘码
+                                      {tf('共 {count} 个在盘码', '{count} active sizes', {
+                                        count: group.skus.filter((s) => (s.color || '默认色') === colorName && (!retainedSkuCodes || retainedSkuCodes.has(s.sku))).length,
+                                      })}
                                     </span>
                                   </div>
                                 </div>
@@ -1574,9 +1602,9 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                     <input
                                       autoFocus
                                       type="text"
-                                      aria-label="颜色确认比例"
+                                      aria-label={t('颜色确认比例', 'Confirmed color ratio')}
                                       inputMode="decimal"
-                                      placeholder={ratioEdit.initialValue === '' ? '未确认' : undefined}
+                                      placeholder={ratioEdit.initialValue === '' ? t('未确认', 'Unconfirmed') : undefined}
                                       defaultValue={ratioEdit.initialValue}
                                       onKeyDown={(e) => {
                                         if (e.nativeEvent.isComposing) return;
@@ -1597,7 +1625,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                   readOnly ? (
                                     <span
                                       className="inline-flex items-center justify-center w-[88px] h-7 px-2 text-xs font-medium text-muted-foreground select-none"
-                                      title="未建档或未人工确认比例，严格保持留空（ADR-0007）"
+                                      title={t('未建档或未人工确认比例，严格保持留空（ADR-0007）', 'Unconfirmed ratio; kept blank (ADR-0007)')}
                                     >
                                       -
                                     </span>
@@ -1611,7 +1639,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                           ? 'text-muted-foreground opacity-50 cursor-not-allowed border border-transparent'
                                           : 'cursor-pointer hover:bg-primary/10 text-muted-foreground border border-dashed border-border bg-muted/10'
                                       }`}
-                                      title="未人工确认比例，点击输入确认值"
+                                      title={t('未人工确认比例，点击输入确认值', 'Unconfirmed ratio; click to enter value')}
                                     >
                                       -
                                     </button>
@@ -1623,7 +1651,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         ? 'text-muted-foreground opacity-70'
                                         : 'text-foreground'
                                     }`}
-                                    title="只读视图：请在“颜色确认比例”维护入口调整确认值"
+                                    title={t('只读视图：请在“颜色确认比例”维护入口调整确认值', 'Read-only: edit in Color Ratios workbench')}
                                   >
                                     {colorPct}%
                                   </span>
@@ -1641,7 +1669,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         ? 'bg-primary/15 text-primary border-primary/40'
                                         : ''
                                     }`}
-                                    title="点击直接修改颜色确认比例"
+                                    title={t('点击直接修改颜色确认比例', 'Click to edit confirmed color ratio')}
                                   >
                                     {hasRowDraft && (
                                       <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
@@ -1654,7 +1682,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                               {/* 新品比例：首单测算参考比例（纯只读展示） */}
                               <td className="py-2.5 px-2 text-center font-mono text-xs whitespace-nowrap tabular-nums">
                                 {typeof cSummary?.newProductRatio === 'number' && Number.isFinite(cSummary.newProductRatio) ? (
-                                  <span className="text-primary font-medium" title={`新品测算比例：${(cSummary.newProductRatio * 100).toFixed(2)}%`}>
+                                  <span className="text-primary font-medium" title={tf('新品测算比例：{pct}%', 'New arrival est. ratio: {pct}%', { pct: (cSummary.newProductRatio * 100).toFixed(2) })}>
                                     {(cSummary.newProductRatio * 100).toFixed(2)}%
                                   </span>
                                 ) : (
@@ -1692,20 +1720,23 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                               {/* 30d 销量（日均悬浮查看） */}
                               <td
                                 className="py-2.5 px-2 text-center font-mono text-muted-foreground whitespace-nowrap tabular-nums"
-                                title={`30日均销 ${(cSummary?.colorSales || 0).toFixed(1)} / 90日均销 ${((cSummary?.sales90d || 0) / 90).toFixed(1)}`}
+                                title={tf('30日均销 {d30} / 90日均销 {d90}', '30D daily avg {d30} / 90D daily avg {d90}', {
+                                  d30: (cSummary?.colorSales || 0).toFixed(1),
+                                  d90: ((cSummary?.sales90d || 0) / 90).toFixed(1),
+                                })}
                               >
                                 <span className="font-semibold text-foreground">
-                                  {Math.round(cSummary?.sales30d || 0).toLocaleString('zh-CN')}
+                                  {nf(Math.round(cSummary?.sales30d || 0))}
                                 </span>
-                                <span className="text-[10px] ml-0.5">件</span>
+                                <span className="text-[10px] ml-0.5">{t('件', 'pcs')}</span>
                               </td>
 
                               {/* 可用库存 */}
                               <td className="py-2.5 px-2 text-center font-mono text-muted-foreground whitespace-nowrap tabular-nums">
-                                <span className="font-semibold text-foreground" title={`可用: ${cSummary?.availableStock || 0} 件，在途: ${cSummary?.inTransitStock || 0} 件`}>
-                                  {(cSummary?.availableStock || 0).toLocaleString()}
+                                <span className="font-semibold text-foreground" title={tf('可用: {avail} 件，在途: {transit} 件', 'Available: {avail} pcs, In Transit: {transit} pcs', { avail: cSummary?.availableStock || 0, transit: cSummary?.inTransitStock || 0 })}>
+                                  {nf(cSummary?.availableStock || 0)}
                                 </span>
-                                <span className="text-[10px] ml-0.5">件</span>
+                                <span className="text-[10px] ml-0.5">{t('件', 'pcs')}</span>
                               </td>
 
                               {/* 款式定位与颜色定位（与表格视图统一大块徽章及毛玻璃下拉） */}
@@ -1735,6 +1766,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                   const isColorDraft = Boolean(colorState?.isDraft);
                                   const canEditTier = !readOnly && Boolean(onEditSpuTier);
                                   const canEditColor = !readOnly && Boolean(onEditColorStatus);
+                                  const selectedCountryDisplay = tc(selectedCountry);
                                   return (
                                     <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                                       <button
@@ -1742,7 +1774,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         disabled={!canEditTier}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          const rect = e.currentTarget.getBoundingClientRect();
+                                          const rect = getZoomedBoundingClientRect(e.currentTarget, getAppZoomFactor());
                                           setPosPopup({
                                             kind: 'tier',
                                             currentTier: rawSpuTier,
@@ -1757,8 +1789,8 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         }`}
                                         title={
                                           canEditTier
-                                            ? `点击修改 ${selectedCountry} 款式定位（当前: ${rawSpuTier}）`
-                                            : `款式定位: ${rawSpuTier}`
+                                            ? tf('点击修改 {country} 款式定位（当前: {tier}）', 'Click to edit {country} style tier (Current: {tier})', { country: selectedCountryDisplay, tier: td(rawSpuTier) })
+                                            : tf('款式定位: {tier}', 'Style tier: {tier}', { tier: td(rawSpuTier) })
                                         }
                                       >
                                         <PositionBadge tier={rawSpuTier} block />
@@ -1768,7 +1800,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         disabled={!canEditColor}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          const rect = e.currentTarget.getBoundingClientRect();
+                                          const rect = getZoomedBoundingClientRect(e.currentTarget, getAppZoomFactor());
                                           setPosPopup({
                                             kind: 'colorStatus',
                                             color: colorName,
@@ -1784,17 +1816,17 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                                         }`}
                                         title={
                                           canEditColor
-                                            ? `点击修改 ${selectedCountry} ${colorName} 颜色定位（当前: ${colorStatus.label}）`
-                                            : `颜色定位: ${colorStatus.label}`
+                                            ? tf('点击修改 {country} {color} 颜色定位（当前: {status}）', 'Click to edit {country} {color} status (Current: {status})', { country: selectedCountryDisplay, color: colorName, status: td(colorStatus.label) })
+                                            : tf('颜色定位: {status}', 'Color status: {status}', { status: td(colorStatus.label) })
                                         }
                                       >
-                                        <span>{colorStatus.label}</span>
+                                        <span>{td(colorStatus.label)}</span>
                                       </button>
                                       {onOpenPosition && (
                                         <button
                                           type="button"
                                           className="text-muted-foreground hover:text-primary transition-colors p-0.5 rounded shrink-0 cursor-pointer"
-                                          title="维护此颜色定位"
+                                          title={t('维护此颜色定位', 'Edit color positioning')}
                                           onClick={(event) => {
                                             event.stopPropagation();
                                             onOpenPosition(colorName);
@@ -1811,18 +1843,18 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                               {/* 命中尺码模板比例 */}
                               <td className="py-2.5 px-2 text-left whitespace-nowrap">
                                 {rowCurveTemplate ? (
-                                  <div className="flex flex-col gap-0.5 max-w-[200px]" title={Object.entries(rowCurveTemplate.weights).map(([sz, w]) => `${sz}: ${formatCurvePercent(w)}%`).join(' / ')}>
+                                  <div className="flex flex-col gap-0.5 max-w-[200px]" title={Object.entries(rowCurveTemplate.weights).map(([sz, w]) => `${sz === '均码' ? t('均码', 'One Size') : sz}: ${formatCurvePercent(w)}%`).join(' / ')}>
                                     <span className="text-[11px] font-mono font-medium text-primary truncate">
                                       {rowCurveTemplate.sizeSegment} ({rowCurveTemplate.id})
                                     </span>
                                     <span className="text-[10px] font-mono text-muted-foreground truncate">
                                       {Object.entries(rowCurveTemplate.weights)
-                                        .map(([sz, w]) => `${sz}:${formatCurvePercent(w)}%`)
+                                        .map(([sz, w]) => `${sz === '均码' ? t('均码', 'One Size') : sz}:${formatCurvePercent(w)}%`)
                                         .join(' ')}
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="text-[11px] text-muted-foreground">标准均分</span>
+                                  <span className="text-[11px] text-muted-foreground">{t('标准均分', 'Even Split')}</span>
                                 )}
                               </td>
                             </tr>
@@ -1844,7 +1876,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                 {posPopup.kind === 'tier' && (
                   <>
                     <div className="aw-popover-section-label">
-                      {group.spu} · {selectedCountry}款式定位
+                      {group.spu} · {tf('{country}款式定位', '{country} Style Tier', { country: tc(selectedCountry) })}
                     </div>
                     {EDITABLE_POSITION_TIERS.map((tier) => {
                       const selected = posPopup.currentTier === tier;
@@ -1853,7 +1885,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                           key={tier}
                           type="button"
                           className={selected ? 'is-selected' : ''}
-                          title={POSITION_TIER_CONFIGS[tier]?.desc}
+                          title={getPositionTierDesc(tier, locale)}
                           onClick={() => {
                             const orig =
                               posPopup.currentTier &&
@@ -1887,7 +1919,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                             setPosPopup(null);
                           }}
                         >
-                          <span className="text-muted-foreground">撤销本次修改</span>
+                          <span className="text-muted-foreground">{t('撤销本次修改', 'Revert change')}</span>
                         </button>
                       </>
                     )}
@@ -1896,7 +1928,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                 {posPopup.kind === 'colorStatus' && (
                   <>
                     <div className="aw-popover-section-label">
-                      {posPopup.color} · {selectedCountry}颜色定位
+                      {posPopup.color} · {tf('{country}颜色定位', '{country} Color Status', { country: tc(selectedCountry) })}
                     </div>
                     {COLOR_STATUSES.map((status) => {
                       const selected = posPopup.currentStatus === status;
@@ -1906,7 +1938,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                           key={status}
                           type="button"
                           className={selected ? 'is-selected' : ''}
-                          title={COLOR_STATUS_CONFIGS[status]?.desc}
+                          title={getColorStatusDesc(status, locale)}
                           onClick={() => {
                             const orig = COLOR_STATUSES.includes(
                               posPopup.currentStatus as ColorStatus,
@@ -1924,7 +1956,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                           }}
                         >
                           <span className={`aw-menu-badge ${badgeTone}`}>
-                            {COLOR_STATUS_CONFIGS[status].label}
+                            {td(COLOR_STATUS_CONFIGS[status].label)}
                           </span>
                           {selected && <Check className="w-3 h-3" />}
                         </button>
@@ -1944,7 +1976,7 @@ export const SpuAllocationVisualCard: React.FC<SpuAllocationVisualCardProps> =
                             setPosPopup(null);
                           }}
                         >
-                          <span className="text-muted-foreground">撤销本次修改</span>
+                          <span className="text-muted-foreground">{t('撤销本次修改', 'Revert change')}</span>
                         </button>
                       </>
                     )}

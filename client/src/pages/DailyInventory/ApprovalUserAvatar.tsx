@@ -1,6 +1,7 @@
 import { useContext } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Bot } from 'lucide-react';
+import { useLocale, type AppLocale } from '@/i18n';
 import { useUserProfile } from '@/components/business-ui/api/user-profiles/queries';
 import { useUsersByIds } from '@/components/business-ui/api/users/queries';
 import { isBatchLookupableUserId, isLookupableUserId } from '@/lib/user-id';
@@ -14,6 +15,7 @@ import { cn } from '@/lib/utils';
  * 回落到用户名片接口。
  */
 function useResolvedUser(userId: string, enabled: boolean) {
+  const { locale } = useLocale();
   const batchable = isBatchLookupableUserId(userId);
   const { data: batch } = useUsersByIds(batchable && enabled ? [userId] : []);
   const { data: profile } = useUserProfile({
@@ -36,8 +38,9 @@ function useResolvedUser(userId: string, enabled: boolean) {
       : undefined);
 
   const name: string | undefined =
-    batchUser?.name?.zh_cn ||
-    batchUser?.name?.en_us ||
+    (locale === 'en'
+      ? batchUser?.name?.en_us || batchUser?.name?.zh_cn
+      : batchUser?.name?.zh_cn || batchUser?.name?.en_us) ||
     profileAny?.userProfileInfo?.name ||
     profileAny?.name ||
     undefined;
@@ -45,8 +48,8 @@ function useResolvedUser(userId: string, enabled: boolean) {
   return { avatarUrl: avatarUrl || undefined, name };
 }
 
-function resolveDisplayInitial(displayName: string) {
-  return displayName.replace(/[^一-龥a-zA-Z0-9]/g, '').charAt(0).toUpperCase() || '用';
+function resolveDisplayInitial(displayName: string, locale: AppLocale) {
+  return displayName.replace(/[^一-龥a-zA-Z0-9]/g, '').charAt(0).toUpperCase() || (locale === 'en' ? 'U' : '用');
 }
 
 function StaticApprovalUserAvatar({
@@ -60,6 +63,7 @@ function StaticApprovalUserAvatar({
   className?: string;
   system?: boolean;
 }) {
+  const { locale } = useLocale();
   if (system) {
     const iconSize = Math.max(10, Math.floor(size * 0.56));
     return (
@@ -91,7 +95,7 @@ function StaticApprovalUserAvatar({
         fontSize: Math.max(10, Math.floor(size * 0.55)),
       }}
     >
-      {resolveDisplayInitial(displayName)}
+      {resolveDisplayInitial(displayName, locale)}
     </span>
   );
 }
@@ -107,9 +111,10 @@ function ResolvedApprovalUserAvatar({
   size: number;
   className?: string;
 }) {
+  const { locale, t } = useLocale();
   const { avatarUrl, name } = useResolvedUser(cleanId, true);
-  const displayName = userName || name || cleanId || '用户';
-  const initial = resolveDisplayInitial(displayName);
+  const displayName = userName || name || cleanId || t('用户', 'User');
+  const initial = resolveDisplayInitial(displayName, locale);
 
   return (
     <Avatar
@@ -153,6 +158,7 @@ export function ApprovalUserAvatar({
   className?: string;
   system?: boolean;
 }) {
+  const { t } = useLocale();
   const hasQueryClient = Boolean(useContext(QueryClientContext));
   const cleanId = userId ? userId.replace(/[()]/g, '').trim() : '';
   const lookupable =
@@ -172,7 +178,7 @@ export function ApprovalUserAvatar({
     );
   }
 
-  const displayName = userName || cleanId || (system ? '系统' : '用户');
+  const displayName = userName || cleanId || (system ? t('系统', 'System') : t('用户', 'User'));
   return (
     <StaticApprovalUserAvatar
       displayName={displayName}
@@ -198,6 +204,7 @@ export function ApprovalUserName({
   fallback?: string;
   className?: string;
 }) {
+  const { t } = useLocale();
   const hasQueryClient = Boolean(useContext(QueryClientContext));
   const cleanId = userId ? userId.replace(/[()]/g, '').trim() : '';
   const lookupable =
@@ -217,5 +224,5 @@ export function ApprovalUserName({
     );
   }
 
-  return <span className={className}>{userName || fallback || cleanId || '用户'}</span>;
+  return <span className={className}>{userName || fallback || cleanId || t('用户', 'User')}</span>;
 }

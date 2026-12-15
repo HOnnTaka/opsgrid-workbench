@@ -1,4 +1,5 @@
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { nfStatic, tStatic } from '@/i18n';
 import type { QueryInventoryAuditLogsOutput } from '@shared/api.interface';
 
 export const TARGET_HISTORY_PAGE_SIZE = 30;
@@ -17,15 +18,14 @@ export function loadTargetCellHistory(targetId: string, page: number): Promise<Q
   return request;
 }
 
-const numbers = new Intl.NumberFormat('zh-CN');
 export function targetHistoryValue(value: unknown) {
-  if (value === null) return '空白';
-  if (typeof value === 'number' && Number.isFinite(value)) return numbers.format(value);
-  return '未记录';
+  if (value === null) return tStatic('空白', 'Blank');
+  if (typeof value === 'number' && Number.isFinite(value)) return nfStatic(value);
+  return tStatic('未记录', 'Not recorded');
 }
 
 export function targetHistoryAction(details: Record<string, unknown> | null) {
-  if (details?.newSales === null) return '清空目标';
-  if (details?.oldSales === null && typeof details?.newSales === 'number') return '设置目标';
-  return '修改目标';
+  if (details?.newSales === null) return tStatic('清空目标', 'Clear Target');
+  if (details?.oldSales === null && typeof details?.newSales === 'number') return tStatic('设置目标', 'Set Target');
+  return tStatic('修改目标', 'Update Target');
 }

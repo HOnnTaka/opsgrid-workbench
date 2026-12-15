@@ -45,7 +45,7 @@
 /* 弹层容器 */
 .batch-search-popover-content {
   width: 380px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--app-vw) - 32px);
   padding: 16px;
   background: var(--card, #ffffff);
   color: var(--card-foreground, #111827);

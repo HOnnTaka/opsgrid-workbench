@@ -13,7 +13,9 @@ import type {
   WorkflowSyncTaskKind,
   WorkflowSyncTaskState,
 } from '@shared/replenishment-workflow';
+import { useLocale } from '@/i18n';
 import { Button } from '@/components/ui/button';
+import { translateWorkflowDynamicText } from './workflow-api';
 
 export interface UseWorkflowSyncProgressOptions {
   batchId: string;
@@ -312,6 +314,7 @@ export const WorkflowSyncProgressBanner = memo(
     retryDisabled = false,
     standalone = false,
   }: WorkflowSyncProgressBannerProps) {
+    const { locale, t, tf } = useLocale();
     const resolvedArchive =
       progress?.archiveExcel ??
       (archiveStatus && archiveStatus !== 'idle'
@@ -323,10 +326,10 @@ export const WorkflowSyncProgressBanner = memo(
             currentLabel:
               archiveProgress?.currentLabel ??
               (archiveStatus === 'done'
-                ? '定稿 Excel 已全部生成并归档'
+                ? t('定稿 Excel 已全部生成并归档', 'All finalized Excel files generated and archived')
                 : archiveStatus === 'error'
-                  ? '定稿 Excel 后台生成失败'
-                  : '正在后台并行生成定稿 Excel…'),
+                  ? t('定稿 Excel 后台生成失败', 'Background Excel archiving failed')
+                  : t('正在后台并行生成定稿 Excel…', 'Generating finalized Excel files in background...')),
             errorMessage: archiveProgress?.errorMessage ?? null,
             updatedAt: archiveProgress?.updatedAt ?? '',
           }
@@ -341,8 +344,12 @@ export const WorkflowSyncProgressBanner = memo(
       : progress?.state === 'done'
         ? 100
         : progress?.percent ?? 0;
-    const displayTitle = progress?.currentStepLabel || fallbackTitle;
-    const displayDetail = progress?.detail;
+    const displayTitle = progress?.currentStepLabel
+      ? translateWorkflowDynamicText(progress.currentStepLabel, locale)
+      : fallbackTitle;
+    const displayDetail = progress?.detail
+      ? translateWorkflowDynamicText(progress.detail, locale)
+      : progress?.detail;
 
     const showArchiveBar = Boolean(
       resolvedArchive &&
@@ -411,7 +418,11 @@ export const WorkflowSyncProgressBanner = memo(
               </div>
               <div className="rw-progress-meta font-mono">
                 {elapsedSeconds > 0 && (
-                  <span>已用 {elapsedSeconds.toFixed(1)}s</span>
+                  <span>
+                    {tf('已用 {seconds}s', '{seconds}s elapsed', {
+                      seconds: elapsedSeconds.toFixed(1),
+                    })}
+                  </span>
                 )}
                 <span>{displayPercent}%</span>
               </div>
@@ -426,31 +437,37 @@ export const WorkflowSyncProgressBanner = memo(
 
             {progress && progress.steps.length > 0 && (
               <div className="rw-progress-steps">
-                {progress.steps.map((step) => (
-                  <span
-                    key={step.key}
-                    className={`rw-progress-step is-${step.status}`}
-                    title={step.detail || step.label}
-                  >
-                    {step.status === 'running' ? (
-                      <LoaderCircle size={11} className="animate-spin" />
-                    ) : step.status === 'done' ? (
-                      <CheckCircle2 size={11} />
-                    ) : step.status === 'skipped' ? (
-                      <SkipForward size={11} />
-                    ) : step.status === 'error' ? (
-                      <AlertTriangle size={11} />
-                    ) : (
-                      <Circle size={11} />
-                    )}
-                    <span>{step.label}</span>
-                    {step.detail && (
-                      <em className="rw-progress-step-detail font-mono">
-                        {step.detail}
-                      </em>
-                    )}
-                  </span>
-                ))}
+                {progress.steps.map((step) => {
+                  const stepLabel = translateWorkflowDynamicText(step.label, locale);
+                  const stepDetail = step.detail
+                    ? translateWorkflowDynamicText(step.detail, locale)
+                    : step.detail;
+                  return (
+                    <span
+                      key={step.key}
+                      className={`rw-progress-step is-${step.status}`}
+                      title={stepDetail || stepLabel}
+                    >
+                      {step.status === 'running' ? (
+                        <LoaderCircle size={11} className="animate-spin" />
+                      ) : step.status === 'done' ? (
+                        <CheckCircle2 size={11} />
+                      ) : step.status === 'skipped' ? (
+                        <SkipForward size={11} />
+                      ) : step.status === 'error' ? (
+                        <AlertTriangle size={11} />
+                      ) : (
+                        <Circle size={11} />
+                      )}
+                      <span>{stepLabel}</span>
+                      {stepDetail && (
+                        <em className="rw-progress-step-detail font-mono">
+                          {stepDetail}
+                        </em>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </>
@@ -467,19 +484,26 @@ export const WorkflowSyncProgressBanner = memo(
                 ) : (
                   <CheckCircle2 size={13} className="rw-progress-icon is-done" />
                 )}
-                <span>{resolvedArchive.currentLabel}</span>
+                <span>{translateWorkflowDynamicText(resolvedArchive.currentLabel, locale)}</span>
                 {resolvedArchive.errorMessage && (
                   <span className="rw-progress-error-text">
-                    {resolvedArchive.errorMessage}
+                    {translateWorkflowDynamicText(resolvedArchive.errorMessage, locale)}
                   </span>
                 )}
               </div>
               <div className="rw-progress-meta font-mono">
                 {!showMainBar && elapsedSeconds > 0 && (
-                  <span>已用 {elapsedSeconds.toFixed(1)}s</span>
+                  <span>
+                    {tf('已用 {seconds}s', '{seconds}s elapsed', {
+                      seconds: elapsedSeconds.toFixed(1),
+                    })}
+                  </span>
                 )}
                 <span>
-                  Excel 归档 {resolvedArchive.completedCount} / {resolvedArchive.totalCount}
+                  {tf('Excel 归档 {done} / {total}', 'Excel Archive {done} / {total}', {
+                    done: resolvedArchive.completedCount,
+                    total: resolvedArchive.totalCount,
+                  })}
                 </span>
                 {resolvedArchive.state === 'error' && onRetryArchive && (
                   <Button
@@ -494,7 +518,7 @@ export const WorkflowSyncProgressBanner = memo(
                     ) : (
                       <RotateCcw size={11} />
                     )}
-                    <span>重试生成</span>
+                    <span>{t('重试生成', 'Retry Export')}</span>
                   </Button>
                 )}
               </div>

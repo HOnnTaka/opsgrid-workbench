@@ -1,5 +1,6 @@
 import { logger } from '@/platform-kit/logger';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { tStatic, tdStatic, tfStatic, type AppLocale } from '@/i18n';
 import { saveMaintenanceBatch } from './maintenance-batch-service';
 import { readPositionDraftSnapshot, writePositionDraftSnapshot } from './maintenance-draft-state';
 import { loadXlsx } from './load-xlsx';
@@ -276,6 +277,119 @@ export const COLOR_STATUS_CONFIGS: Record<
   },
 };
 
+export function getPositionTierLabel(
+  tier: PositionTier,
+  compact = false,
+  locale?: AppLocale,
+): string {
+  switch (tier) {
+    case 'T0':
+    case 'T1':
+    case 'T2':
+      return tier;
+    case '新品':
+      return compact ? tStatic('新品', 'New', locale) : tStatic('新品', 'New Arrival', locale);
+    case '礼品':
+      return tStatic('礼品', 'Gift', locale);
+    case '淘汰':
+      return compact ? tStatic('淘汰', 'Obs.', locale) : tStatic('淘汰', 'Obsolete', locale);
+    case '未找到':
+    default:
+      return compact ? tStatic('未定位', 'Unset', locale) : tStatic('未定位', 'Unassigned', locale);
+  }
+}
+
+export function getPositionTierDesc(tier: PositionTier, locale?: AppLocale): string {
+  switch (tier) {
+    case 'T0':
+      return tStatic('月销百万级核心爆款，保不断货，安全库存建议45–60天', 'Top hero style; keep in stock with 45–60d safety stock', locale);
+    case 'T1':
+      return tStatic('业绩关键款与潜力增长款，安全库存建议30–45天', 'Key growth style; 30–45d safety stock recommended', locale);
+    case 'T2':
+      return tStatic('腰部日常平销款，只需日常关注，安全库存15–30天', 'Regular steady seller; 15–30d safety stock', locale);
+    case '新品':
+      return tStatic('14天观察、28天确认测款期，跑通后升级T1/T0', '14d initial / 28d final trial; promote to T1/T0 if validated', locale);
+    case '礼品':
+      return tStatic('赠品配件独立维持安全库存 (保持不低于500~800份)', 'Gift/accessory; keep independent 500–800+ pcs buffer', locale);
+    case '淘汰':
+      return tStatic('低动销/清仓款，不可继续发货，强制触发返单清零并在配比中置0', 'Obsolete/clearance; block dispatches & zero out reorder/ratios', locale);
+    case '未找到':
+    default:
+      return tStatic('该站点暂未配置款式定位 (可直接在右侧下拉选择并保存)', 'No style tier configured for this market yet', locale);
+  }
+}
+
+export function getColorStatusLabel(
+  status: ColorStatus,
+  compact = false,
+  locale?: AppLocale,
+): string {
+  switch (status) {
+    case '保留':
+      return compact ? tStatic('保留', 'Keep', locale) : tStatic('保留', 'Retain', locale);
+    case '淘汰':
+      return compact ? tStatic('淘汰', 'Obs.', locale) : tStatic('淘汰', 'Obsolete', locale);
+    case '无':
+    default:
+      return tStatic('无', 'None', locale);
+  }
+}
+
+export function getColorStatusDesc(status: ColorStatus, locale?: AppLocale): string {
+  switch (status) {
+    case '保留':
+      return tStatic('保留参与返单补货与配平', 'Retain for replenishment & allocation', locale);
+    case '淘汰':
+      return tStatic('淘汰清仓，返单建议强制清0', 'Obsolete clearance; force reorder qty to 0', locale);
+    case '无':
+    default:
+      return tStatic('该站点未引入此颜色或SKU', 'Color/SKU not carried in this market', locale);
+  }
+}
+
+export function getProductStatusLabel(
+  status: string | null | undefined,
+  locale?: AppLocale,
+): string {
+  const norm = (status || '').trim();
+  switch (norm) {
+    case '':
+    case '在售':
+      return tStatic('在售', 'On Sale', locale);
+    case '停售':
+      return tStatic('停售', 'Discontinued', locale);
+    case '待上架':
+      return tStatic('待上架', 'Pending Launch', locale);
+    case '清货中':
+      return tStatic('清货中', 'Clearance', locale);
+    case '淘汰':
+      return tStatic('淘汰', 'Obsolete', locale);
+    default:
+      return tdStatic(norm, locale);
+  }
+}
+
+export function getProductStatusDesc(
+  status: string | null | undefined,
+  locale?: AppLocale,
+): string {
+  const norm = (status || '').trim();
+  switch (norm) {
+    case '停售':
+      return tStatic('已停止销售与补货', 'Sales & replenishment stopped', locale);
+    case '待上架':
+      return tStatic('打样筹备中新品', 'Pre-launch sample preparation', locale);
+    case '清货中':
+      return tStatic('库存消化清货中', 'Clearing remaining inventory', locale);
+    case '淘汰':
+      return tStatic('全站彻底淘汰', 'Discontinued across all markets', locale);
+    case '':
+    case '在售':
+    default:
+      return tStatic('正常在售商品', 'Active product on sale', locale);
+  }
+}
+
 export type SpuPositionDraftMap = Record<
   string,
   Partial<Record<PositionCountryProp, PositionTier>>
@@ -491,11 +605,11 @@ export function normalizePositionTier(val: string | null | undefined): PositionT
   if (/^t0$/i.test(s)) return 'T0';
   if (/^t1$/i.test(s)) return 'T1';
   if (/^t2$/i.test(s)) return 'T2';
-  if (s.includes('新')) return '新品';
-  if (s.includes('礼') || s.includes('赠')) return '礼品';
+  if (/^new(\s+arrival)?$/i.test(s) || s.includes('新')) return '新品';
+  if (/^gift$/i.test(s) || s.includes('礼') || s.includes('赠')) return '礼品';
   // 「停售」是商品状态而非款式定位，归未找到，避免停售款被误标成淘汰。
-  if (s.includes('停售')) return '未找到';
-  if (s.includes('淘') || s.includes('停') || s.includes('下架') || s.includes('死')) return '淘汰';
+  if (/^discontinued$/i.test(s) || s.includes('停售')) return '未找到';
+  if (/^obsolete$/i.test(s) || s.includes('淘') || s.includes('停') || s.includes('下架') || s.includes('死')) return '淘汰';
   if (POSITION_TIERS.includes(s as PositionTier)) return s as PositionTier;
   return '未找到';
 }
@@ -1023,7 +1137,7 @@ function readServerStartMs(headers: unknown): number | undefined {
 async function fetchStyleLocationSnapshot() {
   const requestSeq = nextPositionRequestSeq();
   const response = await axiosForBackend.get<StyleColorLocationDto[]>('/api/daily-inventory/style-locations');
-  if (!Array.isArray(response.data)) throw new Error('定位接口返回格式异常，请重试。');
+  if (!Array.isArray(response.data)) throw new Error(tStatic('定位接口返回格式异常，请重试。', 'Unexpected positioning API response format. Please try again.'));
   return cacheAndBroadcastStyleLocationRows(response.data, {
     requestSeq,
     serverReadStartedAtMs: readServerStartMs(response.headers),
@@ -3196,64 +3310,72 @@ export function computeStylePositionDiffs(
  */
 export async function exportStylePositionsToExcel(
   spuGroups: SpuPositionGroup[],
-  fileName = '各站点款式定位矩阵.xlsx',
+  fileName = tStatic('各站点款式定位矩阵.xlsx', 'Style_Color_Positioning_Matrix.xlsx'),
 ): Promise<void> {
   const XLSX = await loadXlsx();
   const headers = [
-    '新商品款号 (SPU)',
-    '款式品类',
-    '商品状态',
-    'SPU款级定位(泰/菲/印/马/越)',
-    '颜色 (SKC)',
-    '商品图',
-    '泰国产品定位',
-    '菲律宾产品定位',
-    '印尼产品定位',
-    '马来产品定位',
-    '越南产品定位',
-    '有效泰国定位',
-    '有效菲律宾定位',
-    '有效印尼定位',
-    '有效马来定位',
-    '有效越南定位',
-    '近30天销量(件)',
-    '是否包含淘汰',
-    '修改草稿标记',
+    tStatic('新商品款号 (SPU)', 'Style Code (SPU)'),
+    tStatic('款式品类', 'Category'),
+    tStatic('商品状态', 'Product Status'),
+    tStatic('SPU款级定位(泰/菲/印/马/越)', 'Style Tier (TH/PH/ID/MY/VN)'),
+    tStatic('颜色 (SKC)', 'Color (SKC)'),
+    tStatic('商品图', 'Image'),
+    tStatic('泰国产品定位', 'TH Color Status'),
+    tStatic('菲律宾产品定位', 'PH Color Status'),
+    tStatic('印尼产品定位', 'ID Color Status'),
+    tStatic('马来产品定位', 'MY Color Status'),
+    tStatic('越南产品定位', 'VN Color Status'),
+    tStatic('有效泰国定位', 'TH Effective Tier'),
+    tStatic('有效菲律宾定位', 'PH Effective Tier'),
+    tStatic('有效印尼定位', 'ID Effective Tier'),
+    tStatic('有效马来定位', 'MY Effective Tier'),
+    tStatic('有效越南定位', 'VN Effective Tier'),
+    tStatic('近30天销量(件)', '30D Sales (pcs)'),
+    tStatic('是否包含淘汰', 'Has Obsolete'),
+    tStatic('修改草稿标记', 'Draft Status'),
   ];
 
-  const rows: any[][] = [];
+  const rows: unknown[][] = [];
 
   spuGroups.forEach((group) => {
-    const spuTiers = `${group.spuPositions.thailand}/${group.spuPositions.philippines}/${group.spuPositions.indonesia}/${group.spuPositions.malaysia}/${group.spuPositions.vietnam}`;
+    const spuTiers = [
+      group.spuPositions.thailand,
+      group.spuPositions.philippines,
+      group.spuPositions.indonesia,
+      group.spuPositions.malaysia,
+      group.spuPositions.vietnam,
+    ]
+      .map((tier) => tdStatic(tier))
+      .join('/');
     group.colors.forEach((colorRow) => {
       const formula = buildExcelImageFormula(colorRow.colorImage || group.image);
       rows.push([
         group.spu,
-        `${group.category} / ${group.leafCategory}`,
-        colorRow.productStatus || group.productStatus || '在售',
+        `${tdStatic(group.category)} / ${tdStatic(group.leafCategory)}`,
+        getProductStatusLabel(colorRow.productStatus || group.productStatus || '在售'),
         spuTiers,
-        colorRow.color,
+        tdStatic(colorRow.color),
         formula ? { t: 's', f: formula } : '',
-        colorRow.thailandStatus,
-        colorRow.philippinesStatus,
-        colorRow.indonesiaStatus,
-        colorRow.malaysiaStatus,
-        colorRow.vietnamStatus,
-        colorRow.thailand,
-        colorRow.philippines,
-        colorRow.indonesia,
-        colorRow.malaysia,
-        colorRow.vietnam,
+        tdStatic(colorRow.thailandStatus),
+        tdStatic(colorRow.philippinesStatus),
+        tdStatic(colorRow.indonesiaStatus),
+        tdStatic(colorRow.malaysiaStatus),
+        tdStatic(colorRow.vietnamStatus),
+        tdStatic(colorRow.thailand),
+        tdStatic(colorRow.philippines),
+        tdStatic(colorRow.indonesia),
+        tdStatic(colorRow.malaysia),
+        tdStatic(colorRow.vietnam),
         colorRow.sales30d,
-        colorRow.hasEliminated ? '是 (淘汰拦截)' : '否',
-        colorRow.isDraft || group.isDraft ? '待保存修改' : '已持久化',
+        colorRow.hasEliminated ? tStatic('是 (淘汰拦截)', 'Yes (Obsolete Block)') : tStatic('否', 'No'),
+        colorRow.isDraft || group.isDraft ? tStatic('待保存修改', 'Unsaved Draft') : tStatic('已持久化', 'Saved'),
       ]);
     });
   });
 
   const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, '款到色定位汇总');
+  XLSX.utils.book_append_sheet(workbook, worksheet, tStatic('款到色定位汇总', 'Positioning Matrix'));
   XLSX.writeFile(workbook, fileName);
 }
 
@@ -3269,11 +3391,15 @@ export async function parseStylePositionsFromExcel(file: File): Promise<{
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array' });
   if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
-    throw new Error('Excel 文件中没有工作表。');
+    throw new Error(tStatic('Excel 文件中没有工作表。', 'No worksheets found in Excel file.'));
   }
 
   let targetSheetName = workbook.SheetNames.find(
-    (name) => name.includes('款到色') || name.includes('款色') || name.includes('款式定位'),
+    (name) =>
+      name.includes('款到色') ||
+      name.includes('款色') ||
+      name.includes('款式定位') ||
+      name.includes('Positioning'),
   );
 
   if (!targetSheetName) {
@@ -3281,7 +3407,10 @@ export async function parseStylePositionsFromExcel(file: File): Promise<{
       const sheet = workbook.Sheets[name];
       const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { defval: '', header: 1 });
       const firstRow = Array.isArray(rows[0]) ? rows[0] : [];
-      if (firstRow.some((col) => String(col).includes('款号') || String(col).includes('SPU'))) {
+      if (firstRow.some((col) => {
+        const text = String(col);
+        return text.includes('款号') || text.includes('SPU') || text.includes('Style');
+      })) {
         targetSheetName = name;
         break;
       }
@@ -3293,28 +3422,30 @@ export async function parseStylePositionsFromExcel(file: File): Promise<{
   }
 
   const worksheet = workbook.Sheets[targetSheetName];
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: '' });
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
 
   const items: StyleColorPositionItem[] = [];
   const errors: string[] = [];
 
   rawRows.forEach((row, idx) => {
-    const spu = String(row['新商品款号'] || row['款号'] || row['SPU'] || row['spu'] || '').trim();
-    const color = String(row['颜色'] || row['Color'] || row['color'] || '').trim();
+    const spu = String(
+      row['新商品款号'] || row['新商品款号 (SPU)'] || row['款号'] || row['Style Code (SPU)'] || row['Style'] || row['SPU'] || row['spu'] || '',
+    ).trim();
+    const color = String(row['颜色'] || row['颜色 (SKC)'] || row['Color (SKC)'] || row['Color'] || row['color'] || '').trim();
 
     if (!spu || !color) {
       if (spu || color) {
-        errors.push(`第 ${idx + 2} 行数据缺少款号或颜色，已跳过。`);
+        errors.push(tfStatic('第 {row} 行数据缺少款号或颜色，已跳过。', 'Row {row} skipped: missing style code or color.', { row: idx + 2 }));
       }
       return;
     }
 
-    const productStatus = String(row['商品状态'] || row['状态'] || row['productStatus'] || '').trim() || undefined;
-    const thailand = normalizePositionTier(String(row['泰国'] || row['泰'] || row['TH'] || ''));
-    const philippines = normalizePositionTier(String(row['菲律宾'] || row['菲'] || row['PH'] || ''));
-    const indonesia = normalizePositionTier(String(row['印尼'] || row['印度尼西亚'] || row['ID'] || ''));
-    const malaysia = normalizePositionTier(String(row['马来'] || row['马来西亚'] || row['MY'] || ''));
-    const vietnam = normalizePositionTier(String(row['越南'] || row['越'] || row['VN'] || ''));
+    const productStatus = String(row['商品状态'] || row['Product Status'] || row['状态'] || row['productStatus'] || '').trim() || undefined;
+    const thailand = normalizePositionTier(String(row['泰国'] || row['泰'] || row['TH'] || row['Thailand'] || ''));
+    const philippines = normalizePositionTier(String(row['菲律宾'] || row['菲'] || row['PH'] || row['Philippines'] || ''));
+    const indonesia = normalizePositionTier(String(row['印尼'] || row['印度尼西亚'] || row['ID'] || row['Indonesia'] || ''));
+    const malaysia = normalizePositionTier(String(row['马来'] || row['马来西亚'] || row['MY'] || row['Malaysia'] || ''));
+    const vietnam = normalizePositionTier(String(row['越南'] || row['越'] || row['VN'] || row['Vietnam'] || ''));
 
     items.push({
       id: `imported-${idx + 1}`,

@@ -108,7 +108,7 @@
   right: 0;
   bottom: 0;
   z-index: 120;
-  max-width: min(720px, 100vw);
+  max-width: min(720px, var(--app-vw));
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -1619,7 +1619,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   overflow: auto;
-  max-height: calc(100vh - 210px);
+  max-height: calc(var(--app-vh) - 210px);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 

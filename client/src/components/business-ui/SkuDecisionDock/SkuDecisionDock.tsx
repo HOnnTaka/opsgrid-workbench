@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale } from '@/i18n';
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ import { isReplenishmentV9Country } from '@shared/replenishment-v9';
 import { formatDisplaySkuCode, formatDisplayStyleCode } from '@shared/style-code-format';
 import { parseOptionalFiniteNumber } from '@shared/purchase-pool-deduction';
 import { INVENTORY_ROUTES } from '@/routes/inventory-routes';
+import { scalePointerDelta } from '@/lib/viewport-zoom';
 import { useOptionalDailyInventoryCoreData } from '@/pages/DailyInventory/DailyInventoryProvider';
 import type { Config, CountryScope, Item } from '@/pages/DailyInventory/types';
 import ImagePreviewModal, {
@@ -98,6 +100,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
   onSelectColorKey,
   onSelectSpuMode,
 }) => {
+  const { t, tf, td, tc, nf } = useLocale();
   const coreData = useOptionalDailyInventoryCoreData();
   const resolvedReplenishmentSnapshot =
     fourCountryReplenishment ?? coreData?.fourCountryReplenishment;
@@ -212,7 +215,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
   const [pipelineResult, setPipelineResult] =
     useState<{ key: string; data: PipelineDetailsDto }>();
   const [pipelineFailure, setPipelineFailure] =
-    useState<{ key: string; message: string; kind?: InventoryReadAccessError['kind'] }>();
+    useState<{ key: string; message?: string; stale?: boolean; kind?: InventoryReadAccessError['kind'] }>();
   const pipelineVersion = React.useSyncExternalStore(subscribePipelineSnapshotVersion, getPipelineSnapshotVersion);
   const [pipelineRetry, setPipelineRetry] = useState(0);
 
@@ -353,9 +356,8 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
         const accessError = error instanceof InventoryReadAccessError ? error : undefined;
         setPipelineFailure({
           key: pipelineKey,
-          message: accessError?.message ?? (stale
-            ? '当前快照的明细已失效。可切换到最新快照后读取。'
-            : '当前快照的明细读取失败，请重试。'),
+          message: accessError?.message,
+          stale,
           kind: accessError?.kind,
         });
       });
@@ -891,7 +893,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
       const startWidth = dockWidth;
 
       const onMouseMove = (moveEvent: MouseEvent) => {
-        const delta = startX - moveEvent.clientX;
+        const delta = scalePointerDelta(startX - moveEvent.clientX);
         const newWidth = Math.min(
           MAX_WIDTH,
           Math.max(MIN_WIDTH, startWidth + delta),
@@ -944,7 +946,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
     return (
       <aside className={`sku-decision-dock sku-dock-empty ${className}`}>
         <div className="sku-dock-empty-msg text-muted">
-          <span>请在主表中选择一个项目查看决策详情</span>
+          <span>{t('请在主表中选择一个项目查看决策详情', 'Select an item from the board to inspect details')}</span>
         </div>
       </aside>
     );
@@ -962,10 +964,15 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
       cells.color ||
       '—',
   );
+  const displayColor =
+    color === '—' ? '—' : color === '默认颜色' ? t('默认颜色', 'Default Color') : td(color);
   const rawSize = String(decisionRow?.identity.size || cells.size || '—');
   const size =
-    rawSize === '—' ? '—' : rawSize.replace(/码$/, '') + ' 码';
+    rawSize === '—'
+      ? '—'
+      : tf('{size} 码', 'Size {size}', { size: rawSize.replace(/码$/, '') });
   const category = String(cells.category || '');
+  const displayCategory = category ? td(category) : '';
 
   const image =
     mode === 'spu'
@@ -979,7 +986,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
     mode === 'spu'
       ? spu
       : mode === 'color'
-        ? `${spu} · ${color}`
+        ? `${spu} · ${displayColor}`
         : rawDisplaySku === '—'
           ? '—'
           : formatDisplaySkuCode(rawDisplaySku) || rawDisplaySku;
@@ -1012,11 +1019,11 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
       : skuPool[0];
 
   const prevSizeLabel = prevSkuItem?.cells?.size
-    ? `${String(prevSkuItem.cells.size).replace(/码$/, '')} 码`
-    : '上一尺码';
+    ? tf('{size} 码', 'Size {size}', { size: String(prevSkuItem.cells.size).replace(/码$/, '') })
+    : t('上一尺码', 'Prev Size');
   const nextSizeLabel = nextSkuItem?.cells?.size
-    ? `${String(nextSkuItem.cells.size).replace(/码$/, '')} 码`
-    : '下一尺码';
+    ? tf('{size} 码', 'Size {size}', { size: String(nextSkuItem.cells.size).replace(/码$/, '') })
+    : t('下一尺码', 'Next Size');
 
   const actualWidth = embedded ? '100%' : dockWidth + 'px';
 
@@ -1024,14 +1031,14 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
     <aside
       className={`sku-decision-dock ${isSmallScreen ? 'is-overlay-mode' : 'is-split-mode'} ${isDragging ? 'is-resizing' : ''} ${className}`}
       style={{ width: actualWidth }}
-      aria-label={`${displayTitle} 决策详情`}
+      aria-label={tf('{title} 决策详情', '{title} Decision Details', { title: displayTitle })}
     >
       {/* 拖拽手柄 (仅在宽屏挤压模式且非内嵌抽屉下展示) */}
       {!isSmallScreen && !embedded && (
         <div
           className="sku-dock-resize-handle"
           onMouseDown={startDragging}
-          title="左右拖动调整宽度"
+          title={t('左右拖动调整宽度', 'Drag horizontally to resize')}
         >
           <div className="resize-handle-bar" />
         </div>
@@ -1057,9 +1064,9 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 type="button"
                 className="identity-img-btn"
                 onClick={() =>
-                  openImagePreview(image, `${displayTitle} 大图`)
+                  openImagePreview(image, tf('{title} 大图', '{title} Preview', { title: displayTitle }))
                 }
-                title="点击查看大图"
+                title={t('点击查看大图', 'Click to preview')}
               >
                 <SpuCardImage
                   src={image}
@@ -1079,7 +1086,13 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               <div className="sku-title-group">
                 <strong
                   className="sku-code font-mono select-all"
-                  title={`${mode === 'spu' ? 'SPU 款号' : mode === 'color' ? '颜色组' : 'SKU 编码'} (单击全选)`}
+                  title={
+                    mode === 'spu'
+                      ? t('SPU 款号 (单击全选)', 'SPU Code (click to select all)')
+                      : mode === 'color'
+                        ? t('颜色组 (单击全选)', 'Color Group (click to select all)')
+                        : t('SKU 编码 (单击全选)', 'SKU Code (click to select all)')
+                  }
                 >
                   {displayTitle}
                 </strong>
@@ -1092,7 +1105,11 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                         : 'sku-badge'
                   }`}
                 >
-                  {mode === 'spu' ? '全款汇总' : mode === 'color' ? '颜色组' : '单品 SKU'}
+                  {mode === 'spu'
+                    ? t('全款汇总', 'Style')
+                    : mode === 'color'
+                      ? t('颜色组', 'Color')
+                      : t('单品 SKU', 'SKU')}
                 </span>
               </div>
 
@@ -1100,29 +1117,36 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 <div
                   className="sku-quick-nav"
                   role="group"
-                  aria-label="同色各尺码快速切换"
+                  aria-label={t('同色各尺码快速切换', 'Switch size within color')}
                 >
                   <button
                     type="button"
                     className="quick-nav-btn"
                     onClick={() => onNavigateSku(-1)}
-                    title={`上一尺码: ${prevSizeLabel} (快捷键: ↑ / K)`}
-                    aria-label={`上一尺码 ${prevSizeLabel}`}
+                    title={tf('上一尺码: {size} (快捷键: ↑ / K)', 'Prev: {size} (↑ / K)', { size: prevSizeLabel })}
+                    aria-label={tf('上一尺码 {size}', 'Previous {size}', { size: prevSizeLabel })}
                   >
                     <ChevronLeft size={12} />
                   </button>
                   <span
                     className="quick-nav-indicator font-mono"
-                    title={`当前颜色共 ${totalSkuCount} 个尺码，当前为第 ${currentSkuPos} 个 (${size})`}
+                    title={tf('当前颜色共 {total} 个尺码，当前为第 {cur} 个 ({size})', 'Size {cur} of {total} in this color ({size})', {
+                      total: totalSkuCount,
+                      cur: currentSkuPos,
+                      size,
+                    })}
                   >
-                    尺码 {currentSkuPos}/{totalSkuCount}
+                    {tf('尺码 {cur}/{total}', 'Size {cur}/{total}', {
+                      cur: currentSkuPos,
+                      total: totalSkuCount,
+                    })}
                   </span>
                   <button
                     type="button"
                     className="quick-nav-btn"
                     onClick={() => onNavigateSku(1)}
-                    title={`下一尺码: ${nextSizeLabel} (快捷键: ↓ / J)`}
-                    aria-label={`下一尺码 ${nextSizeLabel}`}
+                    title={tf('下一尺码: {size} (快捷键: ↓ / J)', 'Next: {size} (↓ / J)', { size: nextSizeLabel })}
+                    aria-label={tf('下一尺码 {size}', 'Next {size}', { size: nextSizeLabel })}
                   >
                     <ChevronRight size={12} />
                   </button>
@@ -1135,58 +1159,58 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 <>
                   <span
                     className="sku-tag font-mono select-all"
-                    title="SPU 款号 (单击全选)"
+                    title={t('SPU 款号 (单击全选)', 'SPU Code (click to select)')}
                   >
                     {spu}
                   </span>
                   <span className="sku-tag-dot" />
-                  <span className="sku-tag" title="全颜色汇总">
-                    {spuColorsCount} 个颜色
+                  <span className="sku-tag" title={t('全颜色汇总', 'All Colors')}>
+                    {tf('{count} 个颜色', '{count} colors', { count: spuColorsCount })}
                   </span>
                   <span className="sku-tag-dot" />
-                  <span className="sku-tag font-mono" title="SKU 汇总数">
-                    {skusCount} 个 SKU
+                  <span className="sku-tag font-mono" title={t('SKU 汇总数', 'Total SKUs')}>
+                    {tf('{count} 个 SKU', '{count} SKUs', { count: skusCount })}
                   </span>
-                  {category && <span className="sku-tag-cat">{category}</span>}
+                  {displayCategory && <span className="sku-tag-cat">{displayCategory}</span>}
                 </>
               ) : mode === 'color' ? (
                 <>
                   <span
                     className="sku-tag font-mono select-all"
-                    title="SPU 款号 (单击全选)"
+                    title={t('SPU 款号 (单击全选)', 'SPU Code (click to select)')}
                   >
                     {spu}
                   </span>
                   <span className="sku-tag-dot" />
-                  <span className="sku-tag select-all" title="颜色 (单击全选)">
-                    {color}
+                  <span className="sku-tag select-all" title={t('颜色 (单击全选)', 'Color (click to select)')}>
+                    {displayColor}
                   </span>
                   <span className="sku-tag-dot" />
-                  <span className="sku-tag font-mono" title="SKU 汇总数">
-                    {skusCount} 个 SKU
+                  <span className="sku-tag font-mono" title={t('SKU 汇总数', 'Total SKUs')}>
+                    {tf('{count} 个 SKU', '{count} SKUs', { count: skusCount })}
                   </span>
-                  {category && <span className="sku-tag-cat">{category}</span>}
+                  {displayCategory && <span className="sku-tag-cat">{displayCategory}</span>}
                 </>
               ) : (
                 <>
                   <span
                     className="sku-tag font-mono select-all"
-                    title="SPU 款号 (单击全选)"
+                    title={t('SPU 款号 (单击全选)', 'SPU Code (click to select)')}
                   >
                     {spu}
                   </span>
                   <span className="sku-tag-dot" />
-                  <span className="sku-tag select-all" title="颜色 (单击全选)">
-                    {color}
+                  <span className="sku-tag select-all" title={t('颜色 (单击全选)', 'Color (click to select)')}>
+                    {displayColor}
                   </span>
                   <span className="sku-tag-dot" />
                   <span
                     className="sku-tag font-mono select-all"
-                    title="尺码 (单击全选)"
+                    title={t('尺码 (单击全选)', 'Size (click to select)')}
                   >
                     {size}
                   </span>
-                  {category && <span className="sku-tag-cat">{category}</span>}
+                  {displayCategory && <span className="sku-tag-cat">{displayCategory}</span>}
                 </>
               )}
             </div>
@@ -1200,7 +1224,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               ref={colorBarRef}
               className="sku-dock-color-bar"
               role="tablist"
-              aria-label="颜色与全款维度切换"
+              aria-label={t('颜色与全款维度切换', 'Switch style / color scope')}
               onWheel={handleColorBarWheel}
             >
               <button
@@ -1208,10 +1232,10 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 type="button"
                 className={`sku-dock-color-pill ${mode === 'spu' ? 'is-active is-spu-aggregate' : ''}`}
                 onClick={handleSpuPillClick}
-                title="查看全款汇总明细"
+                title={t('查看全款汇总明细', 'View full-style summary')}
               >
                 <Layers size={11} className="shrink-0" />
-                <span>全款汇总</span>
+                <span>{t('全款汇总', 'All Colors')}</span>
               </button>
               {effectiveTarget.allSpuColors.map((c) => {
                 const currentColorKey =
@@ -1229,6 +1253,8 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 const isColorAggregateActive = mode === 'color' && isMatchColor;
                 const isSkuColorActive = mode === 'sku' && isMatchColor;
                 const isAnyActive = isColorAggregateActive || isSkuColorActive;
+                const pillColorName =
+                  c.name === '默认颜色' ? t('默认颜色', 'Default Color') : td(c.name);
 
                 return (
                   <button
@@ -1245,17 +1271,17 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                     onClick={() => handleColorPillClick(c)}
                     title={
                       isColorAggregateActive
-                        ? `【${c.name}】当前处于颜色汇总维度 (展示全尺码聚合数据)`
+                        ? tf('【{color}】当前处于颜色汇总维度 (展示全尺码聚合数据)', '[{color}] Color summary view (all sizes aggregated)', { color: pillColorName })
                         : isSkuColorActive
-                          ? `【${c.name}】当前查看单品尺码，点击切换为该颜色全尺码汇总`
-                          : `切换至【${c.name}】颜色`
+                          ? tf('【{color}】当前查看单品尺码，点击切换为该颜色全尺码汇总', '[{color}] Viewing single size — click to aggregate all sizes', { color: pillColorName })
+                          : tf('切换至【{color}】颜色', 'Switch to {color}', { color: pillColorName })
                     }
                   >
                     {c.image ? (
                       <span className="sku-dock-color-pill-img inline-block overflow-hidden shrink-0">
                         <SpuCardImage
                           src={c.image}
-                          alt={c.name}
+                          alt={pillColorName}
                           size="thumb"
                           className="w-full h-full object-cover"
                         />
@@ -1263,7 +1289,7 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                     ) : (
                       <span className="sku-dock-color-pill-dot" />
                     )}
-                    <span>{c.name}</span>
+                    <span>{pillColorName}</span>
                   </button>
                 );
               })}
@@ -1288,10 +1314,10 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 aria-selected={activeTab === 'analysis'}
                 className={`dock-tab-btn ${activeTab === 'analysis' ? 'is-active' : ''}`}
                 onClick={() => setActiveTab('analysis')}
-                title="决策分析 (4大结构化业务卡片流与算法推演)"
+                title={t('决策分析 (4大结构化业务卡片流与算法推演)', 'Decision Analysis (4 structured cards & formula breakdown)')}
               >
                 <Layers size={13} className="dock-tab-icon" />
-                <span className="dock-tab-label">决策分析</span>
+                <span className="dock-tab-label">{t('决策分析', 'Analysis')}</span>
               </button>
             )}
             <button
@@ -1301,10 +1327,10 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               aria-selected={activeTab === 'compare'}
               className={`dock-tab-btn ${activeTab === 'compare' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('compare')}
-              title="跨国对比 (5国核心指标全景矩阵)"
+              title={t('跨国对比 (5国核心指标全景矩阵)', 'Cross-Site Comparison (5-site metric matrix)')}
             >
               <Globe size={13} className="dock-tab-icon" />
-              <span className="dock-tab-label">跨国对比</span>
+              <span className="dock-tab-label">{t('跨国对比', 'Compare')}</span>
             </button>
             <button
               ref={activeTab === 'in_transit' ? activeTabBtnRef : undefined}
@@ -1315,16 +1341,22 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               onClick={() => setActiveTab('in_transit')}
               title={
                 loadingPipeline
-                  ? '海外在途明细 (正在加载...)'
+                  ? t('海外在途明细 (正在加载...)', 'Overseas Transit Details (Loading...)')
                   : pipelineData
-                  ? `海外在途明细 (${activeCountry !== 'summary' ? `${IN_TRANSIT_COUNTRY_NAME_MAP[activeCountry] || ''} ` : ''}共 ${inTransitCount} 个物流批次)`
-                  : '海外在途明细'
+                  ? tf('海外在途明细 ({country}共 {count} 个物流批次)', 'Overseas Transit ({country}{count} shipments)', {
+                      country:
+                        activeCountry !== 'summary' && IN_TRANSIT_COUNTRY_NAME_MAP[activeCountry]
+                          ? `${tc(IN_TRANSIT_COUNTRY_NAME_MAP[activeCountry])} · `
+                          : '',
+                      count: inTransitCount,
+                    })
+                  : t('海外在途明细', 'Overseas Transit Details')
               }
             >
               <Ship size={12} className="dock-tab-icon" />
-              <span className="dock-tab-label">海外在途</span>
+              <span className="dock-tab-label">{t('海外在途', 'In-Transit')}</span>
               {loadingPipeline ? (
-                <span className="dock-tab-badge font-mono is-loading" title="正在加载海外在途流水...">
+                <span className="dock-tab-badge font-mono is-loading" title={t('正在加载海外在途流水...', 'Loading overseas transit ledger...')}>
                   <Loader2 size={10} className="animate-spin inline-block shrink-0" />
                 </span>
               ) : (
@@ -1340,20 +1372,22 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               onClick={() => setActiveTab('purchase')}
               title={
                 loadingPipeline
-                    ? '采购生产与原始采购流水（流水正在加载）'
+                  ? t('采购生产与原始采购流水（流水正在加载）', 'Purchase & Production Ledger (Loading...)')
                   : pipelineData
-                    ? `采购生产与原始采购流水（共 ${purchaseCount} 笔订单）`
-                    : '采购生产与原始采购流水'
+                    ? tf('采购生产与原始采购流水（共 {count} 笔订单）', 'Purchase & Production Ledger ({count} orders)', { count: purchaseCount })
+                    : t('采购生产与原始采购流水', 'Purchase & Production Ledger')
               }
             >
               <Factory size={12} className="dock-tab-icon" />
-              <span className="dock-tab-label">采购生产</span>
+              <span className="dock-tab-label">{t('采购生产', 'Purchase')}</span>
               {loadingPipeline ? (
-                <span className="dock-tab-badge font-mono is-loading" title="正在加载采购生产流水...">
+                <span className="dock-tab-badge font-mono is-loading" title={t('正在加载采购生产流水...', 'Loading purchase ledger...')}>
                   <Loader2 size={10} className="animate-spin inline-block shrink-0" />
                 </span>
               ) : (
-                  <span className="dock-tab-badge font-mono" title="原始采购订单笔数">{pipelineData ? `${purchaseCount}笔` : '-'}</span>
+                <span className="dock-tab-badge font-mono" title={t('原始采购订单笔数', 'Raw purchase order count')}>
+                  {pipelineData ? tf('{count}笔', '{count}', { count: purchaseCount }) : '-'}
+                </span>
               )}
             </button>
             <button
@@ -1365,12 +1399,15 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               onClick={() => setActiveTab('replenishment')}
               title={
                 v9TabDecision.supported && v9TabDecision.ready
-                  ? `四国补货（建议下单 ${v9TabDecision.orderQuantity.toLocaleString('zh-CN')} 双 · ${v9TabDecision.primaryStatus}）`
-                  : '四国补货（款/色/码双轨模拟与补货计划）'
+                  ? tf('四国补货（建议下单 {qty} 双 · {status}）', '4-Site Replenishment (Order {qty} prs · {status})', {
+                      qty: nf(v9TabDecision.orderQuantity),
+                      status: td(v9TabDecision.primaryStatus),
+                    })
+                  : t('四国补货（款/色/码双轨模拟与补货计划）', '4-Site Replenishment (Style/Color/SKU Dual-Track Plan)')
               }
             >
               <PackageCheck size={12} className="dock-tab-icon" />
-              <span className="dock-tab-label">四国补货</span>
+              <span className="dock-tab-label">{t('四国补货', '4-Site Plan')}</span>
               <span
                 className={`dock-tab-badge font-mono ${
                   v9TabDecision.ready && v9TabDecision.orderQuantity > 0
@@ -1383,9 +1420,9 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                 {!v9TabDecision.supported || !v9TabDecision.ready
                   ? '-'
                   : v9TabDecision.orderQuantity > 0
-                    ? `+${Math.round(v9TabDecision.orderQuantity).toLocaleString('zh-CN')}`
+                    ? `+${nf(Math.round(v9TabDecision.orderQuantity))}`
                     : v9TabDecision.warnings.length > 0
-                      ? `${v9TabDecision.warnings.length}警`
+                      ? tf('{count}警', '{count}A', { count: v9TabDecision.warnings.length })
                       : '0'}
               </span>
             </button>
@@ -1396,10 +1433,10 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
               aria-selected={activeTab === 'raw'}
               className={`dock-tab-btn ${activeTab === 'raw' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('raw')}
-              title={`底表原数据 (共 ${rawVisibleFieldCount} 个当前可见字段)`}
+              title={tf('底表原数据 (共 {count} 个当前可见字段)', 'Raw Table Fields ({count} visible)', { count: rawVisibleFieldCount })}
             >
               <Table size={12} className="dock-tab-icon" />
-              <span className="dock-tab-label">底表数据</span>
+              <span className="dock-tab-label">{t('底表数据', 'Raw Data')}</span>
               <span className="dock-tab-badge font-mono">{rawVisibleFieldCount}</span>
             </button>
           </div>
@@ -1410,7 +1447,13 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
       <div className="sku-dock-scroll-body">
         {showPipelineError && (
           <div role="alert" className="p-6 text-muted-foreground">
-            <p>{pipelineError.message}</p>
+            <p>
+              {pipelineError.message
+                ? td(pipelineError.message)
+                : pipelineError.stale
+                  ? t('当前快照的明细已失效。可切换到最新快照后读取。', 'Pipeline details for this snapshot have expired. Switch to the latest snapshot.')
+                  : t('当前快照的明细读取失败，请重试。', 'Failed to read pipeline details for this snapshot. Please retry.')}
+            </p>
             <div className="mt-3 flex flex-wrap gap-3">
               {sessionIssue && recoveryAction && (
                 <button
@@ -1418,12 +1461,12 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
                   className="text-primary underline"
                   onClick={() => openInventorySessionRecovery(sessionIssue)}
                 >
-                  {recoveryAction.label}
+                  {td(recoveryAction.label)}
                 </button>
               )}
               {pipelineError.kind !== 'forbidden' && (
                 <button type="button" className="text-primary underline" onClick={() => setPipelineRetry((value) => value + 1)}>
-                  {sessionIssue ? '恢复后重新读取' : '重新读取'}
+                  {sessionIssue ? t('恢复后重新读取', 'Reload after recovery') : t('重新读取', 'Retry')}
                 </button>
               )}
             </div>
@@ -1486,18 +1529,18 @@ export const SkuDecisionDock: React.FC<SkuDecisionDockProps> = ({
           !resolvedReplenishmentSnapshot && replenishmentLoading ? (
             <div style={{ padding: 24, textAlign: 'center', fontSize: 13 }}>
               <Loader2 size={18} className="animate-spin" style={{ display: 'inline-block', marginRight: 8 }} />
-              正在按需加载四国补货计算详情…
+              {t('正在按需加载四国补货计算详情…', 'Loading 4-site replenishment calculations...')}
             </div>
           ) : !resolvedReplenishmentSnapshot && replenishmentError ? (
             <div style={{ padding: 24, textAlign: 'center', fontSize: 13 }}>
-              <p style={{ marginBottom: 10 }}>{replenishmentError}</p>
+              <p style={{ marginBottom: 10 }}>{td(replenishmentError)}</p>
               {ensureReplenishment && (
                 <button
                   type="button"
                   className="hud-btn hud-btn-ghost"
                   onClick={() => void ensureReplenishment({ force: true })}
                 >
-                  重试加载四国补货
+                  {t('重试加载四国补货', 'Retry Loading Replenishment')}
                 </button>
               )}
             </div>

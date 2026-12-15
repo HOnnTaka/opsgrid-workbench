@@ -8,17 +8,23 @@ import type {
 } from '@shared/four-country-replenishment-board';
 import { DashboardECharts } from '@/components/ui/DashboardECharts';
 import { useDashboardChartTheme, useDashboardPalette } from '@/hooks/use-dashboard-chart-theme';
+import { getActiveLocale, tfStatic, tStatic, useLocale } from '@/i18n';
 import { formatBoardNumber } from './format-board-number';
 import type { DualTrackInventoryChartProps, FourCountryReplenishmentTrackMode } from './types';
 
 export type { DualTrackInventoryChartProps } from './types';
 
-const BAND_NAMES: Record<FourCountryReplenishmentInventoryBand, string> = {
-  safe: '库存充足',
-  warning: '告急（不足30天）',
-  out: '断货',
-  unknown: '不参与 / 无销量不可判',
+const BAND_NAMES_PAIR: Record<FourCountryReplenishmentInventoryBand, readonly [zh: string, en: string]> = {
+  safe: ['库存充足', 'Stock Healthy'],
+  warning: ['告急（不足30天）', 'Urgent (<30d)'],
+  out: ['断货', 'Stockout'],
+  unknown: ['不参与 / 无销量不可判', 'Excluded / No Sales'],
 };
+
+function getBandName(band: FourCountryReplenishmentInventoryBand, locale = getActiveLocale()): string {
+  const pair = BAND_NAMES_PAIR[band];
+  return pair ? tStatic(pair[0], pair[1], locale) : String(band);
+}
 
 export function fourCountryReplenishmentInventoryTooltip(
   date: string,
@@ -27,19 +33,44 @@ export function fourCountryReplenishmentInventoryTooltip(
   arrivals: FourCountryReplenishmentBoardArrival[],
   rhythm?: { quantity?: number; band?: FourCountryReplenishmentInventoryBand },
 ): string {
+  const locale = getActiveLocale();
   const supply = arrivals
     .filter((event) => event.date === date)
-    .map(
-      (event) =>
-        `${event.source === 'transit' ? '在途到仓' : '生产分货到仓'}：+${formatBoardNumber(event.quantity, 1)} 双`,
+    .map((event) =>
+      tfStatic(
+        '{source}：+{qty} 双',
+        '{source}: +{qty} prs',
+        {
+          source:
+            event.source === 'transit'
+              ? tStatic('在途到仓', 'Transit Arrival', locale)
+              : tStatic('生产分货到仓', 'Prod Alloc Arrival', locale),
+          qty: formatBoardNumber(event.quantity, 1),
+        },
+        locale,
+      ),
     );
   const lines = [
     date,
-    `真实动销日末库存：${formatBoardNumber(quantity, 1)} 双（${BAND_NAMES[band]}）`,
+    tfStatic(
+      '真实动销日末库存：{qty} 双（{band}）',
+      'Real Sales EOD Stock: {qty} prs ({band})',
+      { qty: formatBoardNumber(quantity, 1), band: getBandName(band, locale) },
+      locale,
+    ),
   ];
   if (rhythm && rhythm.quantity !== undefined && Number.isFinite(rhythm.quantity)) {
-    const rBand = rhythm.band ? `（${BAND_NAMES[rhythm.band]}）` : '';
-    lines.push(`补货节奏日末库存：${formatBoardNumber(rhythm.quantity, 1)} 双${rBand}`);
+    const rBand = rhythm.band
+      ? tfStatic('（{band}）', ' ({band})', { band: getBandName(rhythm.band, locale) }, locale)
+      : '';
+    lines.push(
+      tfStatic(
+        '补货节奏日末库存：{qty} 双{band}',
+        'Rhythm EOD Stock: {qty} prs{band}',
+        { qty: formatBoardNumber(rhythm.quantity, 1), band: rBand },
+        locale,
+      ),
+    );
   }
   return [...lines, ...supply].join('<br/>');
 }
@@ -65,16 +96,24 @@ export function InventoryBandStrip({
   baseDate: string;
   compact?: boolean;
 }) {
+  const { locale, t, tf } = useLocale();
   const segments = useMemo(() => fourCountryReplenishmentBandSegments(bands), [bands]);
   return (
     <div className="four-country-replenishment-strip-wrap">
-      <div className="four-country-replenishment-strip" aria-label="库存时间状态条">
+      <div
+        className="four-country-replenishment-strip"
+        aria-label={t('库存时间状态条', 'Inventory timeline strip')}
+      >
         {segments.map((segment) => (
           <span
             key={segment.start}
             data-band={segment.band}
             style={{ flexGrow: segment.end - segment.start + 1 }}
-            title={`${addV9Days(baseDate, segment.start)} 至 ${addV9Days(baseDate, segment.end)} · ${BAND_NAMES[segment.band]}`}
+            title={tf('{start} 至 {end} · {band}', '{start} to {end} · {band}', {
+              start: addV9Days(baseDate, segment.start),
+              end: addV9Days(baseDate, segment.end),
+              band: getBandName(segment.band, locale),
+            })}
           />
         ))}
       </div>
@@ -83,8 +122,10 @@ export function InventoryBandStrip({
           <span>{baseDate}</span>
           <span>
             {bands.every((band) => band === 'unknown')
-              ? '无有效消耗，不判库存充足'
-              : `池内断货 ${bands.filter((band) => band === 'out').length} 天`}
+              ? t('无有效消耗，不判库存充足', 'No valid demand; adequacy N/A')
+              : tf('池内断货 {days} 天', 'Pool Stockout: {days}d', {
+                  days: bands.filter((band) => band === 'out').length,
+                })}
           </span>
           <span>{addV9Days(baseDate, Math.max(0, bands.length - 1))}</span>
         </div>
@@ -93,10 +134,10 @@ export function InventoryBandStrip({
   );
 }
 
-const TRACK_MODES: ReadonlyArray<readonly [FourCountryReplenishmentTrackMode, string]> = [
-  ['dual', '双轨对照'],
-  ['real', '仅真实动销'],
-  ['rhythm', '仅补货节奏'],
+const TRACK_MODES: ReadonlyArray<readonly [FourCountryReplenishmentTrackMode, string, string]> = [
+  ['dual', '双轨对照', 'Dual-Track'],
+  ['real', '仅真实动销', 'Real Sales Only'],
+  ['rhythm', '仅补货节奏', 'Rhythm Only'],
 ];
 
 /**
@@ -132,6 +173,7 @@ export function DualTrackInventoryChart({
   height,
   className,
 }: DualTrackInventoryChartProps) {
+  const { locale, t, tf } = useLocale();
   const palette = useDashboardPalette();
   const reducedMotion = useReducedMotion();
   const canShowDual = Boolean(hasDualTrack && rhythmStock && rhythmStock.length > 0);
@@ -215,7 +257,12 @@ export function DualTrackInventoryChart({
         return {
           xAxis: event.date,
           label: isHighlighted
-            ? { show: true, formatter: `${event.date.slice(5)} 到仓`, color: palette.textColor, fontSize: 10 }
+            ? {
+                show: true,
+                formatter: tf('{date} 到仓', '{date} Arr', { date: event.date.slice(5) }),
+                color: palette.textColor,
+                fontSize: 10,
+              }
             : { show: false },
           lineStyle: {
             color: event.source === 'transit' ? palette.colors.transit : palette.colors.production,
@@ -232,7 +279,7 @@ export function DualTrackInventoryChart({
               xAxis: highlightedArrivalDate,
               label: {
                 show: true,
-                formatter: `${highlightedArrivalDate.slice(5)} 到仓`,
+                formatter: tf('{date} 到仓', '{date} Arr', { date: highlightedArrivalDate.slice(5) }),
                 color: palette.textColor,
                 fontSize: 10,
               },
@@ -248,7 +295,7 @@ export function DualTrackInventoryChart({
         ? [
             {
               xAxis: firstStockoutDate,
-              name: '动销首断',
+              name: t('动销首断', 'Sales 1st Out'),
               lineStyle: { color: palette.matrixColors.urgent, type: 'dashed' as const, width: 1.5 },
               label: { show: false },
             },
@@ -258,7 +305,7 @@ export function DualTrackInventoryChart({
         ? [
             {
               xAxis: rhythmStockoutDate,
-              name: '节奏首断',
+              name: t('节奏首断', 'Rhythm 1st Out'),
               lineStyle: { color: palette.rhythmTrack, type: 'dashed' as const, width: 1.5 },
               label: { show: false },
             },
@@ -271,7 +318,9 @@ export function DualTrackInventoryChart({
 
     if (showReal) {
       seriesList.push({
-        name: pooled ? '真实动销轨（合并池）' : '真实动销轨（筛选合计）',
+        name: pooled
+          ? t('真实动销轨（合并池）', 'Real Sales Track (Pooled)')
+          : t('真实动销轨（筛选合计）', 'Real Sales Track (Filtered)'),
         type: 'line',
         showSymbol: false,
         data: stock.map((quantity, index) => [index, quantity]),
@@ -294,7 +343,9 @@ export function DualTrackInventoryChart({
 
     if (showRhythm && rhythmStock) {
       seriesList.push({
-        name: rhythmTrackLabel ? `补货节奏轨（${rhythmTrackLabel}）` : '补货节奏轨',
+        name: rhythmTrackLabel
+          ? tf('补货节奏轨（{label}）', 'Rhythm Track ({label})', { label: rhythmTrackLabel })
+          : t('补货节奏轨', 'Replenish Rhythm Track'),
         type: 'line',
         showSymbol: false,
         data: rhythmStock.map((quantity, index) => [index, quantity]),
@@ -320,7 +371,10 @@ export function DualTrackInventoryChart({
 
     for (const source of ['transit', 'production'] as const) {
       seriesList.push({
-        name: source === 'transit' ? '海外在途到仓' : '生产分货到仓',
+        name:
+          source === 'transit'
+            ? t('海外在途到仓', 'Overseas Transit Arrival')
+            : t('生产分货到仓', 'Prod Alloc Arrival'),
         type: 'scatter' as const,
         symbol: 'triangle',
         symbolSize: compact ? 7 : 9,
@@ -399,7 +453,7 @@ export function DualTrackInventoryChart({
       },
       yAxis: {
         type: 'value',
-        name: '双',
+        name: t('双', 'prs'),
         axisLabel: { color: palette.textMuted },
         splitLine: { lineStyle: { color: palette.splitLineColor } },
       },
@@ -445,6 +499,9 @@ export function DualTrackInventoryChart({
     reducedMotion,
     zoomRevision,
     canShowDual,
+    locale,
+    t,
+    tf,
   ]);
 
   const chartTheme = useDashboardChartTheme(option);
@@ -464,18 +521,30 @@ export function DualTrackInventoryChart({
           {!compact && (
             <span>
               {pooled
-                ? `合并库存池：允许同组 SKU 间调剂${includesEliminated ? '（含淘汰供给）' : ''}`
-                : '当前筛选范围：保留 SKU 库存合计'}
+                ? tf(
+                    '合并库存池：允许同组 SKU 间调剂{eliminated}',
+                    'Pooled Stock: intra-group SKU rebalancing allowed{eliminated}',
+                    {
+                      eliminated: includesEliminated ? t('（含淘汰供给）', ' (incl. obsolete supply)') : '',
+                    },
+                  )
+                : t('当前筛选范围：保留 SKU 库存合计', 'Filtered Scope: sum of retained SKU stock')}
             </span>
           )}
         </div>
         {tracksIdentical ? (
-          <span className="fcr-track-coincident-pill" title="补货节奏轨与真实动销轨重合">
-            {rhythmTrackLabel ? `双轨重合（${rhythmTrackLabel}）` : '双轨重合（计划轨）'}
+          <span
+            className="fcr-track-coincident-pill"
+            title={t('补货节奏轨与真实动销轨重合', 'Replenishment rhythm track matches real sales track')}
+          >
+            {rhythmTrackLabel
+              ? tf('双轨重合（{label}）', 'Coincident Tracks ({label})', { label: rhythmTrackLabel })
+              : t('双轨重合（计划轨）', 'Coincident Tracks (Plan)')}
           </span>
         ) : (
-          <div className="fcr-track-switcher" role="group" aria-label="双轨显示切换">
-            {TRACK_MODES.map(([modeKey, modeLabel]) => {
+          <div className="fcr-track-switcher" role="group" aria-label={t('双轨显示切换', 'Dual-track display mode')}>
+            {TRACK_MODES.map(([modeKey, zhLabel, enLabel]) => {
+              const modeLabel = t(zhLabel, enLabel);
               const disabled = !canShowDual && modeKey !== 'real';
               return (
                 <button
@@ -485,7 +554,11 @@ export function DualTrackInventoryChart({
                   data-active={activeMode === modeKey}
                   aria-pressed={activeMode === modeKey}
                   disabled={disabled}
-                  title={disabled ? '历史快照为单轨口径，无补货节奏轨' : modeLabel}
+                  title={
+                    disabled
+                      ? t('历史快照为单轨口径，无补货节奏轨', 'Legacy snapshot uses single-track mode only')
+                      : modeLabel
+                  }
                   onClick={() => setMode(modeKey)}
                 >
                   {modeLabel}
@@ -500,21 +573,24 @@ export function DualTrackInventoryChart({
         <span className="fcr-dual-chart-status">
           <span>
             {firstStockoutDate
-              ? `动销首断：${firstStockoutDate}`
+              ? tf('动销首断：{date}', 'Sales 1st Out: {date}', { date: firstStockoutDate })
               : bands.every((band) => band === 'unknown')
-                ? '当前范围不判缺货'
-                : '动销窗口无缺货'}
+                ? t('当前范围不判缺货', 'Stockout N/A in current scope')
+                : t('动销窗口无缺货', 'No stockout in sales horizon')}
           </span>
           {hasDistinctDual && (
             <span className="fcr-rhythm-inline-note">
-              {rhythmStockoutDate ? ` · 节奏首断：${rhythmStockoutDate}` : ' · 节奏窗口无缺货'}
-              {rhythmTrackLabel ? `（${rhythmTrackLabel}${targetTooLow ? ' · 目标过低兜底' : ''}）` : ''}
+              {rhythmStockoutDate
+                ? tf(' · 节奏首断：{date}', ' · Rhythm 1st Out: {date}', { date: rhythmStockoutDate })
+                : t(' · 节奏窗口无缺货', ' · No stockout on rhythm track')}
+              {rhythmTrackLabel
+                ? ` (${rhythmTrackLabel}${targetTooLow ? t(' · 目标过低兜底', ' · Target-Low Fallback') : ''})`
+                : ''}
             </span>
           )}
           {!canShowDual && (
             <span className="fcr-legacy-track-note">
-              {' '}
-              · 历史单轨快照，自动降级单轨展示
+              {t(' · 历史单轨快照，自动降级单轨展示', ' · Legacy single-track snapshot')}
             </span>
           )}
         </span>
@@ -522,19 +598,23 @@ export function DualTrackInventoryChart({
           <span className="fcr-chart-rate-legend">
             {realDaily !== undefined && (
               <span className="fcr-chart-rate-real">
-                — 真实动销 {formatBoardNumber(realDaily, 1)}/天
+                {tf('— 真实动销 {val}/天', '— Real Sales {val}/d', {
+                  val: formatBoardNumber(realDaily, 1),
+                })}
               </span>
             )}
             {hasDistinctDual && rhythmDaily !== undefined && (
               <span className="fcr-chart-rate-rhythm">
-                --- 补货节奏 {formatBoardNumber(rhythmDaily, 1)}/天
+                {tf('--- 补货节奏 {val}/天', '--- Rhythm {val}/d', {
+                  val: formatBoardNumber(rhythmDaily, 1),
+                })}
               </span>
             )}
           </span>
         )}
         {highlightedArrivalDate && (
           <span className="four-country-replenishment-chart-highlight-tag">
-            高亮到仓日：{highlightedArrivalDate}
+            {tf('高亮到仓日：{date}', 'Highlighted Arrival: {date}', { date: highlightedArrivalDate })}
           </span>
         )}
       </div>
@@ -545,7 +625,7 @@ export function DualTrackInventoryChart({
       >
         {active && (
           <DashboardECharts
-            key={chartTheme.themeKey}
+            key={`${chartTheme.themeKey}-${locale}`}
             option={chartTheme.option}
             onEvents={{ datazoom: onDataZoom, dblclick: onDoubleClick }}
             notMerge
@@ -558,7 +638,15 @@ export function DualTrackInventoryChart({
 
       {!compact && (
         <p className="four-country-replenishment-chart-tip">
-          实线为真实动销轨（绿充足/黄告急/红断货）{hasDistinctDual ? ' · 虚线为补货节奏轨' : ''} · 三角为到仓 · 滚轮缩放/双击复位
+          {hasDistinctDual
+            ? t(
+                '实线为真实动销轨（绿充足/黄告急/红断货） · 虚线为补货节奏轨 · 三角为到仓 · 滚轮缩放/双击复位',
+                'Solid: Real Sales (Green Healthy / Amber Urgent / Red Out) · Dashed: Rhythm Track · Triangles: Arrivals · Scroll to zoom / Double-click reset',
+              )
+            : t(
+                '实线为真实动销轨（绿充足/黄告急/红断货） · 三角为到仓 · 滚轮缩放/双击复位',
+                'Solid: Real Sales (Green Healthy / Amber Urgent / Red Out) · Triangles: Arrivals · Scroll to zoom / Double-click reset',
+              )}
         </p>
       )}
     </figure>

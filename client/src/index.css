@@ -1,3 +1,4 @@
+@import "tailwindcss";
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./theme.css";
@@ -7,7 +8,55 @@
 @import "./typography.css";
 @import "./components/business-ui/DualTrackInventoryChart/inventory-chart.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
 @config "../../tailwind.config.ts";
+@source "../../index.html";
+@source "../src";
+
+@layer base {
+  :root {
+    --app-zoom: 1;
+    --app-vh: 100vh;
+    --app-dvh: 100dvh;
+    --app-vw: 100vw;
+  }
+
+  @media (min-width: 769px) {
+    :root {
+      --app-zoom: 0.9;
+      --app-vh: calc(100vh / 0.9);
+      --app-dvh: calc(100dvh / 0.9);
+      --app-vw: calc(100vw / 0.9);
+    }
+
+    html {
+      zoom: var(--app-zoom);
+    }
+  }
+
+  * {
+    border-color: var(--border);
+    outline-color: var(--ring);
+
+    @supports (color: color-mix(in lab, red, red)) {
+      outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+  }
+
+  html {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  .container {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
 
 /* body 在日常看板样式中为 display: flex，显式拉满 #root 宽度，避免内部 w-full 容器按固有内容缩窄 */
 #root {

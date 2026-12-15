@@ -17,6 +17,7 @@ import {
 import { UniversalLink } from '@/platform-kit/components/UniversalLink';
 import { logger } from '@/platform-kit/logger';
 import { toast } from 'sonner';
+import { useLocale, tStatic } from '@/i18n';
 import {
   MaintenanceContextMenu,
   type MaintenanceContextMenuTarget,
@@ -44,7 +45,7 @@ import {
   persistTargetPositionUpdates,
   exportTargetsToExcel,
   getRollingFourMonthMeta,
-  TARGET_SORT_OPTIONS,
+  getTargetSortOptions,
   type TargetSortField,
   sortTargetMatrixRows,
   fetchTargetCloudAutoSyncConfig,
@@ -133,26 +134,8 @@ const SCOPE_TO_LABEL: Record<string, string> = {
   summary: '多国汇总',
 };
 
-const POSITION_FILTER_OPTIONS = [
-  { key: 'all', label: '全部定位' },
-  { key: 'T0', label: 'T0 (大爆款)' },
-  { key: 'T1', label: 'T1 (关键款)' },
-  { key: 'T2', label: 'T2 (普通款)' },
-  { key: '新品', label: '新品' },
-  { key: '礼品', label: '礼品' },
-  { key: '淘汰', label: '淘汰' },
-  { key: '未找到', label: '未定位' },
-];
-
 const EMPTY_TARGET_DRAFTS: Record<string, number | null> = {};
 const EMPTY_POSITION_DRAFTS: Record<string, PositionTier> = {};
-
-const TARGET_STATUS_OPTIONS = [
-  { key: 'all', label: '全部款式' },
-  { key: 'has_target', label: '仅看已配目标款' },
-  { key: 'no_target', label: '仅看未配目标款' },
-  { key: 'has_draft', label: '仅看待保存草稿' },
-];
 
 const formatPmcCategory = (
   pmc: string | null | undefined,
@@ -177,6 +160,39 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
       const isSummary = countryScope === 'summary';
       const selectedCountry = SCOPE_TO_TARGET_COUNTRY[countryScope] || 'all';
       const countryLabel = SCOPE_TO_LABEL[countryScope] || '泰国';
+      const { locale, isEn, t, tf, td, tc, nf } = useLocale();
+
+      const positionFilterOptions = useMemo(
+        () => [
+          { key: 'all', label: t('全部定位', 'All Tiers') },
+          { key: 'T0', label: t('T0 (大爆款)', 'T0 (Hero)') },
+          { key: 'T1', label: t('T1 (关键款)', 'T1 (Key)') },
+          { key: 'T2', label: t('T2 (普通款)', 'T2 (Core)') },
+          { key: '新品', label: t('新品', 'New') },
+          { key: '礼品', label: t('礼品', 'Gift') },
+          { key: '淘汰', label: t('淘汰', 'Obsolete') },
+          { key: '未找到', label: t('未定位', 'Unassigned') },
+        ],
+        [t],
+      );
+
+      const targetStatusOptions = useMemo(
+        () => [
+          { key: 'all', label: t('全部款式', 'All Styles') },
+          { key: 'has_target', label: t('仅看已配目标款', 'With Targets') },
+          { key: 'no_target', label: t('仅看未配目标款', 'Without Targets') },
+          { key: 'has_draft', label: t('仅看待保存草稿', 'With Drafts') },
+        ],
+        [t],
+      );
+
+      const targetSortOptions = useMemo(
+        () =>
+          getTargetSortOptions(locale).filter(
+            (opt) => !opt.key.endsWith('_desc') && !opt.key.endsWith('_asc'),
+          ),
+        [locale],
+      );
 
       // 权限控制：阅读者只读，运营提交审批，管理员直接生效
       const access = useInventoryAccess('target');
@@ -377,7 +393,12 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           return true;
         } catch (err) {
           logger.warn('Failed to load persisted targets', err);
-          toast.error('目标加载失败，当前仍显示上次数据，请刷新重试。');
+          toast.error(
+            tStatic(
+              '目标加载失败，当前仍显示上次数据，请刷新重试。',
+              'Failed to load targets. Showing cached data; please refresh and retry.',
+            ),
+          );
           return false;
         } finally {
           setLoading(false);
@@ -393,7 +414,12 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           return true;
         } catch (err) {
           logger.warn('Failed to load persisted style positions', err);
-          toast.error('款式定位加载失败，当前仍显示上次数据，请刷新重试。');
+          toast.error(
+            tStatic(
+              '款式定位加载失败，当前仍显示上次数据，请刷新重试。',
+              'Failed to load style tiers. Showing cached data; please refresh and retry.',
+            ),
+          );
           return false;
         } finally {
           setPositionsLoading(false);
@@ -435,11 +461,15 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           setAutoSyncEnabled(Boolean(updated.enabled));
           setAutoSyncStatus('ready');
           if (updated.sourceUrl) setAutoSyncSourceUrl(updated.sourceUrl);
-          toast.success(updated.enabled ? '已开启云表自动同步' : '已关闭云表自动同步');
+          toast.success(
+            updated.enabled
+              ? t('已开启云表自动同步', 'Cloud table auto-sync enabled')
+              : t('已关闭云表自动同步', 'Cloud table auto-sync disabled'),
+          );
         } catch (err) {
           setAutoSyncEnabled(prev);
           logger.warn('Failed to update target cloud auto-sync config', err);
-          toast.error('更新云表自动同步开关失败，请稍后重试。');
+          toast.error(t('更新云表自动同步开关失败，请稍后重试。', 'Failed to update cloud auto-sync setting. Please try again later.'));
         } finally {
           autoSyncMutatingRef.current = Math.max(0, autoSyncMutatingRef.current - 1);
           autoSyncVersionRef.current += 1;
@@ -448,7 +478,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
             void loadAutoSyncConfig();
           }
         }
-      }, [access, autoSyncStatus, autoSyncEnabled, loadAutoSyncConfig]);
+      }, [access, autoSyncStatus, autoSyncEnabled, loadAutoSyncConfig, t]);
 
       useEffect(() => {
         void loadData();
@@ -478,8 +508,9 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
       }, [isActive, readOnly, loadData, loadPositions, loadAutoSyncConfig]);
 
       const rollingMeta = useMemo(() => {
+        void locale;
         return getRollingFourMonthMeta(baseDate);
-      }, [baseDate]);
+      }, [baseDate, locale]);
 
       const rawMatrixRows = useMemo(() => {
         return buildTargetMatrix(
@@ -597,10 +628,11 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
               (k) =>
                 r.spu.toLowerCase().includes(k) ||
                 r.country.toLowerCase().includes(k) ||
-                (r.craft && r.craft.toLowerCase().includes(k)) ||
-                (r.pmcCategory && r.pmcCategory.toLowerCase().includes(k)) ||
-                (r.leafCategory && r.leafCategory.toLowerCase().includes(k)) ||
-                (r.category && r.category.toLowerCase().includes(k)),
+                tc(r.country).toLowerCase().includes(k) ||
+                (r.craft && (r.craft.toLowerCase().includes(k) || td(r.craft).toLowerCase().includes(k))) ||
+                (r.pmcCategory && (r.pmcCategory.toLowerCase().includes(k) || td(r.pmcCategory).toLowerCase().includes(k))) ||
+                (r.leafCategory && (r.leafCategory.toLowerCase().includes(k) || td(r.leafCategory).toLowerCase().includes(k))) ||
+                (r.category && (r.category.toLowerCase().includes(k) || td(r.category).toLowerCase().includes(k))),
             ),
           );
         }
@@ -669,6 +701,8 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
         isSummary,
         rollingMeta.currentMonthKey,
         getWorkbookSales30d,
+        tc,
+        td,
       ]);
 
       const hasActiveFilters =
@@ -739,8 +773,13 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
       );
 
       const totalDraftCount = diffItems.length + positionDiffs.length;
-      useAppBuildReloadGuard(saving || autoSyncSaving ? '月度目标正在保存，请稍后再刷新。'
-        : isActive && totalDraftCount > 0 ? '月度目标有未保存的修改，请先保存或撤销。' : undefined);
+      useAppBuildReloadGuard(
+        saving || autoSyncSaving
+          ? t('月度目标正在保存，请稍后再刷新。', 'Monthly targets are being saved. Please wait before refreshing.')
+          : isActive && totalDraftCount > 0
+            ? t('月度目标有未保存的修改，请先保存或撤销。', 'You have unsaved monthly target changes. Please save or discard them first.')
+            : undefined,
+      );
 
       const spuImageMap = useMemo(() => {
         const map: Record<string, string | null> = {};
@@ -829,7 +868,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
             return;
           }
           if (!positionsReady) {
-            toast.error('款式定位数据尚未加载，请刷新后重试。');
+            toast.error(t('款式定位数据尚未加载，请刷新后重试。', 'Style tier data has not loaded yet. Please refresh and retry.'));
             return;
           }
           const country = selectedCountryRef.current;
@@ -846,7 +885,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           }
           updatePositionDraftState(country, state);
         },
-        [positionsReady, getSavedTier, updatePositionDraftState],
+        [positionsReady, getSavedTier, updatePositionDraftState, t],
       );
 
       const handleRevertTier = useCallback(
@@ -862,7 +901,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           return;
         }
         if (!targetReady) {
-          toast.error('目标数据尚未加载，请刷新后重试。');
+          toast.error(t('目标数据尚未加载，请刷新后重试。', 'Target data has not loaded yet. Please refresh and retry.'));
           return;
         }
         const savedByKey = savedByKeyRef.current;
@@ -882,7 +921,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           }
         }
         updateDraftState(country, state);
-      }, [targetReady, updateDraftState]);
+      }, [targetReady, updateDraftState, t]);
 
       const handleRevertAllDrafts = () => {
         if (writeGuardRef.current.readOnly) {
@@ -896,7 +935,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
           country: selectedCountry,
           ...readTargetPositionDraftState(selectedCountry),
         });
-        toast.info('已撤销全部未保存草稿');
+        toast.info(t('已撤销全部未保存草稿', 'Discarded all unsaved drafts'));
       };
 
       const buildTargetUpdates = (remark: string) =>
@@ -947,9 +986,19 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
               setDraftState({ country, ...readTargetDraftState(country) });
             }
             const parts: string[] = [];
-            if (positionDiffs.length > 0) parts.push(`${positionDiffs.length} 项款式定位`);
-            if (diffItems.length > 0) parts.push(`${diffItems.length} 项月度目标`);
-            toast.success(`已提交 ${parts.join('与 ')}变更申请，待管理员审批通过后生效。`);
+            if (positionDiffs.length > 0) {
+              parts.push(tf('{count} 项款式定位', '{count} style tier(s)', { count: nf(positionDiffs.length) }));
+            }
+            if (diffItems.length > 0) {
+              parts.push(tf('{count} 项月度目标', '{count} monthly target(s)', { count: nf(diffItems.length) }));
+            }
+            toast.success(
+              tf(
+                '已提交 {summary}变更申请，待管理员审批通过后生效。',
+                'Submitted approval request for {summary}; it will take effect after admin approval.',
+                { summary: parts.join(t('与 ', ' and ')) },
+              ),
+            );
             setDiffDrawerOpen(false);
             setChangeRefreshToken((token) => token + 1);
             return;
@@ -968,13 +1017,13 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
             setTargetReady(true);
             setDraftState({ country, ...readTargetDraftState(country) });
           }
-          toast.success(MAINTENANCE_SAVED_MESSAGE);
+          toast.success(td(MAINTENANCE_SAVED_MESSAGE));
           setDiffDrawerOpen(false);
           setChangeRefreshToken((token) => token + 1);
-        } catch (err: any) {
-          const message = err?.message || '网络异常，请稍后重试';
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : t('网络异常，请稍后重试', 'Network error, please try again later.');
           setSaveError(message);
-          toast.error(`保存失败：${message}`);
+          toast.error(tf('保存失败：{message}', 'Save failed: {message}', { message }));
         } finally {
           setSavingDomain(null);
           setSavingRequestId(undefined);
@@ -985,9 +1034,10 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
       const handleExportExcel = async () => {
         try {
           await exportTargetsToExcel(filteredMatrixRows, targetMonths);
-          toast.success('已导出当前月度目标表格！');
-        } catch (err: any) {
-          toast.error(`导出失败：${err.message}`);
+          toast.success(t('已导出当前月度目标表格！', 'Monthly targets exported!'));
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : t('未知错误', 'Unknown error');
+          toast.error(tf('导出失败：{message}', 'Export failed: {message}', { message }));
         }
       };
 
@@ -1013,14 +1063,14 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                 setSearchKeyword(value);
                 if (!value.trim()) clearFocus();
               }}
-              searchPlaceholder="搜索款号 / 品类 / PMC..."
+              searchPlaceholder={t('搜索款号 / 品类 / PMC...', 'Search SPU / Category / PMC...')}
               hasActiveFilters={hasActiveFilters}
               onResetFilters={handleResetFilters}
               filters={
                 <>
                   <PositionFilterPopover
                     value={selectedPositionFilter}
-                    options={POSITION_FILTER_OPTIONS}
+                    options={positionFilterOptions}
                     onChange={setSelectedPositionFilter}
                   />
 
@@ -1036,10 +1086,10 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                       <button
                         type="button"
                         className={`spu-popover-trigger ${moreFilterActiveCount > 0 ? 'active' : ''}`}
-                        aria-label="更多筛选"
+                        aria-label={t('更多筛选', 'More Filters')}
                       >
                         <SlidersHorizontal size={12} className="trigger-icon opacity-75" />
-                        <span className="trigger-label">更多筛选</span>
+                        <span className="trigger-label">{t('更多筛选', 'More Filters')}</span>
                         {moreFilterActiveCount > 0 && (
                           <span className="trigger-badge font-mono">{moreFilterActiveCount}</span>
                         )}
@@ -1053,7 +1103,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                       <div className="flex items-center justify-between border-b pb-2">
                         <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                           <SlidersHorizontal size={13} className="text-primary" />
-                          高级筛选
+                          {t('高级筛选', 'Advanced Filters')}
                         </span>
                         {moreFilterActiveCount > 0 && (
                           <button
@@ -1064,17 +1114,17 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                             }}
                             className="text-[11px] text-primary hover:underline cursor-pointer"
                           >
-                            清空高级筛选
+                            {t('清空高级筛选', 'Clear Filters')}
                           </button>
                         )}
                       </div>
 
                       <div className="space-y-1.5">
                         <span className="text-[11px] font-medium text-muted-foreground block">
-                          目标配置状态
+                          {t('目标配置状态', 'Target Status')}
                         </span>
                         <div className="flex flex-wrap gap-1">
-                          {TARGET_STATUS_OPTIONS.map((option) => {
+                          {targetStatusOptions.map((option) => {
                             const active = selectedStatus === option.key;
                             const count = (targetStatusCounts as Record<string, number>)[option.key];
                             return (
@@ -1089,7 +1139,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                                 }`}
                               >
                                 {option.label}
-                                {typeof count === 'number' ? ` (${count})` : ''}
+                                {typeof count === 'number' ? ` (${nf(count)})` : ''}
                               </button>
                             );
                           })}
@@ -1098,7 +1148,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
 
                       <div className="space-y-1.5">
                         <span className="text-[11px] font-medium text-muted-foreground block">
-                          工艺 / PMC 分类
+                          {t('工艺 / PMC 分类', 'Craft / PMC Category')}
                         </span>
                         <div className="flex flex-wrap gap-1 max-h-40 overflow-y-auto">
                           {availableCrafts.map((pmc) => {
@@ -1120,7 +1170,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                                     : 'bg-foreground/5 text-muted-foreground border-border/70 hover:bg-foreground/10'
                                 }`}
                               >
-                                {pmc}
+                                {td(pmc)}
                               </button>
                             );
                           })}
@@ -1135,23 +1185,31 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                   value={sortBy}
                   sortOrder={sortOrder}
                   onSortOrderChange={setSortOrder}
-                  options={TARGET_SORT_OPTIONS.filter(
-                    (opt) => !opt.key.endsWith('_desc') && !opt.key.endsWith('_asc'),
-                  )}
+                  options={targetSortOptions}
                   onChange={(val) => setSortBy(val as TargetSortField)}
                 />
               }
               stats={
                 <>
-                  <span>{countryLabel}</span>
+                  <span>{tc(countryLabel)}</span>
                   <span>
                     {isSummary ? (
+                      isEn ? (
+                        <>
+                          <b>{nf(styleCount)}</b> styles / <b>{nf(filteredMatrixRows.length)}</b> rows
+                        </>
+                      ) : (
+                        <>
+                          共 <b>{nf(styleCount)}</b> 款 / <b>{nf(filteredMatrixRows.length)}</b> 行
+                        </>
+                      )
+                    ) : isEn ? (
                       <>
-                        共 <b>{styleCount}</b> 款 / <b>{filteredMatrixRows.length}</b> 行
+                        <b>{nf(filteredMatrixRows.length)}</b> styles
                       </>
                     ) : (
                       <>
-                        共 <b>{filteredMatrixRows.length}</b> 款目标
+                        共 <b>{nf(filteredMatrixRows.length)}</b> 款目标
                       </>
                     )}
                   </span>
@@ -1169,7 +1227,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                     >
                       <SelectTrigger
                         size="sm"
-                        aria-label="起始季度"
+                        aria-label={t('起始季度', 'Start Quarter')}
                         className="target-workbook-range-trigger"
                       >
                         <SelectValue />
@@ -1182,7 +1240,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                         ))}
                       </SelectContent>
                     </Select>
-                    <span className="target-workbook-range-separator">至</span>
+                    <span className="target-workbook-range-separator">{t('至', 'to')}</span>
                     <Select
                       value={String(lastQuarter)}
                       onValueChange={(value) => {
@@ -1192,7 +1250,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                     >
                       <SelectTrigger
                         size="sm"
-                        aria-label="结束季度"
+                        aria-label={t('结束季度', 'End Quarter')}
                         className="target-workbook-range-trigger"
                       >
                         <SelectValue />
@@ -1225,19 +1283,19 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                           title={
                             autoSyncStatus === 'ready'
                               ? autoSyncEnabled
-                                ? '云表同步（已开启自动同步）'
-                                : '云表同步（自动同步未开启）'
+                                ? t('云表同步（已开启自动同步）', 'Cloud Sync (Auto-sync enabled)')
+                                : t('云表同步（自动同步未开启）', 'Cloud Sync (Auto-sync disabled)')
                               : autoSyncStatus === 'error'
-                                ? '云表同步（自动同步状态读取失败）'
-                                : '云表同步（正在读取自动同步状态…）'
+                                ? t('云表同步（自动同步状态读取失败）', 'Cloud Sync (Failed to load auto-sync status)')
+                                : t('云表同步（正在读取自动同步状态…）', 'Cloud Sync (Loading auto-sync status...)')
                           }
                         >
                           <CloudDownload className="w-3.5 h-3.5 text-primary" />
-                          <span>云表同步</span>
+                          <span>{t('云表同步', 'Cloud Sync')}</span>
                           {autoSyncStatus === 'ready' && autoSyncEnabled === true && (
                             <span
                               className="target-cloud-sync-status-dot"
-                              aria-label="已开启自动同步"
+                              aria-label={t('已开启自动同步', 'Auto-sync enabled')}
                             />
                           )}
                           <ChevronDown className="w-3 h-3 opacity-70" />
@@ -1255,8 +1313,8 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                           className="target-cloud-sync-popover-link"
                         >
                           <ExternalLink className="w-3.5 h-3.5 text-primary shrink-0" />
-                          <span className="target-cloud-sync-popover-link-label">跳转云表</span>
-                          <span className="target-cloud-sync-popover-link-meta">四国目标表</span>
+                          <span className="target-cloud-sync-popover-link-label">{t('跳转云表', 'Open Cloud Table')}</span>
+                          <span className="target-cloud-sync-popover-link-meta">{t('四国目标表', '4-Market Targets')}</span>
                         </UniversalLink>
                         <div className="target-cloud-sync-popover-divider" />
                         <div className="target-cloud-sync-popover-sync-row">
@@ -1268,8 +1326,8 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                             }`}
                             title={
                               access.canApplyDirectly
-                                ? '开启后将在定时周期及每日快照生成前自动拉取云表目标'
-                                : '仅管理员或维护角色可修改自动同步开关'
+                                ? t('开启后将在定时周期及每日快照生成前自动拉取云表目标', 'Automatically pulls targets from cloud table on schedule and before daily snapshots')
+                                : t('仅管理员或维护角色可修改自动同步开关', 'Only admin or maintainer roles can change auto-sync')
                             }
                           >
                             <Checkbox
@@ -1278,9 +1336,9 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                               onCheckedChange={(checked) => {
                                 void handleToggleAutoSync(Boolean(checked));
                               }}
-                              aria-label="启用自动同步"
+                              aria-label={t('启用自动同步', 'Enable Auto-Sync')}
                             />
-                            <span>启用</span>
+                            <span>{t('启用', 'Enable')}</span>
                           </label>
                           <Button
                             type="button"
@@ -1293,17 +1351,17 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
                             className="target-cloud-sync-popover-btn"
                           >
                             <CloudDownload className="w-3.5 h-3.5 text-primary" />
-                            <span>从云表同步</span>
+                            <span>{t('从云表同步', 'Sync from Cloud')}</span>
                           </Button>
                         </div>
                         <p className="target-cloud-sync-popover-hint">
                           {autoSyncStatus === 'error'
-                            ? '读取自动同步配置失败：请打开弹窗或点击刷新重试'
+                            ? t('读取自动同步配置失败：请打开弹窗或点击刷新重试', 'Failed to load auto-sync config: open dialog or refresh to retry')
                             : autoSyncStatus !== 'ready'
-                              ? '正在读取云表自动同步配置…'
+                              ? t('正在读取云表自动同步配置…', 'Loading cloud auto-sync config...')
                               : autoSyncEnabled
-                                ? '已开启自动同步：每 15 分钟及快照更新前自动对齐云表目标'
-                                : '未开启自动同步：仅在手动点击「从云表同步」后拉取云表目标'}
+                                ? t('已开启自动同步：每 15 分钟及快照更新前自动对齐云表目标', 'Auto-sync enabled: aligns cloud targets every 15 min & before snapshots')
+                                : t('未开启自动同步：仅在手动点击「从云表同步」后拉取云表目标', 'Auto-sync disabled: pulls cloud targets only when manually triggered')}
                         </p>
                       </PopoverContent>
                     </Popover>
@@ -1330,8 +1388,11 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
 
           {salesError && (
             <div role="status" className="target-workbook-notice">
-              上期销量对比与历史月实际销量暂不可用，当前仅显示实时销量与当月/未来月预计销量。
-              <button type="button" onClick={retrySales}>重试</button>
+              {t(
+                '上期销量对比与历史月实际销量暂不可用，当前仅显示实时销量与当月/未来月预计销量。',
+                'Prior-period sales comparison and historical actuals are temporarily unavailable; only live sales and current/future estimates are shown.',
+              )}
+              <button type="button" onClick={retrySales}>{t('重试', 'Retry')}</button>
             </div>
           )}
           <TargetWorkbookGrid
@@ -1361,16 +1422,34 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
             <DraftDock
               message={
                 diffItems.length > 0 && positionDiffs.length > 0 ? (
-                  <>已修改 {diffItems.length} 项月度目标与 {positionDiffs.length} 项款式定位（未保存）</>
+                  <>
+                    {tf(
+                      '已修改 {targetCount} 项月度目标与 {posCount} 项款式定位（未保存）',
+                      'Edited {targetCount} monthly target(s) and {posCount} style tier(s) (unsaved)',
+                      { targetCount: nf(diffItems.length), posCount: nf(positionDiffs.length) },
+                    )}
+                  </>
                 ) : positionDiffs.length > 0 ? (
-                  <>已修改 {positionDiffs.length} 项款式定位草稿（未保存）</>
+                  <>
+                    {tf(
+                      '已修改 {posCount} 项款式定位草稿（未保存）',
+                      'Edited {posCount} style tier draft(s) (unsaved)',
+                      { posCount: nf(positionDiffs.length) },
+                    )}
+                  </>
                 ) : (
-                  <>已修改 {diffItems.length} 项月度目标草稿（未保存）</>
+                  <>
+                    {tf(
+                      '已修改 {targetCount} 项月度目标草稿（未保存）',
+                      'Edited {targetCount} monthly target draft(s) (unsaved)',
+                      { targetCount: nf(diffItems.length) },
+                    )}
+                  </>
                 )
               }
-              discardLabel="撤销全部"
+              discardLabel={t('撤销全部', 'Discard All')}
               onDiscard={handleRevertAllDrafts}
-              commitLabel={`去核对并保存 (${totalDraftCount})`}
+              commitLabel={tf('去核对并保存 ({count})', 'Review & Save ({count})', { count: nf(totalDraftCount) })}
               onCommit={() => setDiffDrawerOpen(true)}
               saving={saving}
             />
@@ -1400,7 +1479,7 @@ export const TargetMonthlyConfigPage: React.FC<TargetMonthlyConfigPageProps> =
             open={auditDrawerOpen}
             onClose={() => setAuditDrawerOpen(false)}
             defaultDomain="target-monthly"
-            title="销售目标配置变更日志"
+            title={t('销售目标配置变更日志', 'Sales Target Configuration Audit Log')}
             resolveStyleImage={resolveAuditStyleImage}
             onPreviewImage={openImagePreview}
             onImageHover={trackImageHover}

@@ -11,6 +11,7 @@ import {
   KeyRound,
   Users,
 } from 'lucide-react';
+import { useLocale } from '@/i18n';
 import { UniversalLink } from '@/platform-kit/components/UniversalLink';
 
 export interface RoleManagementGuideModalProps {
@@ -32,6 +33,7 @@ export default function RoleManagementGuideModal({
   canManage = false,
   roleManageUrl = 'https://example.invalid/opsgrid/roles',
 }: RoleManagementGuideModalProps) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
@@ -56,12 +58,12 @@ export default function RoleManagementGuideModal({
 
   const roleLabel =
     role === 'inventory_admin'
-      ? '管理员 (已获得完整管理权限)'
+      ? t('管理员 (已获得完整管理权限)', 'Administrator (Full management permissions)')
       : role === 'inventory_operator'
-        ? '运营 (具备审批提单权限，无法修改设置与快照)'
+        ? t('运营 (具备审批提单权限，无法修改设置与快照)', 'Operator (Can submit approvals; cannot edit settings or snapshots)')
         : role === 'inventory_maintainer'
-          ? '维护 (目标、比例、定位可直接保存，不可修改设置配置)'
-          : '只读 (仅具备只读查看权限)';
+          ? t('维护 (目标、比例、定位可直接保存，不可修改设置配置)', 'Maintainer (Can save targets, ratios, and positioning directly; cannot edit settings)')
+          : t('只读 (仅具备只读查看权限)', 'Read-Only (View access only)');
 
   if (typeof document === 'undefined') return null;
 
@@ -81,13 +83,13 @@ export default function RoleManagementGuideModal({
             ) : (
               <ShieldAlert size={18} style={{ color: 'var(--primary)' }} />
             )}
-            <strong id="role-guide-modal-title">OpsGrid 角色分配与管理权限配置指引</strong>
+            <strong id="role-guide-modal-title">{t('OpsGrid 角色分配与管理权限配置指引', 'OpsGrid Role Assignment & Access Guide')}</strong>
           </div>
           <button
             type="button"
             className="role-guide-modal-close"
             onClick={onClose}
-            title="关闭指引"
+            title={t('关闭指引', 'Close guide')}
           >
             <X size={15} />
           </button>
@@ -96,28 +98,28 @@ export default function RoleManagementGuideModal({
         <div className="role-guide-modal-body">
           <div className="role-guide-diag-card">
             <div className="role-guide-diag-row">
-              <span className="role-guide-diag-label">当前登录用户</span>
-              <span className="role-guide-diag-val">{userName || '未登录 / 未获取'}</span>
+              <span className="role-guide-diag-label">{t('当前登录用户', 'Current User')}</span>
+              <span className="role-guide-diag-val">{userName || t('未登录 / 未获取', 'Not signed in / Unknown')}</span>
             </div>
             <div className="role-guide-diag-row">
-              <span className="role-guide-diag-label">用户 ID (userId)</span>
+              <span className="role-guide-diag-label">{t('用户 ID (userId)', 'User ID (userId)')}</span>
               <span className="role-guide-diag-val">
-                <code>{userId || '未知'}</code>
+                <code>{userId || t('未知', 'Unknown')}</code>
                 {userId && (
                   <button
                     type="button"
                     className="role-guide-copy-btn"
                     onClick={() => void handleCopyUserId()}
-                    title="点击复制用户 ID"
+                    title={t('点击复制用户 ID', 'Copy User ID')}
                   >
                     {copied ? <Check size={11} /> : <Copy size={11} />}
-                    {copied ? '已复制' : '复制 ID'}
+                    {copied ? t('已复制', 'Copied') : t('复制 ID', 'Copy ID')}
                   </button>
                 )}
               </span>
             </div>
             <div className="role-guide-diag-row">
-              <span className="role-guide-diag-label">当前生效权限</span>
+              <span className="role-guide-diag-label">{t('当前生效权限', 'Effective Role')}</span>
               <span
                 className="role-guide-diag-val"
                 style={{ color: canManage ? 'var(--success)' : 'var(--primary)' }}
@@ -130,9 +132,17 @@ export default function RoleManagementGuideModal({
           <div className="role-guide-info-banner">
             <Info size={16} />
             <div>
-              <strong>如何分配与管理看板角色？</strong>
+              <strong>{t('如何分配与管理看板角色？', 'How to assign and manage workbench roles?')}</strong>
               <div>
-                管理员已可直接在本系统设置的<strong>「角色成员」</strong>面板中，通过「添加」按钮搜索选择人员或行内直接移除成员，改动将实时同步至 OpsGrid 权限底层。若当前账号尚未获得管理员权限，可通过以下途径完成首次授权：
+                {t(
+                  '管理员已可直接在本系统设置的',
+                  'Administrators can directly manage members in the ',
+                )}
+                <strong>{t('「角色成员」', '"Role Members"')}</strong>
+                {t(
+                  '面板中，通过「添加」按钮搜索选择人员或行内直接移除成员，改动将实时同步至 OpsGrid 权限底层。若当前账号尚未获得管理员权限，可通过以下途径完成首次授权：',
+                  ' tab below via the "Add" search or inline removal, syncing live with OpsGrid permissions. If your account does not yet have Admin access, complete initial authorization via either option below:',
+                )}
               </div>
             </div>
           </div>
@@ -142,25 +152,33 @@ export default function RoleManagementGuideModal({
               <div className="role-guide-method-header">
                 <div className="role-guide-method-title">
                   <Users size={14} />
-                  <span>途径一：在 OpsGrid 工作台直接分配角色（推荐，实时生效）</span>
+                  <span>{t('途径一：在 OpsGrid 工作台直接分配角色（推荐，实时生效）', 'Option 1: Assign Roles Directly in OpsGrid Console (Recommended, Instant)')}</span>
                 </div>
-                <span className="role-guide-method-tag tag-recommend">推荐方式</span>
+                <span className="role-guide-method-tag tag-recommend">{t('推荐方式', 'Recommended')}</span>
               </div>
               <ol className="role-guide-step-list">
                 <li>
-                  看向上方工作台顶部工具栏；
+                  {t('看向上方工作台顶部工具栏；', 'Locate the top toolbar of the workbench console;')}
                 </li>
                 <li>
-                  在顶部工具栏右侧找到并点击 <strong>[角色与权限]</strong> 盾牌图标（位于「环境变量」右侧）；
+                  {t('在顶部工具栏右侧找到并点击 ', 'On the right side of the top toolbar, click the ')}
+                  <strong>{t('[角色与权限]', '[Roles & Permissions]')}</strong>
+                  {t(' 盾牌图标（位于「环境变量」右侧）；', ' shield icon (next to Environment Variables);')}
                 </li>
                 <li>
-                  按职责选择<strong>「运营」「管理员」或「维护」</strong>；维护角色可直接保存目标、比例和定位，不能修改设置配置；
+                  {t('按职责选择', 'Select ')}
+                  <strong>{t('「运营」「管理员」或「维护」', '"Operator", "Admin", or "Maintainer"')}</strong>
+                  {t('；维护角色可直接保存目标、比例和定位，不能修改设置配置；', ' according to responsibility (Maintainers can save targets/ratios/positioning directly without Admin settings access);')}
                 </li>
                 <li>
-                  点击「添加成员」，搜索添加您的姓名（<strong>{userName || '当前账号'}</strong>）并确定；
+                  {t('点击「添加成员」，搜索添加您的姓名（', 'Click "Add Member", search for your name (')}
+                  <strong>{userName || t('当前账号', 'Current Account')}</strong>
+                  {t('）并确定；', ') and confirm;')}
                 </li>
                 <li>
-                  添加完成后，回到本页面刷新浏览器，即可获得所分配角色的权限，<strong>无需重启服务</strong>。
+                  {t('添加完成后，回到本页面刷新浏览器，即可获得所分配角色的权限，', 'Once added, return here and refresh your browser to activate the role — ')}
+                  <strong>{t('无需重启服务', 'no server restart required')}</strong>
+                  {t('。', '.')}
                 </li>
               </ol>
             </div>
@@ -169,23 +187,33 @@ export default function RoleManagementGuideModal({
               <div className="role-guide-method-header">
                 <div className="role-guide-method-title">
                   <KeyRound size={14} />
-                  <span>途径二：通过云端环境变量白名单授权（适合快速测试）</span>
+                  <span>{t('途径二：通过云端环境变量白名单授权（适合快速测试）', 'Option 2: Cloud Environment Variable Allowlist (For Quick Testing)')}</span>
                 </div>
-                <span className="role-guide-method-tag tag-secondary">免改角色</span>
+                <span className="role-guide-method-tag tag-secondary">{t('免改角色', 'No Role Edit')}</span>
               </div>
               <ol className="role-guide-step-list">
                 <li>
-                  点击上方控制台工具栏中的 <strong>[环境变量]</strong> 钥匙图标；
+                  {t('点击上方控制台工具栏中的 ', 'Click the ')}
+                  <strong>{t('[环境变量]', '[Environment Variables]')}</strong>
+                  {t(' 钥匙图标；', ' key icon in the top console toolbar;')}
                 </li>
                 <li>
-                  找到配置项 <code>INVENTORY_ADMIN_USER_IDS</code>（若不存在则点击右上角「+ 添加」新增）；
+                  {t('找到配置项 ', 'Find ')}
+                  <code>INVENTORY_ADMIN_USER_IDS</code>
+                  {t('（若不存在则点击右上角「+ 添加」新增）；', ' (or click "+ Add" in the top-right corner if missing);')}
                 </li>
                 <li>
-                  将上方复制的当前用户 ID（<code>{userId || '用户ID'}</code>）粘贴至变量值（多个用户用逗号隔开，填 <code>*</code> 则对所有人开放）；
+                  {t('将上方复制的当前用户 ID（', 'Paste your copied User ID (')}
+                  <code>{userId || t('用户ID', 'User ID')}</code>
+                  {t('）粘贴至变量值（多个用户用逗号隔开，填 ', ') into the value field (comma-separate multiple IDs, or use ')}
+                  <code>*</code>
+                  {t(' 则对所有人开放）；', ' to allow everyone);')}
                 </li>
                 <li>
-                  <strong style={{ color: 'var(--warning)' }}>关键提醒：</strong>
-                  静态环境变量修改后<strong>不会马上生效</strong>，必须重启服务后刷新页面生效。
+                  <strong style={{ color: 'var(--warning)' }}>{t('关键提醒：', 'Important: ')}</strong>
+                  {t('静态环境变量修改后', 'Static env var changes ')}
+                  <strong>{t('不会马上生效', 'do not take effect immediately')}</strong>
+                  {t('，必须重启服务后刷新页面生效。', ' — restart the service and refresh the page.')}
                 </li>
               </ol>
             </div>
@@ -198,17 +226,17 @@ export default function RoleManagementGuideModal({
             target="_blank"
             rel="noopener noreferrer"
             className="admin-platform-link"
-            title="前往 OpsGrid 控制台管理角色与权限"
+            title={t('前往 OpsGrid 控制台管理角色与权限', 'Open OpsGrid Console to manage roles & permissions')}
           >
             <ExternalLink size={13} />
-            <span>前往控制台管理角色 ↗</span>
+            <span>{t('前往控制台管理角色 ↗', 'Manage Roles in Console ↗')}</span>
           </UniversalLink>
           <button
             type="button"
             className="hud-btn hud-btn-primary"
             onClick={onClose}
           >
-            我知道了
+            {t('我知道了', 'Got It')}
           </button>
         </div>
       </div>

@@ -14,6 +14,7 @@ import type { ItemValue } from '@client/src/components/business-ui/entity-combob
 import { CommandGroup, CommandList } from '@client/src/components/ui/command';
 import { ScrollArea } from '@client/src/components/ui/scroll-area';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { useLocale } from '@/i18n';
 
 export type BaseComboboxListProps<T = unknown> = {
   renderItem: (
@@ -56,6 +57,7 @@ export function BaseComboboxList<T>({
     isSuccess,
     size,
   } = useEntityComboboxContext();
+  const { t } = useLocale();
 
   const isItemSelected = useCallback(
     (item: T) => {
@@ -96,7 +98,7 @@ export function BaseComboboxList<T>({
   const content = (() => {
     if (shouldShowPlaceHolder) {
       return (
-        <BaseComboboxEmpty text={'请输入关键词'} className={classNames.empty} />
+        <BaseComboboxEmpty text={t('请输入关键词', 'Type to search')} className={classNames.empty} />
       );
     }
 

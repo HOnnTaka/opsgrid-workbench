@@ -1,4 +1,5 @@
 import { resolveV9WideCoverageRisk } from '@shared/four-country-replenishment-wide-fields';
+import { getActiveLocale, translateCountryScope, tStatic, type AppLocale } from '@/i18n';
 import type { Column, Item } from '../types';
 import {
   classifyRawColumn,
@@ -32,28 +33,63 @@ export interface RawSortPresetOption {
 export const RAW_SORT_PRESETS: ReadonlyArray<RawSortPresetOption> = [
   {
     id: 'smart',
-    label: '智能推荐',
-    description: '依据当前数据特征与视图切面自动匹配最佳排序',
+    get label() {
+      return tStatic('智能推荐', 'Smart Recommend');
+    },
+    get description() {
+      return tStatic(
+        '依据当前数据特征与视图切面自动匹配最佳排序',
+        'Automatically match the best sort order for the current view',
+      );
+    },
   },
   {
     id: 'replenish',
-    label: '急需补货优先',
-    description: '建议下单量与动作预警优先置顶',
+    get label() {
+      return tStatic('急需补货优先', 'Replenish Priority');
+    },
+    get description() {
+      return tStatic(
+        '建议下单量与动作预警优先置顶',
+        'Pin suggested order quantities and action alerts to top',
+      );
+    },
   },
   {
     id: 'hotSales',
-    label: '热销排行优先',
-    description: '按近 30 天销量及近 7 天销量降序',
+    get label() {
+      return tStatic('热销排行优先', 'Top Sellers');
+    },
+    get description() {
+      return tStatic(
+        '按近 30 天销量及近 7 天销量降序',
+        'Sort by 30D sales and 7D sales descending',
+      );
+    },
   },
   {
     id: 'stockoutRisk',
-    label: '断货风险优先',
-    description: '按当前缺货、操作预警与最近缺货日排序',
+    get label() {
+      return tStatic('断货风险优先', 'Stockout Risk');
+    },
+    get description() {
+      return tStatic(
+        '按当前缺货、操作预警与最近缺货日排序',
+        'Sort by active stockouts, action alerts, and earliest stockout date',
+      );
+    },
   },
   {
     id: 'styleCatalog',
-    label: '款色码归类',
-    description: '按 SPU → 颜色 → 尺码升序整理目录',
+    get label() {
+      return tStatic('款色码归类', 'Style Catalog');
+    },
+    get description() {
+      return tStatic(
+        '按 SPU → 颜色 → 尺码升序整理目录',
+        'Group ascending by SPU -> Color -> Size',
+      );
+    },
   },
 ];
 
@@ -392,24 +428,27 @@ export function resolvePresetSortModel(
   scope: FieldScope,
   rows: readonly Item[],
   availableKeySet: ReadonlySet<string>,
+  locale: AppLocale = getActiveLocale(),
 ): {
   sortModel: RawSortRule[];
   reason: string;
   resolvedPreset: Exclude<RawSortPresetId, 'smart'>;
 } {
   const meta = SCOPE_FIELD_MAP[scope];
+  const enCountry = translateCountryScope(meta.countryName, 'en');
 
   if (presetId !== 'smart') {
     const sortModel = buildRulesForPreset(presetId, scope, rows, availableKeySet);
     const label =
-      RAW_SORT_PRESETS.find((item) => item.id === presetId)?.label || '预设排序';
+      RAW_SORT_PRESETS.find((item) => item.id === presetId)?.label ||
+      tStatic('预设排序', 'Preset Sort', locale);
     return { sortModel, reason: label, resolvedPreset: presetId };
   }
 
   if (rows.length === 0) {
     return {
       sortModel: buildRulesForPreset('styleCatalog', scope, rows, availableKeySet),
-      reason: '款色码默认序',
+      reason: tStatic('款色码默认序', 'Default Style Catalog', locale),
       resolvedPreset: 'styleCatalog',
     };
   }
@@ -432,7 +471,11 @@ export function resolvePresetSortModel(
     if (orderCount > 0) {
       return {
         sortModel: buildRulesForPreset('replenish', scope, rows, availableKeySet),
-        reason: `智能排序 · ${meta.countryName}建议下单↓`,
+        reason: tStatic(
+          `智能排序 · ${meta.countryName}建议下单↓`,
+          `Smart Sort · ${enCountry} Suggested Order ↓`,
+          locale,
+        ),
         resolvedPreset: 'replenish',
       };
     }
@@ -449,7 +492,11 @@ export function resolvePresetSortModel(
           rows,
           availableKeySet,
         ),
-        reason: `智能排序 · ${meta.countryName}断货预警优先`,
+        reason: tStatic(
+          `智能排序 · ${meta.countryName}断货预警优先`,
+          `Smart Sort · ${enCountry} Stockout Risk`,
+          locale,
+        ),
         resolvedPreset: 'stockoutRisk',
       };
     }
@@ -464,7 +511,7 @@ export function resolvePresetSortModel(
     if (primary.key && needOrderTotal / rows.length >= 0.45) {
       return {
         sortModel: buildRulesForPreset('replenish', scope, rows, availableKeySet),
-        reason: '智能排序 · 急需补货优先',
+        reason: tStatic('智能排序 · 急需补货优先', 'Smart Sort · Replenish Priority', locale),
         resolvedPreset: 'replenish',
       };
     }
@@ -473,14 +520,18 @@ export function resolvePresetSortModel(
   if (salesCount > 0 && availableKeySet.has(meta.sales30d)) {
     return {
       sortModel: buildRulesForPreset('hotSales', scope, rows, availableKeySet),
-      reason: `智能排序 · ${meta.countryName}30天销量↓`,
+      reason: tStatic(
+        `智能排序 · ${meta.countryName}30天销量↓`,
+        `Smart Sort · ${enCountry} 30D Sales ↓`,
+        locale,
+      ),
       resolvedPreset: 'hotSales',
     };
   }
 
   return {
     sortModel: buildRulesForPreset('styleCatalog', scope, rows, availableKeySet),
-    reason: '智能排序 · 款色码归类',
+    reason: tStatic('智能排序 · 款色码归类', 'Smart Sort · Style Catalog', locale),
     resolvedPreset: 'styleCatalog',
   };
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tdStatic, tStatic } from '@/i18n';
 import type {
   DeliveryTrackingPageDto,
   DeliveryTrackingQuery,
@@ -31,7 +32,9 @@ function isMatchingCacheContext(
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : '货期数据读取失败';
+  return error instanceof Error
+    ? tdStatic(error.message)
+    : tStatic('货期数据读取失败', 'Failed to load delivery tracking data');
 }
 
 export function useDeliveryTrackingQuery(

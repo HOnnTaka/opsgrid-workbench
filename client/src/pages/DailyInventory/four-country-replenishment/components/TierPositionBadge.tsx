@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useLocale } from '@/i18n';
 import {
   getPositionTierKey,
   getPositionTone,
@@ -19,6 +20,7 @@ export const PositionBadge = memo(function PositionBadge({
   className?: string;
   title?: string;
 }) {
+  const { td, tf } = useLocale();
   const pos = normalizeProductPosition(tier);
   if (pos === '-') {
     return <span className={`spu-cmp-pos-none text-muted-foreground ${className}`}>-</span>;
@@ -28,14 +30,15 @@ export const PositionBadge = memo(function PositionBadge({
   const toneClass = `spu-pos-badge-${tone}`;
   const tierKey = getPositionTierKey(pos);
   const tierClass = `spu-tier-${tierKey}`;
+  const displayPos = td(pos);
 
   return (
     <span
       data-tier={tierKey}
       className={`spu-cmp-pos-badge ${toneClass} ${tierClass} ${mini ? 'is-mini' : ''} ${className}`}
-      title={title || `定位: ${pos}`}
+      title={title ? td(title) : tf('定位: {pos}', 'Tier: {pos}', { pos: displayPos })}
     >
-      {pos}
+      {displayPos}
     </span>
   );
 });

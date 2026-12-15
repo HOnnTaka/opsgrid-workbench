@@ -13,6 +13,7 @@ import './index.css';
 import { createPortal } from 'react-dom';
 import { Toaster } from '@client/src/components/ui/sonner';
 import { ThemeProvider } from '@/components/theme-provider';
+import { LocaleProvider } from '@/i18n';
 
 function resolveBrowserBasename(): string {
   const raw = (process.env.CLIENT_BASE_PATH || import.meta.env.BASE_URL || '/').trim();
@@ -64,28 +65,30 @@ const USE_HASH_ROUTER = shouldUseHashRouter(CLIENT_BASE_PATH);
 
 const MainApp = () => {
   const content = (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="light"
-      enableSystem
-      disableTransitionOnChange
-      storageKey="inventory-dashboard-theme"
-    >
-      <AppContainer defaultTheme="light">
-        <ErrorBoundary
-          fallbackRender={({ error, resetErrorBoundary }) => (
-            <DashboardErrorFallback
-              error={error}
-              resetErrorBoundary={resetErrorBoundary}
-              isRoot={true}
-            />
-          )}
-        >
-          <RoutesComponent />
-          {createPortal(<Toaster />, document.body)}
-        </ErrorBoundary>
-      </AppContainer>
-    </ThemeProvider>
+    <LocaleProvider>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="light"
+        enableSystem
+        disableTransitionOnChange
+        storageKey="inventory-dashboard-theme"
+      >
+        <AppContainer defaultTheme="light">
+          <ErrorBoundary
+            fallbackRender={({ error, resetErrorBoundary }) => (
+              <DashboardErrorFallback
+                error={error}
+                resetErrorBoundary={resetErrorBoundary}
+                isRoot={true}
+              />
+            )}
+          >
+            <RoutesComponent />
+            {createPortal(<Toaster />, document.body)}
+          </ErrorBoundary>
+        </AppContainer>
+      </ThemeProvider>
+    </LocaleProvider>
   );
 
   if (USE_HASH_ROUTER) {

@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
+import { getActiveLocale, tdStatic, tfStatic, tStatic, useLocale, type AppLocale } from '@/i18n';
 import { UniversalLink } from '@/platform-kit/components/UniversalLink';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import { logger } from '@/platform-kit/logger';
@@ -214,11 +215,14 @@ type ActionKey =
   | 'delete'
   | 'new';
 
-function formatShanghaiDateTime(value: string): string {
+function formatShanghaiDateTime(
+  value: string,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString('zh-CN', {
+  return date.toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', {
     timeZone: 'Asia/Shanghai',
     hour12: false,
   });
@@ -227,18 +231,19 @@ function formatShanghaiDateTime(value: string): string {
 const tabs: Array<{
   id: Tab;
   label: string;
+  labelEn: string;
   icon: typeof History;
 }> = [
-    { id: 'calculation', label: '计算配置', icon: Settings2 },
-    { id: 'snapshots', label: '快照管理', icon: History },
-    { id: 'push', label: '摘要推送', icon: MessageSquareText },
-    { id: 'robots', label: '机器人管理', icon: Bot },
-    { id: 'approval', label: '审批中心', icon: ShieldCheck },
-    { id: 'members', label: '角色成员', icon: Users },
+    { id: 'calculation', label: '计算配置', labelEn: 'Calculation Rules', icon: Settings2 },
+    { id: 'snapshots', label: '快照管理', labelEn: 'Snapshots', icon: History },
+    { id: 'push', label: '摘要推送', labelEn: 'Digest Push', icon: MessageSquareText },
+    { id: 'robots', label: '机器人管理', labelEn: 'Bots', icon: Bot },
+    { id: 'approval', label: '审批中心', labelEn: 'Approvals', icon: ShieldCheck },
+    { id: 'members', label: '角色成员', labelEn: 'Role Members', icon: Users },
   ];
 function createEmptyPush(userId: string | null): PushDraft {
   return {
-    name: '每日库存图片摘要',
+    name: tStatic('每日库存图片摘要', 'Daily Inventory Image Digest'),
     kind: 'daily',
     country: null,
     recipientUserIds: userId ? [userId] : [],
@@ -539,6 +544,7 @@ const CalculationConfigTab = memo(function CalculationConfigTab({
 });
 
 export default function InventoryAdminPage() {
+  const { t, tr } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as Tab | null;
   const requestId = searchParams.get('requestId') || undefined;
@@ -636,13 +642,15 @@ export default function InventoryAdminPage() {
         <div className="lt-loading-spinner" aria-hidden="true">
           <span className="spinner-inner" />
         </div>
-        <strong>正在打开 系统管理</strong>
-        <span>核验管理权限与历史快照…</span>
+        <strong>{t('正在打开 系统管理', 'Opening System Admin')}</strong>
+        <span>{t('核验管理权限与历史快照…', 'Verifying admin permissions and snapshot history…')}</span>
       </div>
     );
   const canManage = access?.canManage === true;
   const isAuthenticated = access?.authenticated === true;
-  const roleLabel = access?.role ? INVENTORY_ROLE_LABELS[access.role] : '未登录';
+  const roleLabel = access?.role
+    ? tr(INVENTORY_ROLE_LABELS[access.role])
+    : t('未登录', 'Not Signed In');
   // 全部登录角色均可查看系统管理各页签；成员增删、配置保存等写操作仍由 canManage 单独把关
   const visibleTabs = tabs;
 
@@ -652,17 +660,17 @@ export default function InventoryAdminPage() {
         <div className="admin-header-row">
           <div className="admin-denied-header-badge">
             <ShieldAlert size={15} />
-            <span>系统管理受限模式</span>
+            <span>{t('系统管理受限模式', 'System Admin Restricted Mode')}</span>
           </div>
           <div className="admin-header-actions">
             <button
               type="button"
               className="admin-role admin-role-clickable"
               onClick={() => setShowRoleGuide(true)}
-              title="点击查看当前账号权限与授权指引"
+              title={t('点击查看当前账号权限与授权指引', 'Click to view your role permissions and access guide')}
             >
               <ShieldAlert size={14} />
-              <span>{roleLabel} (无管理权限)</span>
+              <span>{roleLabel} {t('(无管理权限)', '(No Admin Permission)')}</span>
             </button>
           </div>
         </div>
@@ -671,14 +679,19 @@ export default function InventoryAdminPage() {
           <div className="admin-denied-icon-wrap">
             <ShieldAlert size={44} className="admin-denied-icon" />
           </div>
-          <h2 className="admin-denied-title">无法访问系统管理页</h2>
+          <h2 className="admin-denied-title">{t('无法访问系统管理页', 'Cannot Access System Admin')}</h2>
           <p className="admin-denied-desc">
-            当前账号未登录或权限校验失败，无法打开系统管理页。
+            {t('当前账号未登录或权限校验失败，无法打开系统管理页。', 'Your account is not signed in or failed permission verification.')}
           </p>
           <div className="admin-denied-info-box">
             <Info size={16} />
             <span>
-              系统管理页对全部登录成员开放只读查看，涵盖计算配置、快照管理、摘要推送、机器人、审批中心与角色成员；配置修改与成员增删仅<strong>管理员</strong>可操作。
+              {t(
+                '系统管理页对全部登录成员开放只读查看，涵盖计算配置、快照管理、摘要推送、机器人、审批中心与角色成员；配置修改与成员增删仅',
+                'Signed-in members have read-only access to Calculation Rules, Snapshots, Digest Push, Bots, Approvals, and Role Members; editing configs and managing members require ',
+              )}
+              <strong>{t('管理员', 'Administrator')}</strong>
+              {t('可操作。', ' permissions.')}
             </span>
           </div>
           <div className="admin-denied-actions">
@@ -687,7 +700,7 @@ export default function InventoryAdminPage() {
               className="hud-btn hud-btn-primary admin-denied-btn"
               onClick={() => navigate(INVENTORY_ROUTES.operations)}
             >
-              返回库销看板
+              {t('返回库销看板', 'Back to Dashboard')}
             </button>
             <button
               type="button"
@@ -695,7 +708,7 @@ export default function InventoryAdminPage() {
               onClick={() => setShowRoleGuide(true)}
             >
               <ExternalLink size={14} />
-              <span>查看角色配置指引</span>
+              <span>{t('查看角色配置指引', 'View Role Setup Guide')}</span>
             </button>
           </div>
         </div>
@@ -727,10 +740,10 @@ export default function InventoryAdminPage() {
             '--admin-tab-count': visibleTabs.length,
           } as React.CSSProperties}
           role="tablist"
-          aria-label="系统管理"
+          aria-label={t('系统管理', 'System Admin')}
         >
           <span className="admin-tab-indicator" aria-hidden="true" />
-          {visibleTabs.map(({ id, label, icon: Icon }) => (
+          {visibleTabs.map(({ id, label, labelEn, icon: Icon }) => (
             <button
               id={`admin-tab-${id}`}
               key={id}
@@ -742,7 +755,7 @@ export default function InventoryAdminPage() {
               onClick={() => selectTab(id)}
             >
               <Icon size={15} />
-              {label}
+              {t(label, labelEn)}
             </button>
           ))}
         </div>
@@ -752,16 +765,16 @@ export default function InventoryAdminPage() {
             target="_blank"
             rel="noopener noreferrer"
             className="admin-platform-link"
-            title="前往 OpsGrid 控制台管理角色与权限配置页面"
+            title={t('前往 OpsGrid 控制台管理角色与权限配置页面', 'Open OpsGrid Console to manage roles & permissions')}
           >
             <ExternalLink size={13} />
-            <span>前往控制台管理角色</span>
+            <span>{t('前往控制台管理角色', 'Manage Roles in Console')}</span>
           </UniversalLink>
           <button
             type="button"
             className="admin-role admin-role-clickable"
             onClick={() => setShowRoleGuide(true)}
-            title="点击查看当前账号权限与授权指引"
+            title={t('点击查看当前账号权限与授权指引', 'Click to view your role permissions and access guide')}
           >
             <ShieldCheck size={14} />
             {roleLabel}
@@ -848,12 +861,13 @@ export default function InventoryAdminPage() {
 }
 
 function ColorReviewScheduleConfigCard({ canManage = false }: { canManage?: boolean }) {
+  const { t, tf } = useLocale();
   const [reviewRule, updateReviewRule] = useColorReviewRule();
 
   const handleUpdate = (updates: Parameters<typeof updateReviewRule>[0]) => {
     if (!canManage) return;
     updateReviewRule(updates);
-    toast.success('复核提醒规则设置已更新并已同步系统配置');
+    toast.success(t('复核提醒规则设置已更新并已同步系统配置', 'Review reminder rule updated and synced'));
   };
 
   const scheduleDaysKey = reviewRule.scheduleDays.join(',');
@@ -864,13 +878,19 @@ function ColorReviewScheduleConfigCard({ canManage = false }: { canManage?: bool
         <div className="sync-schedule-title-area">
           <div className="sync-schedule-title">
             <BellRing size={16} className="text-primary" />
-            <strong>颜色比例定期复核与偏离预警通知</strong>
+            <strong>{t('颜色比例定期复核与偏离预警通知', 'Scheduled Color Ratio Review & Deviation Alert')}</strong>
             <span className="sync-mode-badge targeted">
-              {reviewRule.scheduleDays.join('/')}日 · 偏离阈值 &gt;{reviewRule.divergenceThreshold}%
+              {tf('{days}日 · 偏离阈值 >{threshold}%', 'Days {days} · Threshold >{threshold}%', {
+                days: reviewRule.scheduleDays.join('/'),
+                threshold: reviewRule.divergenceThreshold,
+              })}
             </span>
           </div>
           <p className="sync-schedule-desc">
-            在设定执行日自动比对销量批次，当款色 30 天销量较上期波动超过设定阈值时触发群通知，并在比例维护页标注异动与 30d/90d 参考建议，由运营复核确认。
+            {t(
+              '在设定执行日自动比对销量批次，当款色 30 天销量较上期波动超过设定阈值时触发群通知，并在比例维护页标注异动与 30d/90d 参考建议，由运营复核确认。',
+              'Automatically compares sales batches on scheduled review dates; triggers group alerts when 30d color sales fluctuate beyond threshold and flags 30d/90d guidance on the Allocation page.',
+            )}
           </p>
         </div>
       </div>
@@ -878,17 +898,17 @@ function ColorReviewScheduleConfigCard({ canManage = false }: { canManage?: bool
       <div className="sync-schedule-body" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--card-border, rgba(27, 43, 43, 0.12))' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--muted-foreground)', marginBottom: 6 }}>定期复核执行日：</div>
+            <div style={{ fontSize: 11, color: 'var(--muted-foreground)', marginBottom: 6 }}>{t('定期复核执行日：', 'Scheduled Review Days:')}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               {[
-                { label: '每月 5/20 日', days: [5, 20] },
-                { label: '每月 1/15 日', days: [1, 15] },
-                { label: '每周一', days: [1, 8, 15, 22] },
+                { label: t('每月 5/20 日', '5th & 20th monthly'), days: [5, 20] },
+                { label: t('每月 1/15 日', '1st & 15th monthly'), days: [1, 15] },
+                { label: t('每周一', 'Weekly Mon'), days: [1, 8, 15, 22] },
               ].map((opt) => {
                 const isSelected = scheduleDaysKey === opt.days.join(',');
                 return (
                   <button
-                    key={opt.label}
+                    key={opt.days.join(',')}
                     type="button"
                     disabled={!canManage}
                     onClick={() => handleUpdate({ scheduleDays: opt.days })}
@@ -903,7 +923,7 @@ function ColorReviewScheduleConfigCard({ canManage = false }: { canManage?: bool
           </div>
 
           <div>
-            <div style={{ fontSize: 11, color: 'var(--muted-foreground)', marginBottom: 6 }}>销量波动偏离预警阈值：</div>
+            <div style={{ fontSize: 11, color: 'var(--muted-foreground)', marginBottom: 6 }}>{t('销量波动偏离预警阈值：', 'Sales Deviation Alert Threshold:')}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               {[15, 20, 25, 30].map((th) => {
                 const isSelected = reviewRule.divergenceThreshold === th;
@@ -932,6 +952,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
   canManage?: boolean;
   initialConfig?: SyncScheduleConfig;
 }) {
+  const { t, tf } = useLocale();
   const [loading, setLoading] = useState(!initialConfig);
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<SyncScheduleConfig>(initialConfig ?? DEFAULT_SYNC_SCHEDULE_CONFIG);
@@ -991,7 +1012,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
       ).sort((a, b) => a - b);
 
       if (parsedHours.length === 0) {
-        toast.error("请至少指定一个有效同步整点小时（0~23）");
+        toast.error(t("请至少指定一个有效同步整点小时（0~23）", "Specify at least one valid hour (0–23)"));
         setSaving(false);
         return;
       }
@@ -1011,9 +1032,9 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
       setHoursInput(updated.scheduleHours.join(", "));
       setCronInput(updated.cronMinutes.join(", "));
       publishSyncScheduleConfig(updated);
-      toast.success("页面更新探测配置已保存。");
+      toast.success(t("页面更新探测配置已保存。", "Page update probe schedule saved."));
     } catch (err) {
-      toast.error(errorMessage(err, "保存调度配置失败"));
+      toast.error(errorMessage(err, t("保存调度配置失败", "Failed to save schedule config")));
     } finally {
       setSaving(false);
     }
@@ -1023,7 +1044,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
     setConfig(DEFAULT_SYNC_SCHEDULE_CONFIG);
     setHoursInput(DEFAULT_SYNC_SCHEDULE_CONFIG.scheduleHours.join(", "));
     setCronInput(DEFAULT_SYNC_SCHEDULE_CONFIG.cronMinutes.join(", "));
-    toast.info("已恢复为系统默认推荐配置，点击保存后生效。");
+    toast.info(t("已恢复为系统默认推荐配置，点击保存后生效。", "Restored default recommendations. Click Save to apply."));
   };
 
   const probeDelaySeconds =
@@ -1038,13 +1059,16 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
         <div className="sync-schedule-title-area">
           <div className="sync-schedule-title">
             <Clock size={16} className="text-primary" />
-            <strong>页面数据更新探测</strong>
+            <strong>{t("页面数据更新探测", "Page Refresh Probe Schedule")}</strong>
             <span className="sync-mode-badge targeted">
-              {`靶向探测模式 (${formattedProbeDelay})`}
+              {tf("靶向探测模式 ({delay})", "Targeted Probe ({delay})", { delay: formattedProbeDelay })}
             </span>
           </div>
           <p className="sync-schedule-desc">
-            按计划时段检查已发布快照，发现新版后自动更新页面。快照生成周期可在控制台自动化任务中配置。
+            {t(
+              "按计划时段检查已发布快照，发现新版后自动更新页面。快照生成周期可在控制台自动化任务中配置。",
+              "Checks published snapshots on schedule and refreshes the page automatically when a new version is ready. Generation jobs are configured in console automations.",
+            )}
           </p>
         </div>
         <div className="sync-schedule-actions">
@@ -1053,7 +1077,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
             className="hud-btn hud-btn-ghost"
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? "收起配置" : "展开可编辑配置"}
+            {expanded ? t("收起配置", "Collapse") : t("展开可编辑配置", "Configure Schedule")}
           </button>
         </div>
       </div>
@@ -1064,48 +1088,53 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
             <div className="sync-load-error" role="alert">
               <AlertCircle size={14} />
               <span>
-                调度配置读取失败，当前显示的是系统默认值。为避免覆盖服务端配置，保存已禁用，请刷新页面重试。
+                {t(
+                  "调度配置读取失败，当前显示的是系统默认值。为避免覆盖服务端配置，保存已禁用，请刷新页面重试。",
+                  "Failed to load schedule config; displaying defaults. Saving is disabled to prevent overwriting server config — refresh and retry.",
+                )}
               </span>
             </div>
           )}
           <div className="sync-params-grid">
             <div className="sync-param-item full-width">
               <label className="sync-field-label">
-                每日探测计划整点小时（0~23，逗号分隔）：
+                {t("每日探测计划整点小时（0~23，逗号分隔）：", "Scheduled Probe Hours (0–23, comma-separated):")}
               </label>
               <input
                 type="text"
                 className="admin-input"
                 value={hoursInput}
                 onChange={(e) => setHoursInput(e.target.value)}
-                placeholder="如: 0, 1, 2, ..., 23"
+                placeholder={t("如: 0, 1, 2, ..., 23", "e.g., 0, 1, 2, ..., 23")}
                 disabled={!canManage}
               />
               <span className="sync-param-tip">
-                当前配置了 {hoursInput.split(/[,，\s]+/).filter(Boolean).length} 个计划窗口。
+                {tf("当前配置了 {count} 个计划窗口。", "{count} scheduled window(s) configured.", {
+                  count: hoursInput.split(/[,，\s]+/).filter(Boolean).length,
+                })}
               </span>
             </div>
 
             <div className="sync-param-item">
               <label className="sync-field-label">
-                页面探测阶梯（整点后分钟，逗号分隔）：
+                {t("页面探测阶梯（整点后分钟，逗号分隔）：", "Probe Offsets (minutes past hour, comma-separated):")}
               </label>
               <input
                 type="text"
                 className="admin-input"
                 value={cronInput}
                 onChange={(e) => setCronInput(e.target.value)}
-                placeholder="如: 5, 6, 8, 10"
+                placeholder={t("如: 5, 6, 8, 10", "e.g., 5, 6, 8, 10")}
                 disabled={!canManage}
               />
               <span className="sync-param-tip">
-                按这些时间检查已发布快照；本配置不会更改平台自动化的生成时间。
+                {t("按这些时间检查已发布快照；本配置不会更改平台自动化的生成时间。", "Polls published snapshots at these offsets; does not alter automation job times.")}
               </span>
             </div>
 
             <div className="sync-param-item">
               <label className="sync-field-label">
-                前端靶向首发探针延迟（秒）：
+                {t("前端靶向首发探针延迟（秒）：", "Initial Targeted Probe Delay (seconds):")}
               </label>
               <input
                 type="number"
@@ -1117,7 +1146,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
                 disabled={!canManage}
               />
               <span className="sync-param-tip">
-                默认 330 秒；平台生成尚未完成时，按后续探测阶梯继续检查。
+                {t("默认 330 秒；平台生成尚未完成时，按后续探测阶梯继续检查。", "Default 330s; falls back to subsequent probe offsets if generation is still running.")}
               </span>
             </div>
           </div>
@@ -1131,7 +1160,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
                 onClick={() => void handleSave()}
               >
                 <Save size={14} />
-                {saving ? "正在保存…" : "保存调度配置"}
+                {saving ? t("正在保存…", "Saving…") : t("保存调度配置", "Save Schedule")}
               </button>
               <button
                 type="button"
@@ -1139,7 +1168,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
                 disabled={saving || loading || loadError}
                 onClick={handleReset}
               >
-                恢复推荐默认
+                {t("恢复推荐默认", "Reset Defaults")}
               </button>
             </div>
           )}
@@ -1150,6 +1179,7 @@ function SyncScheduleConfigCard({ canManage = false, initialConfig }: {
 }
 
 function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
+  const { locale, t, tf, td } = useLocale();
   const navigate = useNavigate();
   const [scheduleConfig, setScheduleConfig] = useState<SyncScheduleConfig>();
   const [metadataLoaded, setMetadataLoaded] = useState(false);
@@ -1177,10 +1207,19 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
     try {
       const result = await triggerHistoryBaseBackfill(50);
       toast.success(
-        `历史基础库销回填完成：新增 ${result.backfilledSnapshots} 份，跳过 ${result.skippedSnapshots} 份，失败 ${result.failedSnapshots} 份，待回填剩余 ${result.remainingSnapshots} 份`,
+        tf(
+          '历史基础库销回填完成：新增 {added} 份，跳过 {skipped} 份，失败 {failed} 份，待回填剩余 {remaining} 份',
+          'Historical base backfill complete: {added} added, {skipped} skipped, {failed} failed, {remaining} remaining',
+          {
+            added: result.backfilledSnapshots,
+            skipped: result.skippedSnapshots,
+            failed: result.failedSnapshots,
+            remaining: result.remainingSnapshots,
+          },
+        ),
       );
     } catch (backfillErr) {
-      toast.error(errorMessage(backfillErr, '触发历史基础库销回填失败'));
+      toast.error(errorMessage(backfillErr, t('触发历史基础库销回填失败', 'Failed to trigger historical base backfill')));
     } finally {
       setBackfillingHistory(false);
     }
@@ -1195,15 +1234,18 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
         manifest?: Pick<SnapshotManifest, 'version' | 'snapshotDate' | 'forcedMixedBatches'>;
       }>('post', '/api/daily-inventory/history/generate?force=true');
       if (res.manifest?.forcedMixedBatches === true) {
-        toast.warning('已使用不同批次来源生成，请核对各表数据时间。');
+        toast.warning(t('已使用不同批次来源生成，请核对各表数据时间。', 'Generated from mixed batch sources — please verify source table timestamps.'));
       } else {
         toast.success(
-          `快照已成功生成！日期：${res.manifest?.snapshotDate || '今日'}，版本：${res.manifest?.version?.slice(0, 18) || ''}`,
+          tf('快照已成功生成！日期：{date}，版本：{version}', 'Snapshot generated! Date: {date}, Version: {version}', {
+            date: res.manifest?.snapshotDate || t('今日', 'Today'),
+            version: res.manifest?.version?.slice(0, 18) || '',
+          }),
         );
       }
       await load(true);
     } catch (genError) {
-      const msg = errorMessage(genError, '触发快照生成失败');
+      const msg = errorMessage(genError, t('触发快照生成失败', 'Failed to trigger snapshot generation'));
       if (isSnapshotGenerationPending(msg)) {
         toast.info(msg);
         void load(true);
@@ -1234,7 +1276,7 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
           next.find((row) => row.version === current?.version) || next[0],
       );
     } catch (loadError) {
-      setError(errorMessage(loadError, '快照历史读取失败'));
+      setError(errorMessage(loadError, tStatic('快照历史读取失败', 'Failed to load snapshot history')));
     } finally {
       setMetadataLoaded(true);
       if (refresh) setRefreshing(false);
@@ -1268,19 +1310,19 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
       {metadataLoaded ? (
         <SyncScheduleConfigCard canManage={canManage} initialConfig={scheduleConfig} />
       ) : (
-        <div className="admin-feedback" role="status">正在读取调度配置…</div>
+        <div className="admin-feedback" role="status">{t('正在读取调度配置…', 'Loading schedule configuration…')}</div>
       )}
       <div className="admin-toolbar">
         <div>
-          <strong>趋势摘要</strong>
+          <strong>{t('趋势摘要', 'Trend Snapshots')}</strong>
           <span>
-            {rows ? `${rows.length} 个按日保留的趋势摘要` : '正在读取趋势摘要'}
+            {rows ? tf('{count} 个按日保留的趋势摘要', '{count} daily trend snapshot(s) retained', { count: rows.length }) : t('正在读取趋势摘要', 'Loading trend snapshots')}
           </span>
           {liveState && (
             <span className={`snapshot-live-state ${liveState}`}>
               {liveState === 'available'
-                ? '实时数据已有新版'
-                : '实时数据同步中'}
+                ? t('实时数据已有新版', 'New live data available')
+                : t('实时数据同步中', 'Live data syncing')}
             </span>
           )}
         </div>
@@ -1292,10 +1334,10 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
                 className="hud-btn hud-btn-ghost"
                 disabled={initialLoading || refreshing || generating || backfillingHistory}
                 onClick={() => void handleBackfillHistory()}
-                title="将尚未结构化落库的历史全量快照按批回填至基础库销表"
+                title={t('将尚未结构化落库的历史全量快照按批回填至基础库销表', 'Backfill unpersisted historical snapshots into the base sales-inventory table in batches')}
               >
                 <BusyLabel busy={backfillingHistory} icon={Database}>
-                  {backfillingHistory ? '回填中…' : '回填历史基础数据'}
+                  {backfillingHistory ? t('回填中…', 'Backfilling…') : t('回填历史基础数据', 'Backfill History Base')}
                 </BusyLabel>
               </button>
               <button
@@ -1304,12 +1346,12 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
                 onClick={() => void handleGenerate()}
                 title={
                   liveState === 'available'
-                    ? '实时数据已有新版，点击立即生成最新快照'
-                    : '当前已是最新快照，点击将强制重新计算'
+                    ? t('实时数据已有新版，点击立即生成最新快照', 'New live data available — click to generate snapshot now')
+                    : t('当前已是最新快照，点击将强制重新计算', 'Snapshot is up to date — click to force recalculation')
                 }
               >
                 <BusyLabel busy={generating} icon={Zap}>
-                  {generating ? '生成中…' : '立即生成快照'}
+                  {generating ? t('生成中…', 'Generating…') : t('立即生成快照', 'Generate Snapshot')}
                 </BusyLabel>
               </button>
             </>
@@ -1320,7 +1362,7 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
             onClick={() => void load(true)}
           >
             <BusyLabel busy={refreshing} icon={RefreshCw}>
-              {refreshing ? '刷新中…' : '刷新'}
+              {refreshing ? t('刷新中…', 'Refreshing…') : t('刷新', 'Refresh')}
             </BusyLabel>
           </button>
         </div>
@@ -1329,11 +1371,11 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
         <div className="admin-feedback error" role="alert">
           <AlertCircle size={18} />
           <div>
-            <strong>趋势摘要加载失败</strong>
-            <span>{error}</span>
+            <strong>{t('趋势摘要加载失败', 'Failed to Load Snapshots')}</strong>
+            <span>{td(error)}</span>
           </div>
           <button className="hud-btn hud-btn-ghost" onClick={() => void load()}>
-            重试
+            {t('重试', 'Retry')}
           </button>
         </div>
       ) : initialLoading ? (
@@ -1341,8 +1383,8 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
           <div className="lt-loading-spinner" aria-hidden="true">
             <span className="spinner-inner" />
           </div>
-          <strong>正在加载趋势摘要</strong>
-          <span>读取按日关键指标与元数据…</span>
+          <strong>{t('正在加载趋势摘要', 'Loading Trend Snapshots')}</strong>
+          <span>{t('读取按日关键指标与元数据…', 'Reading daily key metrics and metadata…')}</span>
         </div>
       ) : (
         <div className="admin-split">
@@ -1350,10 +1392,10 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>数据日期</th>
-                  <th>生成时间</th>
-                  <th>版本</th>
-                  <th>状态</th>
+                  <th>{t('数据日期', 'Data Date')}</th>
+                  <th>{t('生成时间', 'Generated At')}</th>
+                  <th>{t('版本', 'Version')}</th>
+                  <th>{t('状态', 'Status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1376,22 +1418,22 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
                       }}
                     >
                       <td>{row.snapshotDate}</td>
-                      <td>{formatShanghaiDateTime(row.generatedAt)}</td>
+                      <td>{formatShanghaiDateTime(row.generatedAt, locale)}</td>
                       <td>
                         <code>{row.version.slice(0, 18)}</code>
                       </td>
                       <td>
                         <div className="status-badges">
                           {row.active && (
-                            <span className="status-badge active">当前</span>
+                            <span className="status-badge active">{t('当前', 'Active')}</span>
                           )}
                           {isLatestGenerated && (
                             <span className="status-badge latest">
-                              最新已生成
+                              {t('最新已生成', 'Latest')}
                             </span>
                           )}
                           {!row.active && !isLatestGenerated && (
-                            <span className="status-badge">可用</span>
+                            <span className="status-badge">{t('可用', 'Ready')}</span>
                           )}
                         </div>
                       </td>
@@ -1402,31 +1444,34 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
             </table>
             {!rows?.length && (
               <div className="admin-empty">
-                <strong>暂无趋势摘要</strong>
-                <span>趋势摘要会在数据就绪后按业务日期自动生成。</span>
+                <strong>{t('暂无趋势摘要', 'No Trend Snapshots')}</strong>
+                <span>{t('趋势摘要会在数据就绪后按业务日期自动生成。', 'Trend snapshots are generated automatically by business date once data is ready.')}</span>
               </div>
             )}
           </div>
           <aside className="snapshot-detail">
-            <h2>趋势摘要详情</h2>
+            <h2>{t('趋势摘要详情', 'Snapshot Details')}</h2>
             {selected ? (
               <>
                 <dl>
-                  <dt>版本</dt>
+                  <dt>{t('版本', 'Version')}</dt>
                   <dd>
                     <code>{selected.version}</code>
                   </dd>
-                  <dt>数据日期</dt>
+                  <dt>{t('数据日期', 'Data Date')}</dt>
                   <dd>{selected.snapshotDate}</dd>
-                  <dt>校验值</dt>
+                  <dt>{t('校验值', 'Checksum')}</dt>
                   <dd>
                     <code>{selected.checksum}</code>
                   </dd>
-                  <dt>写入时间</dt>
-                  <dd>{formatShanghaiDateTime(selected.createdAt)}</dd>
+                  <dt>{t('写入时间', 'Written At')}</dt>
+                  <dd>{formatShanghaiDateTime(selected.createdAt, locale)}</dd>
                 </dl>
                 <p className="snapshot-retention-note">
-                  不支持将全局决策工作台回切至历史全量页面；历史各日的基础库存与销量数据可通过独立只读视图进行查询、对比与导出。
+                  {t(
+                    '不支持将全局决策工作台回切至历史全量页面；历史各日的基础库存与销量数据可通过独立只读视图进行查询、对比与导出。',
+                    'Rolling back the entire decision workbench to a full historical state is not supported; use the read-only history view to inspect, compare, and export daily base stock & sales.',
+                  )}
                 </p>
                 <div style={{ marginTop: 10 }}>
                   <button
@@ -1439,12 +1484,12 @@ function SnapshotManager({ canManage = false }: { canManage?: boolean }) {
                     }
                   >
                     <History size={14} aria-hidden="true" />
-                    查看该日历史基础库销
+                    {t('查看该日历史基础库销', 'View Base Sales History')}
                   </button>
                 </div>
               </>
             ) : (
-              <div className="admin-empty">选择一个版本查看详情</div>
+              <div className="admin-empty">{t('选择一个版本查看详情', 'Select a version to view details')}</div>
             )}
           </aside>
         </div>
@@ -1460,6 +1505,7 @@ function PushManager({
   access: Access;
   onNavigateToRobots?: () => void;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const canManage = access.canManage === true;
   const [configs, setConfigs] = useState<PushConfig[]>();
   const [selectedId, setSelectedId] = useState<string>();
@@ -1669,7 +1715,13 @@ function PushManager({
           setCountryRecipients(nextRecipients);
         }
       })
-      .catch((err) => { if (active) setColorReviewConfigError(errorMessage(err, '读取复核通知设置失败，请刷新重试。')); })
+      .catch((err) => {
+        if (active) {
+          setColorReviewConfigError(
+            errorMessage(err, tStatic('读取复核通知设置失败，请刷新重试。', 'Failed to load review notification settings. Please refresh and retry.')),
+          );
+        }
+      })
       .finally(() => { if (active) setColorReviewConfigLoading(false); });
     return () => { active = false; };
   }, []);
@@ -1724,7 +1776,7 @@ function PushManager({
       setConfiguredBots(list);
       return list;
     } catch (err) {
-      const msg = errorMessage(err, '读取服务端群机器人失败');
+      const msg = errorMessage(err, tStatic('读取服务端群机器人失败', 'Failed to load server webhook bots'));
       setBotsError(msg);
       // 失败严禁伪造默认机器人或伪装成功，如实呈现失败状态供重试
       setConfiguredBots([]);
@@ -1749,7 +1801,11 @@ function PushManager({
       return;
     }
     if (bot.enabled === false) {
-      toast.info(`提示：群机器人 [${bot.name}] 当前处于停用状态，若需正常投递建议点击行内启用按钮。`);
+      toast.info(
+        tf('提示：群机器人 [{name}] 当前处于停用状态，若需正常投递建议点击行内启用按钮。', 'Note: Bot [{name}] is currently disabled. Enable it in Bot Manager to receive pushes.', {
+          name: td(bot.name),
+        }),
+      );
     }
     setDraft((current) => ({
       ...current,
@@ -1779,7 +1835,7 @@ function PushManager({
           : data[0]?.id || 'color-review';
       });
     } catch (loadError) {
-      setError(errorMessage(loadError, '推送配置读取失败'));
+      setError(errorMessage(loadError, tStatic('推送配置读取失败', 'Failed to load push configurations')));
     } finally {
       if (refresh) setRefreshing(false);
     }
@@ -1880,9 +1936,9 @@ function PushManager({
         }
         await load(true);
         if (nextId) setSelectedId(nextId);
-        toast.success('推送配置已保存。');
+        toast.success(t('推送配置已保存。', 'Push configuration saved.'));
       },
-      '保存失败',
+      t('保存失败', 'Failed to save'),
     );
 
   const remove = () => {
@@ -1895,9 +1951,9 @@ function PushManager({
         setDraft(createEmptyPush(access.userId));
         setPreview(undefined);
         await load(true);
-        toast.success('推送配置已删除。');
+        toast.success(t('推送配置已删除。', 'Push configuration deleted.'));
       },
-      '删除失败',
+      t('删除失败', 'Failed to delete'),
     );
   };
 
@@ -1917,9 +1973,9 @@ function PushManager({
           });
           openImagePreview(
             objectUrl,
-            '每日库销决策摘要 · 现代终端 HUD 大图',
+            t('每日库销决策摘要 · 现代终端 HUD 大图', 'Daily Inventory Decision Digest · HUD Preview'),
           );
-          toast.success('大图预览已生成并打开。');
+          toast.success(t('大图预览已生成并打开。', 'Image preview generated.'));
         } else {
           const result = await request<PushPreview>(
             'post',
@@ -1928,10 +1984,10 @@ function PushManager({
           );
           setPreview(result);
           setPreviewImageUrl(undefined);
-          toast.success('文本预览已更新。');
+          toast.success(t('文本预览已更新。', 'Text preview updated.'));
         }
       },
-      '预览生成失败',
+      t('预览生成失败', 'Failed to generate preview'),
     );
 
   const test = () => {
@@ -1949,17 +2005,20 @@ function PushManager({
         );
         if (res?.failureCount && res.failureCount > 0) {
           toast.warning(
-            `测试消息部分发送成功（已送达 ${res.deliveredTo || '部分目标'}，${res.failureCount} 个目标失败）。`,
+            tf('测试消息部分发送成功（已送达 {target}，{failed} 个目标失败）。', 'Test partially sent (delivered to {target}; {failed} failed).', {
+              target: res.deliveredTo || t('部分目标', 'some targets'),
+              failed: res.failureCount,
+            }),
           );
         } else {
           toast.success(
             res?.deliveredTo
-              ? `测试消息已发送至 ${res.deliveredTo}。`
-              : '测试消息已发送成功。',
+              ? tf('测试消息已发送至 {target}。', 'Test message sent to {target}.', { target: res.deliveredTo })
+              : t('测试消息已发送成功。', 'Test message sent successfully.'),
           );
         }
       },
-      '测试发送失败',
+      t('测试发送失败', 'Test dispatch failed'),
     );
   };
 
@@ -1973,13 +2032,16 @@ function PushManager({
         }>('post', '/api/inventory-push/send', pushPayload(draft, availableBots));
         if (Number(result.failureCount || 0) > 0) {
           toast.warning(
-            `已成功发送 ${result.successCount || 0} 个目标，${result.failureCount} 个目标失败。`,
+            tf('已成功发送 {success} 个目标，{failed} 个目标失败。', 'Sent to {success} target(s); {failed} failed.', {
+              success: result.successCount || 0,
+              failed: result.failureCount || 0,
+            }),
           );
           return;
         }
-        toast.success('已发送到当前配置的接收对象。');
+        toast.success(t('已发送到当前配置的接收对象。', 'Sent to configured recipients.'));
       },
-      '发送失败',
+      t('发送失败', 'Dispatch failed'),
     );
   };
 
@@ -1989,11 +2051,11 @@ function PushManager({
     setDraft(createEmptyPush(access.userId));
     setPreview(undefined);
     window.setTimeout(() => setAction(undefined), 150);
-    toast.info('已创建未保存的图片摘要配置。');
+    toast.info(t('已创建未保存的图片摘要配置。', 'Created new unsaved image digest configuration.'));
   };
 
   const buildColorReviewPayload = (): ColorReviewNotificationConfig => {
-    if (colorReviewRuleError) throw new Error(colorReviewRuleError);
+    if (colorReviewRuleError) throw new Error(td(colorReviewRuleError));
 
     const formattedCountryDestinations: ColorReviewCountryDestinations = {};
     for (const c of COLOR_REVIEW_COUNTRIES) {
@@ -2011,7 +2073,7 @@ function PushManager({
 
     const mergedDestinations = mergeCountryDestinations(formattedCountryDestinations, globalDestinations);
     if (mergedDestinations.length === 0) {
-      throw new Error('请至少在全局或四国标签中设置 1 个通知接收目标。');
+      throw new Error(t('请至少在全局或四国标签中设置 1 个通知接收目标。', 'Configure at least 1 recipient under Global or Site tabs.'));
     }
 
     return {
@@ -2042,9 +2104,10 @@ function PushManager({
         recipientUserIds: colorReviewUserIds,
       });
       clearColorRatioReviewCache();
-      toast.success('复核日期、偏离阈值与四国通知人已成功保存。');
+      toast.success(t('复核日期、偏离阈值与四国通知人已成功保存。', 'Review schedule, thresholds, and recipients saved.'));
     } catch (err) {
-      toast.error((err as Error)?.message || '保存设置失败');
+      const rawMsg = (err as Error)?.message;
+      toast.error(rawMsg ? td(rawMsg) : t('保存设置失败', 'Failed to save settings'));
     } finally {
       setIsColorReviewSaving(false);
     }
@@ -2054,34 +2117,64 @@ function PushManager({
     res: (BusinessNotificationResult & { countries?: string[] }) | undefined,
     mode: 'send' | 'test',
   ) => {
-    const label = mode === 'send' ? '立即发送' : '测试消息发送';
+    const label = mode === 'send' ? t('立即发送', 'Dispatch') : t('测试消息发送', 'Test dispatch');
     if (!res) {
-      toast.error(`${label}失败：服务端未返回有效投递结果`);
+      toast.error(tf('{label}失败：服务端未返回有效投递结果', '{label} failed: no valid delivery receipt returned', { label }));
       return;
     }
     if (res.status === 'failed' || (res.failureCount && res.failureCount > 0 && !res.successCount)) {
-      toast.error(`${label}失败：${res.error || '部分通知目标投递未成功，请检查机器人 Webhook 与网络'}`);
+      toast.error(
+        tf('{label}失败：{reason}', '{label} failed: {reason}', {
+          label,
+          reason: res.error ? td(res.error) : t('部分通知目标投递未成功，请检查机器人 Webhook 与网络', 'Delivery failed for targets; verify bot Webhooks and network'),
+        }),
+      );
       return;
     }
     if (res && res.status === 'partial_failure') {
-      toast.warning(`部分${mode === 'send' ? '目标' : '国家卡片'}发送失败：已成功 ${res.successCount} 条，失败 ${res.failureCount} 条（${res.error || ''}）`);
+      toast.warning(
+        mode === 'send'
+          ? tf('部分目标发送失败：已成功 {success} 条，失败 {failed} 条（{err}）', 'Partial target failure: {success} succeeded, {failed} failed ({err})', {
+              success: res.successCount ?? 0,
+              failed: res.failureCount ?? 0,
+              err: res.error ? td(res.error) : '',
+            })
+          : tf('部分国家卡片发送失败：已成功 {success} 条，失败 {failed} 条（{err}）', 'Partial site card failure: {success} succeeded, {failed} failed ({err})', {
+              success: res.successCount ?? 0,
+              failed: res.failureCount ?? 0,
+              err: res.error ? td(res.error) : '',
+            }),
+      );
       return;
     }
     const delivered = (res?.deliveries || []).filter((item) => item.success);
     const botDeliveryCount = delivered.filter((item) => item.channel === 'webhook_bot').length;
     const userDeliveryCount = delivered.filter((item) => item.channel === 'plugin_user').length;
     const channelSummary = delivered.length
-      ? `（Webhook 群组 ${botDeliveryCount} 次 / 成员私信 ${userDeliveryCount} 次）`
+      ? tf('（Webhook 群组 {bots} 次 / 成员私信 {users} 次）', ' (Webhook bots: {bots} / Direct messages: {users})', {
+          bots: botDeliveryCount,
+          users: userDeliveryCount,
+        })
       : '';
     const countryCount = res?.countries?.length || 0;
     if (mode === 'test') {
-      toast.success(`测试发送成功！已仅向当前登录人推送 ${countryCount} 个国家的独立异常款色卡片${channelSummary}。`);
+      toast.success(
+        tf('测试发送成功！已仅向当前登录人推送 {count} 个国家的独立异常款色卡片{summary}。', 'Test sent! Pushed {count} site colorway card(s) to you only{summary}.', {
+          count: countryCount,
+          summary: channelSummary,
+        }),
+      );
       return;
     }
     toast.success(
       countryCount > 0
-        ? `已向当前配置的接收对象发送 ${countryCount} 个国家的异常款色预警${channelSummary}。`
-        : `已向全局接收对象发送本期颜色比例复核通知${channelSummary}。`,
+        ? tf('已向当前配置的接收对象发送 {count} 个国家的异常款色预警{summary}。', 'Sent flagged colorway alerts for {count} site(s){summary}.', {
+            count: countryCount,
+            summary: channelSummary,
+          })
+        : tf('已向全局接收对象发送本期颜色比例复核通知{summary}。', 'Sent color ratio review digest to global recipients{summary}.', {
+            summary: channelSummary,
+          }),
     );
   };
 
@@ -2098,7 +2191,7 @@ function PushManager({
       });
       reportColorReviewDispatchResult(response.data, 'send');
     } catch (err) {
-      toast.error(errorMessage(err, '立即发送失败，请检查接收对象配置与网络'));
+      toast.error(errorMessage(err, t('立即发送失败，请检查接收对象配置与网络', 'Dispatch failed; verify recipients and network')));
     } finally {
       setIsColorReviewSending(false);
     }
@@ -2107,8 +2200,8 @@ function PushManager({
   const handleTestColorReview = async () => {
     try {
       setIsColorReviewTesting(true);
-      if (colorReviewRuleError) throw new Error(colorReviewRuleError);
-      if (!access.userId) throw new Error('无法识别当前登录人，不能执行个人测试发送。');
+      if (colorReviewRuleError) throw new Error(td(colorReviewRuleError));
+      if (!access.userId) throw new Error(t('无法识别当前登录人，不能执行个人测试发送。', 'Cannot identify current user for self-test dispatch.'));
 
       // 测试验收始终只发给当前登录人；保存的群机器人和各国运营不会收到测试消息。
       const response = await axiosForBackend<BusinessNotificationResult & { countries?: string[] }>({
@@ -2117,7 +2210,8 @@ function PushManager({
       });
       reportColorReviewDispatchResult(response.data, 'test');
     } catch (err) {
-      toast.error((err as Error)?.message || '测试消息发送失败，请检查机器人 Webhook 配置与权限');
+      const rawMsg = (err as Error)?.message;
+      toast.error(rawMsg ? td(rawMsg) : t('测试消息发送失败，请检查机器人 Webhook 配置与权限', 'Test dispatch failed; check Webhook config and permissions'));
     } finally {
       setIsColorReviewTesting(false);
     }
@@ -2125,12 +2219,17 @@ function PushManager({
 
   const initialLoading = configs === undefined && !error;
   const formBusy = Boolean(action);
+  const activeCountryName = tc(
+    COLOR_REVIEW_COUNTRIES.find((c) => c.code === activeCountryTab)?.name || activeCountryTab,
+  );
+  const selfScopeLabel = activeCountryTab === 'ALL' ? t('全局', 'Global') : activeCountryTab;
+
   return (
     <div className="admin-workspace">
       <div className="admin-toolbar">
         <div>
-          <strong>推送任务</strong>
-          <span>默认发送服务端渲染的图片摘要，旧文本与卡片继续兼容</span>
+          <strong>{t('推送任务', 'Push Tasks')}</strong>
+          <span>{t('默认发送服务端渲染的图片摘要，旧文本与卡片继续兼容', 'Sends server-rendered digest images by default; legacy text & interactive cards remain supported.')}</span>
         </div>
         <div className="toolbar-actions">
           <button
@@ -2139,7 +2238,7 @@ function PushManager({
             onClick={() => void load(true)}
           >
             <BusyLabel busy={refreshing} icon={RefreshCw}>
-              {refreshing ? '刷新中…' : '刷新'}
+              {refreshing ? t('刷新中…', 'Refreshing…') : t('刷新', 'Refresh')}
             </BusyLabel>
           </button>
           {canManage && (
@@ -2149,7 +2248,7 @@ function PushManager({
               onClick={createNew}
             >
               <BusyLabel busy={action === 'new'} icon={Plus}>
-                新建配置
+                {t('新建配置', 'New Task')}
               </BusyLabel>
             </button>
           )}
@@ -2159,21 +2258,21 @@ function PushManager({
         <div className="admin-feedback error" role="alert">
           <AlertCircle size={18} />
           <div>
-            <strong>推送配置加载失败</strong>
-            <span>{error}</span>
+            <strong>{t('推送配置加载失败', 'Failed to Load Push Configs')}</strong>
+            <span>{td(error)}</span>
           </div>
           <button className="hud-btn hud-btn-ghost" onClick={() => void load()}>
-            重试
+            {t('重试', 'Retry')}
           </button>
         </div>
       ) : initialLoading ? (
         <div className="admin-loading">
           <LoaderCircle className="admin-spinner" size={20} />
-          正在加载推送配置…
+          {t('正在加载推送配置…', 'Loading push configurations…')}
         </div>
       ) : (
         <div className="push-layout">
-          <nav className="push-config-list" aria-label="推送配置">
+          <nav className="push-config-list" aria-label={t('推送配置', 'Push Configurations')}>
             {configs?.map((item) => {
               const isFirstUpdate = item.triggerType === 'first_daily_update';
               const destinations = readDestinations(
@@ -2189,29 +2288,29 @@ function PushManager({
                   onClick={() => setSelectedId(item.id)}
                 >
                   <div className="push-config-item-title-row">
-                    <span className="push-config-item-name">{item.name}</span>
+                    <span className="push-config-item-name">{td(item.name)}</span>
                     <span
                       className={`push-status-badge ${item.enabled ? 'is-enabled' : 'is-disabled'}`}
                     >
                       {item.enabled
                         ? isFirstUpdate
-                          ? '首次更新'
+                          ? t('首次更新', 'First Sync')
                           : item.scheduleTime
-                        : '未启用'}
+                        : t('未启用', 'Disabled')}
                     </span>
                   </div>
                   <small className="push-config-item-meta">
                     <span className="push-type-tag">
                       {item.templateType === 'image'
-                        ? '图片'
+                        ? t('图片', 'Image')
                         : item.templateType === 'card'
-                          ? '卡片'
-                          : '文本'}
+                          ? t('卡片', 'Card')
+                          : t('文本', 'Text')}
                     </span>
                     <span>·</span>
-                    <span>{destinations.recipientUserIds.length} 人</span>
+                    <span>{tf('{count} 人', '{count} user(s)', { count: destinations.recipientUserIds.length })}</span>
                     <span>·</span>
-                    <span>{destinations.recipientGroupIds.length} 群</span>
+                    <span>{tf('{count} 群', '{count} bot(s)', { count: destinations.recipientGroupIds.length })}</span>
                   </small>
                 </button>
               );
@@ -2223,25 +2322,35 @@ function PushManager({
               onClick={() => setSelectedId('color-review')}
             >
               <div className="push-config-item-title-row">
-                <span className="push-config-item-name">颜色比例复核预警</span>
+                <span className="push-config-item-name">{t('颜色比例复核预警', 'Color Ratio Review Alert')}</span>
                 <span className="push-status-badge is-enabled">
-                  {colorReviewRuleError ? '待配置' : `${colorReviewDays.join('/')}日`}
+                  {colorReviewRuleError
+                    ? t('待配置', 'Setup Needed')
+                    : tf('{days}日', 'Days {days}', { days: colorReviewDays.join('/') })}
                 </span>
               </div>
               <small className="push-config-item-meta">
-                <span className="push-type-tag">业务预警</span>
+                <span className="push-type-tag">{t('业务预警', 'Business Alert')}</span>
                 <span>·</span>
-                <span>{colorReviewRuleError ? '规则待完善' : `偏离>${colorReviewThreshold}%`}</span>
+                <span>
+                  {colorReviewRuleError
+                    ? t('规则待完善', 'Incomplete Rules')
+                    : tf('偏离>{threshold}%', 'Dev >{threshold}%', { threshold: colorReviewThreshold })}
+                </span>
                 <span>·</span>
-                <span>{totalCountryRecipients.total > 0 ? `四国(${totalCountryRecipients.total})` : `${colorReviewUserIds.length} 人`}</span>
+                <span>
+                  {totalCountryRecipients.total > 0
+                    ? tf('四国({count})', 'Sites ({count})', { count: totalCountryRecipients.total })
+                    : tf('{count} 人', '{count} user(s)', { count: colorReviewUserIds.length })}
+                </span>
                 <span>·</span>
-                <span>{colorReviewBotIds.length} 全局群</span>
+                <span>{tf('{count} 全局群', '{count} global bot(s)', { count: colorReviewBotIds.length })}</span>
               </small>
             </button>
             {!configs?.length && (
               <div className="admin-empty">
-                <strong>暂无推送任务</strong>
-                <span>点击“新建配置”创建第一条图片摘要任务。</span>
+                <strong>{t('暂无推送任务', 'No Push Tasks')}</strong>
+                <span>{t('点击“新建配置”创建第一条图片摘要任务。', 'Click "New Task" to create your first image digest task.')}</span>
               </div>
             )}
           </nav>
@@ -2262,16 +2371,31 @@ function PushManager({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <BellRing size={18} className="text-primary" />
-                  <strong style={{ fontSize: 14 }}>颜色比例定期复核与偏离预警通知</strong>
+                  <strong style={{ fontSize: 14 }}>{t('颜色比例定期复核与偏离预警通知', 'Scheduled Color Ratio Review & Deviation Alert')}</strong>
                   <span className="push-status-badge is-enabled">
-                    {colorReviewRuleError ? '规则待完善' : `${colorReviewDays.join('/')}日 · 30d偏差阈值 ≤3色 ${colorReviewRule.thresholdFewColors ?? 10}% / >3色 ${colorReviewRule.thresholdManyColors ?? 5}%`}
+                    {colorReviewRuleError
+                      ? t('规则待完善', 'Incomplete Rules')
+                      : tf(
+                          '{days}日 · 30d偏差阈值 ≤3色 {few}% / >3色 {many}%',
+                          'Days {days} · 30d Threshold ≤3 colors {few}% / >3 colors {many}%',
+                          {
+                            days: colorReviewDays.join('/'),
+                            few: colorReviewRule.thresholdFewColors ?? 10,
+                            many: colorReviewRule.thresholdManyColors ?? 5,
+                          },
+                        )}
                   </span>
                   <span className="sync-mode-badge targeted" style={{ fontSize: 11 }}>
-                    全局: {colorReviewUserIds.length} 人 / {colorReviewBotIds.length} 群
+                    {tf('全局: {users} 人 / {bots} 群', 'Global: {users} user(s) / {bots} bot(s)', {
+                      users: colorReviewUserIds.length,
+                      bots: colorReviewBotIds.length,
+                    })}
                   </span>
                   {totalCountryRecipients.total > 0 && (
                     <span className="sync-mode-badge targeted" style={{ fontSize: 11, background: 'rgba(34, 197, 94, 0.15)', color: '#16a34a' }}>
-                      四国分流: {totalCountryRecipients.total} 个目标
+                      {tf('四国分流: {count} 个目标', 'Per-Site Routing: {count} target(s)', {
+                        count: totalCountryRecipients.total,
+                      })}
                     </span>
                   )}
                 </div>
@@ -2281,7 +2405,15 @@ function PushManager({
                 <div className="color-review-banner">
                   <Info size={16} className="text-primary" style={{ flexShrink: 0, marginTop: 2 }} />
                   <div>
-                    <strong>业务说明：</strong>在设定执行日自动比对款色，当款色 30d 比例偏差（当前确认比例 − 30d 销量参考比例）超过设定阈值（单款 ≤3色 {colorReviewRule.thresholdFewColors ?? 10}%，&gt;3色 {colorReviewRule.thresholdManyColors ?? 5}%）时触发群通知，并在比例维护页标注异动与参考建议，由运营复核确认生效。
+                    <strong>{t('业务说明：', 'How it works: ')}</strong>
+                    {tf(
+                      '在设定执行日自动比对款色，当款色 30d 比例偏差（当前确认比例 − 30d 销量参考比例）超过设定阈值（单款 ≤3色 {few}%，>3色 {many}%）时触发群通知，并在比例维护页标注异动与参考建议，由运营复核确认生效。',
+                      'Compares color ratios on scheduled dates; when 30d deviation (Current Confirmed − 30d Sales Share) exceeds threshold (≤3 colors: {few}%, >3 colors: {many}%), sends alerts and highlights flagged colors on the Allocation page for review.',
+                      {
+                        few: colorReviewRule.thresholdFewColors ?? 10,
+                        many: colorReviewRule.thresholdManyColors ?? 5,
+                      },
+                    )}
                   </div>
                 </div>
 
@@ -2306,9 +2438,12 @@ function PushManager({
                 >
                   <div className="recipient-heading">
                     <div>
-                      <strong id="color-review-recipient-title">接收对象（支持各国独立分流与全局抄送）</strong>
+                      <strong id="color-review-recipient-title">{t('接收对象（支持各国独立分流与全局抄送）', 'Recipients (Per-Site Routing + Global CC)')}</strong>
                       <span>
-                        可按 泰国 / 菲律宾 / 印度尼西亚 / 马来西亚 / 越南 分别设置专属通知人与群机器人；每国只收到本国异常款色，全局通知人与群机器人会叠加抄送有异常国家的复核预警。
+                        {t(
+                          '可按 泰国 / 菲律宾 / 印度尼西亚 / 马来西亚 / 越南 分别设置专属通知人与群机器人；每国只收到本国异常款色，全局通知人与群机器人会叠加抄送有异常国家的复核预警。',
+                          'Configure dedicated users and bots for Thailand / Philippines / Indonesia / Malaysia / Vietnam; each site receives only its own flagged colorways, while Global recipients receive CC alerts for any flagged site.',
+                        )}
                       </span>
                     </div>
                     <button
@@ -2318,8 +2453,8 @@ function PushManager({
                       disabled={!access.userId}
                     >
                       {currentTabUserIds.includes(access.userId || '')
-                        ? `已添加自己至${activeCountryTab === 'ALL' ? '全局' : activeCountryTab}`
-                        : `添加自己至${activeCountryTab === 'ALL' ? '全局' : activeCountryTab}`}
+                        ? tf('已添加自己至{scope}', 'Added Me to {scope}', { scope: selfScopeLabel })
+                        : tf('添加自己至{scope}', 'Add Me to {scope}', { scope: selfScopeLabel })}
                     </button>
                   </div>
 
@@ -2328,7 +2463,7 @@ function PushManager({
                       ref={countryRecipientNavRef}
                       className="country-recipient-nav"
                       role="tablist"
-                      aria-label="四国通知人分组选项"
+                      aria-label={t('四国通知人分组选项', 'Site recipient group tabs')}
                     >
                       <button
                         type="button"
@@ -2337,7 +2472,7 @@ function PushManager({
                         className={`country-recipient-tab-btn ${activeCountryTab === 'ALL' ? 'active' : ''}`}
                         onClick={() => setActiveCountryTab('ALL')}
                       >
-                        <span>全局通知人</span>
+                        <span>{t('全局通知人', 'Global')}</span>
                         <span className="country-recipient-tab-badge">
                           {colorReviewUserIds.length + colorReviewBotIds.length}
                         </span>
@@ -2356,7 +2491,7 @@ function PushManager({
                             onClick={() => setActiveCountryTab(c.code)}
                           >
                             <span>
-                              {c.name} ({c.code})
+                              {tc(c.name)} ({c.code})
                             </span>
                             {count > 0 && (
                               <span className="country-recipient-tab-badge">{count}</span>
@@ -2372,17 +2507,21 @@ function PushManager({
                           <div>
                             <strong>
                               {activeCountryTab === 'ALL'
-                                ? '全局指定人员'
-                                : `${COLOR_REVIEW_COUNTRIES.find((c) => c.code === activeCountryTab)?.name || activeCountryTab} 专属人员`}
+                                ? t('全局指定人员', 'Global Users')
+                                : tf('{country} 专属人员', '{country} Site Users', { country: activeCountryName })}
                             </strong>
                             <span>
                               {currentTabUserIds.length
                                 ? activeCountryTab === 'ALL'
-                                  ? `已选 ${currentTabUserIds.length} 人（将叠加抄送各国预警）`
-                                  : `已选 ${currentTabUserIds.length} 位专属人员（将与全局对象叠加发送）`
+                                  ? tf('已选 {count} 人（将叠加抄送各国预警）', '{count} selected (CC on all site alerts)', {
+                                      count: currentTabUserIds.length,
+                                    })
+                                  : tf('已选 {count} 位专属人员（将与全局对象叠加发送）', '{count} dedicated user(s) selected (combined with Global)', {
+                                      count: currentTabUserIds.length,
+                                    })
                                 : activeCountryTab === 'ALL'
-                                  ? '可搜索姓名后多选，将同步抄送各国预警'
-                                  : '当前仅发给全局通知人；可按需追加本国专属人员'}
+                                  ? t('可搜索姓名后多选，将同步抄送各国预警', 'Search and multi-select users to CC on all site alerts')
+                                  : t('当前仅发给全局通知人；可按需追加本国专属人员', 'Currently notifying Global only; add site-specific users as needed')}
                             </span>
                           </div>
                           <span className="recipient-count">
@@ -2400,7 +2539,7 @@ function PushManager({
                             handleSetCurrentTabUsers(normalizeRecipientIds(value))
                           }
                           maxTagCount="responsive"
-                          placeholder="搜索姓名、邮箱或部门"
+                          placeholder={t('搜索姓名、邮箱或部门', 'Search name, email, or department')}
                           classNames={{
                             root: 'admin-recipient-root',
                             trigger: 'admin-recipient-trigger',
@@ -2419,17 +2558,21 @@ function PushManager({
                           <div>
                             <strong>
                               {activeCountryTab === 'ALL'
-                                ? '全局群机器人 (Webhook 直推)'
-                                : `${COLOR_REVIEW_COUNTRIES.find((c) => c.code === activeCountryTab)?.name || activeCountryTab} 专属群机器人`}
+                                ? t('全局群机器人 (Webhook 直推)', 'Global Webhook Bots')
+                                : tf('{country} 专属群机器人', '{country} Webhook Bots', { country: activeCountryName })}
                             </strong>
                             <span>
                               {currentTabBotIds.length
                                 ? activeCountryTab === 'ALL'
-                                  ? `已选 ${currentTabBotIds.length} 个群机器人（将叠加抄送各国预警）`
-                                  : `已选 ${currentTabBotIds.length} 个专属群机器人（将与全局对象叠加发送）`
+                                  ? tf('已选 {count} 个群机器人（将叠加抄送各国预警）', '{count} bot(s) selected (CC on all site alerts)', {
+                                      count: currentTabBotIds.length,
+                                    })
+                                  : tf('已选 {count} 个专属群机器人（将与全局对象叠加发送）', '{count} site bot(s) selected (combined with Global)', {
+                                      count: currentTabBotIds.length,
+                                    })
                                 : activeCountryTab === 'ALL'
-                                  ? '勾选接收预警的 Webhook 群机器人，将同步抄送各国预警'
-                                  : '当前仅发给全局群机器人；可按需叠加勾选本国专属群机器人'}
+                                  ? t('勾选接收预警的 Webhook 群机器人，将同步抄送各国预警', 'Select Webhook bots to CC on all site alerts')
+                                  : t('当前仅发给全局群机器人；可按需叠加勾选本国专属群机器人', 'Currently notifying Global bots only; add site bots as needed')}
                             </span>
                           </div>
                           <div className="webhook-heading-actions">
@@ -2441,9 +2584,9 @@ function PushManager({
                                 type="button"
                                 className="recipient-manage-robots-link"
                                 onClick={onNavigateToRobots}
-                                title="前往机器人管理页统一管理群机器人 Webhook"
+                                title={t('前往机器人管理页统一管理群机器人 Webhook', 'Manage Webhook bots in Bot Manager')}
                               >
-                                <span>管理机器人</span>
+                                <span>{t('管理机器人', 'Manage Bots')}</span>
                                 <ExternalLink size={11} />
                               </button>
                             )}
@@ -2454,15 +2597,15 @@ function PushManager({
                           <div className="admin-feedback error" role="alert" style={{ marginBottom: 12 }}>
                             <AlertCircle size={15} />
                             <div>
-                              <strong>群机器人配置读取失败</strong>
-                              <span>{botsError}</span>
+                              <strong>{t('群机器人配置读取失败', 'Failed to Load Bots')}</strong>
+                              <span>{td(botsError)}</span>
                             </div>
                             <button
                               type="button"
                               className="hud-btn hud-btn-ghost webhook-btn-sm"
                               onClick={() => void reloadBots()}
                             >
-                              重试
+                              {t('重试', 'Retry')}
                             </button>
                           </div>
                         )}
@@ -2471,12 +2614,12 @@ function PushManager({
                           {botsLoading && !availableBots.length ? (
                             <div className="preview-loading-card" style={{ padding: '12px 8px' }}>
                               <LoaderCircle className="admin-spinner" size={13} />
-                              <span>正在读取群机器人…</span>
+                              <span>{t('正在读取群机器人…', 'Loading webhook bots…')}</span>
                             </div>
                           ) : availableBots.length === 0 ? (
                             <div className="webhook-empty-state" role="status">
                               <Bot size={22} style={{ opacity: 0.4, marginBottom: 4 }} />
-                              <span>暂无可用群机器人</span>
+                              <span>{t('暂无可用群机器人', 'No Webhook bots available')}</span>
                               {onNavigateToRobots && (
                                 <button
                                   type="button"
@@ -2484,7 +2627,7 @@ function PushManager({
                                   style={{ marginTop: 6 }}
                                   onClick={onNavigateToRobots}
                                 >
-                                  前往「机器人管理」添加
+                                  {t('前往「机器人管理」添加', 'Add in "Bots"')}
                                 </button>
                               )}
                             </div>
@@ -2493,6 +2636,7 @@ function PushManager({
                               {availableBots.map((bot) => {
                                 const isChecked = currentTabBotIds.some((id) => extractRobotId(id) === extractRobotId(bot.id));
                                 const isBotDisabled = bot.enabled === false;
+                                const displayBotName = td(bot.name);
                                 return (
                                   <div
                                     key={bot.id}
@@ -2516,22 +2660,22 @@ function PushManager({
                                               : 'var(--lt-color-rhine-blue)',
                                           }}
                                         />
-                                        <span className="webhook-select-name" title={bot.name}>
-                                          {bot.name}
+                                        <span className="webhook-select-name" title={displayBotName}>
+                                          {displayBotName}
                                         </span>
                                         {bot.isDefault && (
-                                          <span className="webhook-bot-badge is-default" title="系统默认推送群机器人">
+                                          <span className="webhook-bot-badge is-default" title={t('系统默认推送群机器人', 'System default push bot')}>
                                             <Star size={9} />
-                                            默认
+                                            {t('默认', 'Default')}
                                           </span>
                                         )}
                                         {isBotDisabled && (
-                                          <span className="webhook-bot-badge is-disabled" title="已停用">
-                                            已停用
+                                          <span className="webhook-bot-badge is-disabled" title={t('已停用', 'Disabled')}>
+                                            {t('已停用', 'Disabled')}
                                           </span>
                                         )}
                                         {bot.hasSecret && (
-                                          <span className="webhook-bot-secret-badge" title="已配置签名密钥">
+                                          <span className="webhook-bot-secret-badge" title={t('已配置签名密钥', 'Signing secret enabled')}>
                                             <KeyRound size={9} />
                                           </span>
                                         )}
@@ -2550,11 +2694,14 @@ function PushManager({
                     </div>
                   </div>
                   <div className="recipient-help">
-                    「立即发送」将按各国实际异常款色推送给该国专属对象及全局抄送对象；「测试发送到本人」仅向当前登录人私信推送，不打扰群机器人或各国运营。图片按明细数量自动延长，过长时连续显示多张图片。
+                    {t(
+                      '「立即发送」将按各国实际异常款色推送给该国专属对象及全局抄送对象；「测试发送到本人」仅向当前登录人私信推送，不打扰群机器人或各国运营。图片按明细数量自动延长，过长时连续显示多张图片。',
+                      '"Send Now" routes each site\'s flagged colors to its dedicated recipients plus Global CCs; "Test to Me" sends only to you via DM without disturbing groups. Tall tables split automatically across stitched images.',
+                    )}
                   </div>
                 </fieldset>
 
-                {colorReviewConfigError && <p role="alert" className="text-destructive">{colorReviewConfigError}</p>}
+                {colorReviewConfigError && <p role="alert" className="text-destructive">{td(colorReviewConfigError)}</p>}
                 <ColorReviewImagePreviewCard
                   onContext={setColorReviewPreviewContext}
                   ready={!colorReviewConfigLoading && !colorReviewConfigError}
@@ -2562,25 +2709,44 @@ function PushManager({
                   thresholdFewColors={colorReviewRuleError ? undefined : colorReviewRule.thresholdFewColors}
                   thresholdManyColors={colorReviewRuleError ? undefined : colorReviewRule.thresholdManyColors}
                   disabled={!canManage || colorReviewConfigLoading || Boolean(colorReviewConfigError)}
-                  onZoom={(url) => openImagePreview(url, '各国异常款色与真实鞋图')}
+                  onZoom={(url) => openImagePreview(url, t('各国异常款色与真实鞋图', 'Site Flagged Colorways & Product Photos'))}
                 />
 
                 {colorReviewDiag && !colorReviewRuleError && (
                   <div className="color-review-diag-card">
                     <div className="color-review-diag-header">
-                      <span>最新复核诊断概览</span>
-                      <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>批次：{colorReviewDiag.batchId}</span>
+                      <span>{t('最新复核诊断概览', 'Latest Review Diagnostics')}</span>
+                      <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>
+                        {tf('批次：{batchId}', 'Batch: {batchId}', { batchId: colorReviewDiag.batchId || '' })}
+                      </span>
                     </div>
                     <div>
-                      周期 <strong>[{colorReviewDiag.cycle}]</strong>：已分析 <strong>{colorReviewDiag.totalItems ?? 0}</strong> 项颜色比例，检测到 <strong>{colorReviewDiag.anomalySpuCount ?? 0}</strong> 款（共 {colorReviewDiag.anomalyCount ?? 0} 项款色）30d 比例偏差超过预警阈值（≤3色 {colorReviewRule.thresholdFewColors ?? 10}% / &gt;3色 {colorReviewRule.thresholdManyColors ?? 5}%）。
+                      {t('周期 ', 'Cycle ')}
+                      <strong>[{colorReviewDiag.cycle}]</strong>
+                      {tf(
+                        '：已分析 {total} 项颜色比例，检测到 {spus} 款（共 {items} 项款色）30d 比例偏差超过预警阈值（≤3色 {few}% / >3色 {many}%）。',
+                        ': analyzed {total} color ratios and flagged {spus} style(s) ({items} colorways) exceeding 30d deviation threshold (≤3 colors: {few}% / >3 colors: {many}%).',
+                        {
+                          total: colorReviewDiag.totalItems ?? 0,
+                          spus: colorReviewDiag.anomalySpuCount ?? 0,
+                          items: colorReviewDiag.anomalyCount ?? 0,
+                          few: colorReviewRule.thresholdFewColors ?? 10,
+                          many: colorReviewRule.thresholdManyColors ?? 5,
+                        },
+                      )}
                     </div>
                     {colorReviewDiag.countrySummary && (
                       <div style={{ fontSize: 12, marginTop: 4, color: 'var(--foreground)' }}>
-                        <strong>各国 30d 比例偏差异常：</strong>{colorReviewDiag.countrySummary}
+                        <strong>{t('各国 30d 比例偏差异常：', 'Site 30d Ratio Deviations: ')}</strong>
+                        {td(colorReviewDiag.countrySummary)}
                       </div>
                     )}
                     <div style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>
-                      诊断说明：{colorReviewDiag.reason || '就绪'}。运营可前往「比例维护」页面查看异动标记与参考建议。
+                      {tf('诊断说明：{reason}。运营可前往「比例维护」页面查看异动标记与参考建议。', 'Status: {reason}. Operators can inspect flags and 30d/90d guidance on the Allocation page.', {
+                        reason: colorReviewDiag.reason === '已生成的复核周期'
+                          ? t('已生成的复核周期', 'Generated review cycle')
+                          : (colorReviewDiag.reason ? td(colorReviewDiag.reason) : t('就绪', 'Ready')),
+                      })}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                       <UniversalLink
@@ -2588,7 +2754,7 @@ function PushManager({
                         className="hud-btn hud-btn-sm"
                         style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                       >
-                        <ExternalLink size={12} /> 前往比例维护
+                        <ExternalLink size={12} /> {t('前往比例维护', 'Open Allocation Page')}
                       </UniversalLink>
                       <UniversalLink
                         to="https://example.invalid/opsgrid/sources/color-ratios"
@@ -2597,7 +2763,7 @@ function PushManager({
                         className="hud-btn hud-btn-ghost hud-btn-sm"
                         style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                       >
-                        <ExternalLink size={12} /> 查看多维表格
+                        <ExternalLink size={12} /> {t('查看多维表格', 'View Bitable')}
                       </UniversalLink>
                     </div>
                   </div>
@@ -2613,7 +2779,7 @@ function PushManager({
                         onClick={handleSaveColorReview}
                       >
                         <BusyLabel busy={isColorReviewSaving} icon={Save}>
-                          {isColorReviewSaving ? '保存中…' : '保存设置'}
+                          {isColorReviewSaving ? t('保存中…', 'Saving…') : t('保存设置', 'Save Settings')}
                         </BusyLabel>
                       </button>
                       <button
@@ -2621,10 +2787,10 @@ function PushManager({
                         className="hud-btn hud-btn-primary"
                         disabled={colorReviewFormBusy || botsLoading || Boolean(botsError) || Boolean(colorReviewRuleError)}
                         onClick={handleSendColorReview}
-                        title="按当前配置的阈值与四国/全局接收对象立即发送预警通知"
+                        title={t('按当前配置的阈值与四国/全局接收对象立即发送预警通知', 'Send alerts now using current thresholds and recipients')}
                       >
                         <BusyLabel busy={isColorReviewSending} icon={Send}>
-                          {isColorReviewSending ? '发送中…' : '立即发送'}
+                          {isColorReviewSending ? t('发送中…', 'Sending…') : t('立即发送', 'Send Now')}
                         </BusyLabel>
                       </button>
                     </>
@@ -2634,10 +2800,10 @@ function PushManager({
                     className="hud-btn hud-btn-ghost"
                     disabled={!canManage || colorReviewFormBusy || botsLoading || Boolean(botsError) || Boolean(colorReviewRuleError)}
                     onClick={handleTestColorReview}
-                    title="只向当前登录人发送四国独立测试卡片，不触达已配置的群机器人和其他人员"
+                    title={t('只向当前登录人发送四国独立测试卡片，不触达已配置的群机器人和其他人员', 'Send test site cards to yourself only (no bots or other users)')}
                   >
                     <BusyLabel busy={isColorReviewTesting} icon={Send}>
-                      {isColorReviewTesting ? '个人测试中…' : '测试发送到本人'}
+                      {isColorReviewTesting ? t('个人测试中…', 'Testing…') : t('测试发送到本人', 'Test to Me')}
                     </BusyLabel>
                   </button>
                 </div>
@@ -2647,7 +2813,7 @@ function PushManager({
           <div className="push-editor" aria-busy={formBusy}>
             <div className="form-grid form-grid-primary">
               <label>
-                <span>任务名称</span>
+                <span>{t('任务名称', 'Task Name')}</span>
                 <input
                   value={draft.name}
                   disabled={!canManage}
@@ -2655,7 +2821,7 @@ function PushManager({
                 />
               </label>
               <label>
-                <span>摘要范围</span>
+                <span>{t('摘要范围', 'Digest Scope')}</span>
                 <Select
                   value={draft.kind}
                   disabled={!canManage || draft.templateType === 'image'}
@@ -2666,33 +2832,33 @@ function PushManager({
                     className="w-full bg-background"
                     title={
                       draft.templateType === 'image'
-                        ? '图片摘要固定使用每日汇总'
+                        ? t('图片摘要固定使用每日汇总', 'Image digests always use Daily Summary')
                         : undefined
                     }
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="frosted-popover">
-                    <SelectItem value="daily">每日汇总</SelectItem>
-                    <SelectItem value="country">国家摘要</SelectItem>
+                    <SelectItem value="daily">{t('每日汇总', 'Daily Summary')}</SelectItem>
+                    <SelectItem value="country">{t('国家摘要', 'By Site')}</SelectItem>
                   </SelectContent>
                 </Select>
               </label>
               {draft.kind === 'country' && (
                 <label>
-                  <span>国家</span>
+                  <span>{t('国家', 'Site / Country')}</span>
                   <input
                     value={draft.country || ''}
                     disabled={!canManage}
                     onChange={(event) =>
                       change('country', event.target.value || null)
                     }
-                    placeholder="输入国家名称"
+                    placeholder={t('输入国家名称', 'Enter site name')}
                   />
                 </label>
               )}
               <label>
-                <span>消息格式</span>
+                <span>{t('消息格式', 'Message Format')}</span>
                 <Select
                   value={draft.templateType}
                   disabled={!canManage}
@@ -2702,9 +2868,9 @@ function PushManager({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="frosted-popover">
-                    <SelectItem value="image">图片摘要（推荐）</SelectItem>
-                    <SelectItem value="text">纯文本（兼容）</SelectItem>
-                    <SelectItem value="card">交互卡片（兼容）</SelectItem>
+                    <SelectItem value="image">{t('图片摘要（推荐）', 'Image Digest (Recommended)')}</SelectItem>
+                    <SelectItem value="text">{t('纯文本（兼容）', 'Plain Text (Legacy)')}</SelectItem>
+                    <SelectItem value="card">{t('交互卡片（兼容）', 'Interactive Card (Legacy)')}</SelectItem>
                   </SelectContent>
                 </Select>
               </label>
@@ -2718,8 +2884,8 @@ function PushManager({
                 <div className="auto-push-title-group">
                   <Clock size={15} style={{ color: 'var(--lt-color-rhine-blue)' }} />
                   <div>
-                    <strong id="auto-push-title">自动推送设置</strong>
-                    <span>配置每日定时触发或在当天首次数据就绪时自动推送</span>
+                    <strong id="auto-push-title">{t('自动推送设置', 'Auto-Push Schedule')}</strong>
+                    <span>{t('配置每日定时触发或在当天首次数据就绪时自动推送', 'Configure a fixed daily time or trigger automatically on first ready snapshot')}</span>
                   </div>
                 </div>
                 <label className="auto-push-switch-label">
@@ -2731,7 +2897,7 @@ function PushManager({
                     onChange={(event) => change('enabled', event.target.checked)}
                   />
                   <span className="auto-push-switch-text">
-                    {draft.enabled ? '已启用自动推送' : '未启用自动推送'}
+                    {draft.enabled ? t('已启用自动推送', 'Auto-Push Enabled') : t('未启用自动推送', 'Auto-Push Disabled')}
                   </span>
                 </label>
               </div>
@@ -2757,11 +2923,11 @@ function PushManager({
                     <div className="auto-push-mode-content">
                       <div className="auto-push-mode-title">
                         <Clock size={14} />
-                        <strong>定时推送</strong>
-                        <span className="auto-push-mode-tag">固定时间</span>
+                        <strong>{t('定时推送', 'Fixed Schedule')}</strong>
+                        <span className="auto-push-mode-tag">{t('固定时间', 'Fixed Time')}</span>
                       </div>
                       <p className="auto-push-mode-desc">
-                        在每日设定的固定时刻自动向接收对象发送最新库存摘要。
+                        {t('在每日设定的固定时刻自动向接收对象发送最新库存摘要。', 'Dispatches the latest inventory digest at the configured daily time.')}
                       </p>
                       {draft.triggerType === 'scheduled' && (
                         <div
@@ -2769,7 +2935,7 @@ function PushManager({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <label>
-                            <span>发送时间</span>
+                            <span>{t('发送时间', 'Send Time')}</span>
                             <input
                               type="time"
                               value={draft.scheduleTime}
@@ -2779,7 +2945,7 @@ function PushManager({
                             />
                           </label>
                           <label>
-                            <span>时区</span>
+                            <span>{t('时区', 'Timezone')}</span>
                             <input
                               value={draft.timezone}
                               onChange={(e) =>
@@ -2810,13 +2976,13 @@ function PushManager({
                     <div className="auto-push-mode-content">
                       <div className="auto-push-mode-title">
                         <Zap size={14} />
-                        <strong>每日首次数据更新</strong>
+                        <strong>{t('每日首次数据更新', 'First Daily Data Ready')}</strong>
                         <span className="auto-push-mode-tag auto-push-mode-tag-recommended">
-                          推荐
+                          {t('推荐', 'Recommended')}
                         </span>
                       </div>
                       <p className="auto-push-mode-desc">
-                        当系统在当天首次完成数据同步并生成就绪快照时，自动触发推送（每日仅推 1 次）。
+                        {t('当系统在当天首次完成数据同步并生成就绪快照时，自动触发推送（每日仅推 1 次）。', 'Triggers once per day right after the first snapshot sync completes.')}
                       </p>
                     </div>
                   </div>
@@ -2829,9 +2995,9 @@ function PushManager({
             >
               <div className="recipient-heading">
                 <div>
-                  <strong id="recipient-title">接收对象</strong>
+                  <strong id="recipient-title">{t('接收对象', 'Recipients')}</strong>
                   <span>
-                    可直接搜索通讯录人员或机器人所在群组，人员和群组可混合多选
+                    {t('可直接搜索通讯录人员或机器人所在群组，人员和群组可混合多选', 'Search directory users or select Webhook bots; combine users and groups freely.')}
                   </span>
                 </div>
                 <button
@@ -2854,19 +3020,19 @@ function PushManager({
                   disabled={!access.userId}
                 >
                   {draft.recipientUserIds.includes(access.userId || '')
-                    ? '已添加自己'
-                    : '添加自己'}
+                    ? t('已添加自己', 'Added Me')
+                    : t('添加自己', 'Add Me')}
                 </button>
               </div>
               <div className="recipient-cards">
                 <div className="recipient-card">
                   <div className="recipient-card-heading">
                     <div>
-                      <strong>指定人员</strong>
+                      <strong>{t('指定人员', 'Specific Users')}</strong>
                       <span>
                         {draft.recipientUserIds.length
-                          ? `已选 ${draft.recipientUserIds.length} 人`
-                          : '可搜索姓名后多选'}
+                          ? tf('已选 {count} 人', '{count} selected', { count: draft.recipientUserIds.length })
+                          : t('可搜索姓名后多选', 'Search names to multi-select')}
                       </span>
                     </div>
                     <span className="recipient-count">
@@ -2884,7 +3050,7 @@ function PushManager({
                       change('recipientUserIds', normalizeRecipientIds(value))
                     }
                     maxTagCount="responsive"
-                    placeholder="搜索姓名、邮箱或部门"
+                    placeholder={t('搜索姓名、邮箱或部门', 'Search name, email, or department')}
                     classNames={{
                       root: 'admin-recipient-root',
                       trigger: 'admin-recipient-trigger',
@@ -2900,11 +3066,11 @@ function PushManager({
                 <div className="recipient-card">
                   <div className="recipient-card-heading">
                     <div>
-                      <strong>群机器人 (Webhook 直推)</strong>
+                      <strong>{t('群机器人 (Webhook 直推)', 'Webhook Bots')}</strong>
                       <span>
                         {draft.recipientGroupIds.length
-                          ? `已选 ${draft.recipientGroupIds.length} 个群机器人`
-                          : '勾选接收每日推送的 Webhook 群机器人，支持多选'}
+                          ? tf('已选 {count} 个群机器人', '{count} bot(s) selected', { count: draft.recipientGroupIds.length })
+                          : t('勾选接收每日推送的 Webhook 群机器人，支持多选', 'Select Webhook bots for daily pushes (multi-select)')}
                       </span>
                     </div>
                     <div className="webhook-heading-actions">
@@ -2916,9 +3082,9 @@ function PushManager({
                           type="button"
                           className="recipient-manage-robots-link"
                           onClick={onNavigateToRobots}
-                          title="前往机器人管理页统一管理群机器人 Webhook"
+                          title={t('前往机器人管理页统一管理群机器人 Webhook', 'Manage Webhook bots in Bot Manager')}
                         >
-                          <span>管理机器人</span>
+                          <span>{t('管理机器人', 'Manage Bots')}</span>
                           <ExternalLink size={11} />
                         </button>
                       )}
@@ -2929,30 +3095,29 @@ function PushManager({
                     <div className="admin-feedback error" role="alert" style={{ marginBottom: 12 }}>
                       <AlertCircle size={15} />
                       <div>
-                        <strong>群机器人配置读取失败</strong>
-                        <span>{botsError}</span>
+                        <strong>{t('群机器人配置读取失败', 'Failed to Load Bots')}</strong>
+                        <span>{td(botsError)}</span>
                       </div>
                       <button
                         type="button"
                         className="hud-btn hud-btn-ghost webhook-btn-sm"
                         onClick={() => void reloadBots()}
                       >
-                        重试
+                        {t('重试', 'Retry')}
                       </button>
                     </div>
                   )}
-
 
                   <div className="webhook-select-container">
                     {botsLoading && !availableBots.length ? (
                       <div className="preview-loading-card" style={{ padding: '12px 8px' }}>
                         <LoaderCircle className="admin-spinner" size={13} />
-                        <span>正在读取群机器人…</span>
+                        <span>{t('正在读取群机器人…', 'Loading webhook bots…')}</span>
                       </div>
                     ) : availableBots.length === 0 ? (
                       <div className="webhook-empty-state" role="status">
                         <Bot size={22} style={{ opacity: 0.4, marginBottom: 4 }} />
-                        <span>暂无可用群机器人</span>
+                        <span>{t('暂无可用群机器人', 'No Webhook bots available')}</span>
                         {onNavigateToRobots && (
                           <button
                             type="button"
@@ -2960,7 +3125,7 @@ function PushManager({
                             style={{ marginTop: 6 }}
                             onClick={onNavigateToRobots}
                           >
-                            前往「机器人管理」添加
+                            {t('前往「机器人管理」添加', 'Add in "Bots"')}
                           </button>
                         )}
                       </div>
@@ -2969,6 +3134,7 @@ function PushManager({
                         {availableBots.map((bot) => {
                           const isChecked = draft.recipientGroupIds.includes(bot.id);
                           const isBotDisabled = bot.enabled === false;
+                          const displayBotName = td(bot.name);
                           return (
                             <div
                               key={bot.id}
@@ -2992,22 +3158,22 @@ function PushManager({
                                         : 'var(--lt-color-rhine-blue)',
                                     }}
                                   />
-                                  <span className="webhook-select-name" title={bot.name}>
-                                    {bot.name}
+                                  <span className="webhook-select-name" title={displayBotName}>
+                                    {displayBotName}
                                   </span>
                                   {bot.isDefault && (
-                                    <span className="webhook-bot-badge is-default" title="系统默认推送群机器人">
+                                    <span className="webhook-bot-badge is-default" title={t('系统默认推送群机器人', 'System default push bot')}>
                                       <Star size={9} />
-                                      默认
+                                      {t('默认', 'Default')}
                                     </span>
                                   )}
                                   {isBotDisabled && (
-                                    <span className="webhook-bot-badge is-disabled" title="已停用">
-                                      已停用
+                                    <span className="webhook-bot-badge is-disabled" title={t('已停用', 'Disabled')}>
+                                      {t('已停用', 'Disabled')}
                                     </span>
                                   )}
                                   {bot.hasSecret && (
-                                    <span className="webhook-bot-secret-badge" title="已配置签名密钥">
+                                    <span className="webhook-bot-secret-badge" title={t('已配置签名密钥', 'Signing secret enabled')}>
                                       <KeyRound size={9} />
                                     </span>
                                   )}
@@ -3025,24 +3191,29 @@ function PushManager({
                 </div>
               </div>
               <div className="recipient-help">
-                顶部“测试发送”只投递给当前登录用户；勾选群机器人后将在每日数据就绪或定时时刻自动推送。
+                {t(
+                  '顶部“测试发送”只投递给当前登录用户；勾选群机器人后将在每日数据就绪或定时时刻自动推送。',
+                  '"Test to Me" sends only to you; selected Webhook bots receive automated dispatches on schedule or first sync.',
+                )}
               </div>
             </section>
             {draft.templateType === 'image' ? (
               <div className="image-template-note">
                 <MessageSquareText size={18} />
                 <div>
-                  <strong>固定管理决策摘要模板</strong>
+                  <strong>{t('固定管理决策摘要模板', 'Fixed Executive Digest Template')}</strong>
                   <span>
-                    服务端将日期、版本、库存、近 30 天销量、国家指标和 Top 风险
-                    SKU 合成为高清 PNG。
+                    {t(
+                      '服务端将日期、版本、库存、近 30 天销量、国家指标和 Top 风险 SKU 合成为高清 PNG。',
+                      'Server renders date, version, inventory, 30d sales, site KPIs, and top risk SKUs into a high-resolution PNG.',
+                    )}
                   </span>
                 </div>
               </div>
             ) : (
               <>
                 <label className="template-field">
-                  <span>内容模板</span>
+                  <span>{t('内容模板', 'Message Template')}</span>
                   <textarea
                     value={draft.template}
                     readOnly={!canManage}
@@ -3051,16 +3222,15 @@ function PushManager({
                   />
                 </label>
                 <div className="template-variables">
-                  可用变量：date · country · inventory · sales · risks ·
-                  snapshotLink
+                  {t('可用变量：date · country · inventory · sales · risks · snapshotLink', 'Variables: date · country · inventory · sales · risks · snapshotLink')}
                 </div>
               </>
             )}
             <details className="push-advanced">
-              <summary>高级参数 (重试与时区)</summary>
+              <summary>{t('高级参数 (重试与时区)', 'Advanced (Retries & Timezone)')}</summary>
               <div className="form-grid">
                 <label>
-                  <span>时区</span>
+                  <span>{t('时区', 'Timezone')}</span>
                   <input
                     value={draft.timezone}
                     disabled={!canManage}
@@ -3068,7 +3238,7 @@ function PushManager({
                   />
                 </label>
                 <label>
-                  <span>失败重试次数</span>
+                  <span>{t('失败重试次数', 'Max Retries')}</span>
                   <input
                     type="number"
                     min={0}
@@ -3091,7 +3261,7 @@ function PushManager({
                     onClick={() => void save()}
                   >
                     <BusyLabel busy={action === 'save'} icon={Save}>
-                      {action === 'save' ? '保存中…' : '保存'}
+                      {action === 'save' ? t('保存中…', 'Saving…') : t('保存', 'Save')}
                     </BusyLabel>
                   </button>
                   <button
@@ -3100,7 +3270,7 @@ function PushManager({
                     onClick={sendNow}
                   >
                     <BusyLabel busy={action === 'send'} icon={Send}>
-                      {action === 'send' ? '发送中…' : '立即发送'}
+                      {action === 'send' ? t('发送中…', 'Sending…') : t('立即发送', 'Send Now')}
                     </BusyLabel>
                   </button>
                 </>
@@ -3111,7 +3281,7 @@ function PushManager({
                 onClick={() => void renderPreview()}
               >
                 <BusyLabel busy={action === 'preview'} icon={RefreshCw}>
-                  {action === 'preview' ? '生成中…' : '预览'}
+                  {action === 'preview' ? t('生成中…', 'Generating…') : t('预览', 'Preview')}
                 </BusyLabel>
               </button>
               {canManage && (
@@ -3121,15 +3291,15 @@ function PushManager({
                   onClick={test}
                 >
                   <BusyLabel busy={action === 'test'} icon={Send}>
-                    {action === 'test' ? '发送中…' : '发给自己测试'}
+                    {action === 'test' ? t('发送中…', 'Sending…') : t('发给自己测试', 'Test to Me')}
                   </BusyLabel>
                 </button>
               )}
               {canManage && selectedId && (
                 <button
                   className="icon-danger"
-                  title="删除配置"
-                  aria-label={action === 'delete' ? '删除中' : '删除配置'}
+                  title={t('删除配置', 'Delete task')}
+                  aria-label={action === 'delete' ? t('删除中', 'Deleting') : t('删除配置', 'Delete task')}
                   disabled={formBusy}
                   onClick={remove}
                 >
@@ -3144,23 +3314,23 @@ function PushManager({
                 <button
                   type="button"
                   className="push-thumbnail-preview"
-                  title="点击查看高清决策大图"
+                  title={t('点击查看高清决策大图', 'Click to view high-res digest image')}
                   onClick={() =>
                     openImagePreview(
                       previewImageUrl,
-                      '每日库销决策摘要 · 现代终端 HUD 大图',
+                      t('每日库销决策摘要 · 现代终端 HUD 大图', 'Daily Inventory Decision Digest · HUD Preview'),
                     )
                   }
                 >
-                  <Image src={previewImageUrl} alt="HUD 预览缩略图" />
-                  <span className="push-thumbnail-badge">查看大图</span>
+                  <Image src={previewImageUrl} alt={t('HUD 预览缩略图', 'HUD Preview Thumbnail')} />
+                  <span className="push-thumbnail-badge">{t('查看大图', 'View Full Image')}</span>
                 </button>
               )}
             </div>
             {action === 'preview' && (
               <div className="preview-loading-card">
                 <LoaderCircle className="admin-spinner" size={16} />
-                <span>正在调用云端渲染引擎生成 2400px Retina 高清决策大图…</span>
+                <span>{t('正在调用云端渲染引擎生成 2400px Retina 高清决策大图…', 'Rendering 2400px Retina digest image in cloud engine…')}</span>
               </div>
             )}
             {preview && action !== 'preview' && draft.templateType !== 'image' && (

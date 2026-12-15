@@ -3,6 +3,7 @@ import {
   CellStyleModule,
   ClientSideRowModelModule,
   ColumnApiModule,
+  LocaleModule,
   ModuleRegistry,
   RowApiModule,
   RowStyleModule,
@@ -17,6 +18,7 @@ import type { WorkbookPosition } from '../target-workbook-selection';
 const COMMON_WORKBOOK_MODULES: readonly Module[] = [
   ClientSideRowModelModule,
   ColumnApiModule,
+  LocaleModule,
   RowApiModule,
   CellApiModule,
   CellStyleModule,

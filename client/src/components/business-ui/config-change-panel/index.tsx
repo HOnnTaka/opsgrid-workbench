@@ -29,6 +29,7 @@ import type { ConfigChangePanelProps } from './types';
 import './config-change-panel.css';
 import { ApprovalUserAvatar, ApprovalUserName } from '@/pages/DailyInventory/ApprovalUserAvatar';
 import { MaintenanceProgress } from '@/pages/DailyInventory/MaintenanceProgress';
+import { tStatic, useLocale } from '@/i18n';
 
 /** 服务端异常可能把结构体写进 error 字段，直接渲染对象会让整个面板崩成错误边界。 */
 function reasonText(value: unknown): string {
@@ -37,7 +38,7 @@ function reasonText(value: unknown): string {
     const message = (value as { message?: unknown }).message;
     if (typeof message === 'string' && message) return message;
   }
-  return value ? '失败原因未知，请查看服务端日志。' : '';
+  return value ? tStatic('失败原因未知，请查看服务端日志。', 'Unknown failure reason; see server logs.') : '';
 }
 
 function formatMoment(value: string | null): string {
@@ -61,6 +62,7 @@ export const ConfigChangePanel = ({
   onDrawerOpenChange,
   onPendingCountChange,
 }: ConfigChangePanelProps) => {
+  const { t, tf, td, tr } = useLocale();
   const [uncontrolledDrawerOpen, setUncontrolledDrawerOpen] = useState(false);
   const isDrawerControlled = controlledDrawerOpen !== undefined;
   const drawerOpen = isDrawerControlled
@@ -88,7 +90,12 @@ export const ConfigChangePanel = ({
   const handleJumpToApproval = useCallback(
     (approvalRequestId?: string | null) => {
       if (!access.canAccessAdmin) {
-        toast.info('当前账号未登录或权限校验失败，无法访问系统管理页。');
+        toast.info(
+          t(
+            '当前账号未登录或权限校验失败，无法访问系统管理页。',
+            'Not signed in or authorization failed; cannot open System Admin.',
+          ),
+        );
         return;
       }
       const searchParams = new URLSearchParams({ tab: 'approval' });
@@ -162,7 +169,7 @@ export const ConfigChangePanel = ({
           try {
             refreshed = await onRefreshData?.();
           } catch {
-            if (version === listRequestRef.current) toast.error('配置数据刷新失败，请重试；审批记录已更新。');
+            if (version === listRequestRef.current) toast.error(t('配置数据刷新失败，请重试；审批记录已更新。', 'Config refresh failed; approval log updated.'));
             return;
           }
           if (version !== listRequestRef.current) return;
@@ -170,15 +177,15 @@ export const ConfigChangePanel = ({
           for (const item of newlyApplied) {
             appliedIdsRef.current.add(item.id);
           }
-          if (refreshed === true) toast.info('检测到配置变更已审批生效，页面数据已自动同步更新。');
+          if (refreshed === true) toast.info(t('检测到配置变更已审批生效，页面数据已自动同步更新。', 'Approved config changes applied; data synced automatically.'));
         }
       }
     } catch {
-      if (version === listRequestRef.current) setLoadError('变更记录加载失败，请重试；当前保留上次成功读取的记录。');
+      if (version === listRequestRef.current) setLoadError(t('变更记录加载失败，请重试；当前保留上次成功读取的记录。', 'Failed to load change history; showing previous results.'));
     } finally {
       if (version === listRequestRef.current) setLoading(false);
     }
-  }, [domain, onRefreshData]);
+  }, [domain, onRefreshData, t]);
 
   useEffect(() => {
     appliedIdsRef.current = null;
@@ -227,13 +234,13 @@ export const ConfigChangePanel = ({
       try {
         const next = await fetchInventoryConfigChangeDetail(id);
         if (version !== detailRequestRef.current) return;
-        if (next?.id !== id || !Array.isArray(next.updates)) throw new Error('变更明细响应格式无效');
+        if (next?.id !== id || !Array.isArray(next.updates)) throw new Error(t('变更明细响应格式无效', 'Invalid change detail payload'));
         setDetail(next);
       } catch {
-        if (version === detailRequestRef.current) setDetailError('变更明细加载失败，请收起后重新展开重试。');
+        if (version === detailRequestRef.current) setDetailError(t('变更明细加载失败，请收起后重新展开重试。', 'Failed to load details; collapse and expand to retry.'));
       }
     },
-    [detailId],
+    [detailId, t],
   );
 
   const pendingCount = changes.filter((item) => item.status === 'pending').length;
@@ -251,23 +258,25 @@ export const ConfigChangePanel = ({
     void loadChanges();
   }, [drawerOpen, isDrawerControlled, access.loading, loadChanges]);
 
-  const roleLabel = access.role ? INVENTORY_ROLE_LABELS[access.role] : '只读';
+  const roleLabel = tr(access.role ? INVENTORY_ROLE_LABELS[access.role] : '只读');
   const roleKind = access.canApplyDirectly
     ? 'admin'
     : access.canSubmitApproval
       ? 'operator'
       : 'reader';
   const hint = access.canApplyDirectly
-    ? `可编辑并批量保存；已保存，待下一次快照更新后用于计算。`
+    ? t('可编辑并批量保存；已保存，待下一次快照更新后用于计算。', 'Editable with direct batch save; active on next snapshot.')
     : access.canSubmitApproval
-      ? '可编辑配置，但保存会转为变更申请；管理员审批通过后自动生效。'
-      : `当前角色对${CONFIG_CHANGE_DOMAIN_LABELS[domain]}仅有阅读权限，无法编辑或保存。`;
+      ? t('可编辑配置，但保存会转为变更申请；管理员审批通过后自动生效。', 'Editable; saves create approval requests and apply upon admin sign-off.')
+      : tf('当前角色对{domain}仅有阅读权限，无法编辑或保存。', 'Read-only access for {domain}.', {
+          domain: td(CONFIG_CHANGE_DOMAIN_LABELS[domain]),
+        });
 
   return (
     <>
     <MaintenanceProgress domain={domain} canManage={access.canApplyDirectly} onSaved={onRefreshData} />
     {!hideBar && (
-    <section className={`config-change-panel is-${roleKind}`} aria-label="配置权限与变更记录">
+    <section className={`config-change-panel is-${roleKind}`} aria-label={t('配置权限与变更记录', 'Permissions & Change History')}>
       <div className="ccp-bar">
         <span className="ccp-role">{roleLabel}</span>
         <span className="ccp-hint">{hint}</span>
@@ -279,16 +288,16 @@ export const ConfigChangePanel = ({
             onClick={async () => {
               try {
                 const refreshed = await onRefreshData();
-                if (refreshed === true) toast.success('已刷新最新配置数据');
+                if (refreshed === true) toast.success(t('已刷新最新配置数据', 'Configuration refreshed'));
               } catch (error) {
-                toast.error(error instanceof Error ? error.message : '配置数据刷新失败');
+                toast.error(error instanceof Error ? td(error.message) : t('配置数据刷新失败', 'Failed to refresh configuration'));
               }
               void loadChanges();
             }}
-            title="重新拉取最新生效的配置数据"
+            title={t('重新拉取最新生效的配置数据', 'Reload active configuration')}
           >
             <RotateCw size={13} />
-            <span>刷新数据</span>
+            <span>{t('刷新数据', 'Refresh')}</span>
           </button>
         )}
         {pendingCount > 0 && access.canAccessAdmin && (
@@ -296,10 +305,10 @@ export const ConfigChangePanel = ({
             type="button"
             className="ccp-bar-jump-btn"
             onClick={() => handleJumpToApproval()}
-            title="跳转至系统管理审批中心"
+            title={t('跳转至系统管理审批中心', 'Open Approval Center in System Admin')}
           >
             <ShieldCheck size={13} />
-            <span>跳转审批</span>
+            <span>{t('跳转审批', 'Approvals')}</span>
           </button>
         )}
         <button
@@ -310,11 +319,11 @@ export const ConfigChangePanel = ({
             void loadChanges();
           }}
           aria-expanded={drawerOpen}
-          title="在侧边抽屉中查看变更历史"
+          title={t('在侧边抽屉中查看变更历史', 'View change history in side drawer')}
         >
           <Clock size={14} />
-          <span>变更记录</span>
-          {pendingCount > 0 && <span className="ccp-pending">待审批 {pendingCount}</span>}
+          <span>{t('变更记录', 'Change Log')}</span>
+          {pendingCount > 0 && <span className="ccp-pending">{tf('待审批 {n}', '{n} Pending', { n: pendingCount })}</span>}
         </button>
       </div>
     </section>
@@ -342,14 +351,14 @@ export const ConfigChangePanel = ({
               <div className="ccp-drawer-header-left">
                 <Clock className="w-4 h-4 text-primary" />
                 <h2 id="ccp-drawer-title" className="ccp-drawer-title">
-                  配置变更记录
+                  {t('配置变更记录', 'Configuration Change Log')}
                 </h2>
                 <span className="ccp-drawer-domain-badge">
-                  {CONFIG_CHANGE_DOMAIN_LABELS[domain]}
+                  {td(CONFIG_CHANGE_DOMAIN_LABELS[domain])}
                 </span>
-                <span className="ccp-drawer-count">共 {changes.length} 条</span>
+                <span className="ccp-drawer-count">{tf('共 {n} 条', '{n} items', { n: changes.length })}</span>
                 {pendingCount > 0 && (
-                  <span className="ccp-pending">待审批 {pendingCount}</span>
+                  <span className="ccp-pending">{tf('待审批 {n}', '{n} Pending', { n: pendingCount })}</span>
                 )}
                 {loading && (
                   <RotateCw className="w-3.5 h-3.5 animate-spin text-muted-foreground ml-1" />
@@ -361,18 +370,18 @@ export const ConfigChangePanel = ({
                     type="button"
                     className="ccp-bar-jump-btn"
                     onClick={() => handleJumpToApproval()}
-                    title="跳转至系统管理审批中心"
+                    title={t('跳转至系统管理审批中心', 'Open Approval Center')}
                   >
                     <ShieldCheck size={13} />
-                    <span>跳转审批</span>
+                    <span>{t('跳转审批', 'Approvals')}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   className="ccp-drawer-icon-btn"
                   onClick={() => void loadChanges()}
-                  title="刷新变更记录"
-                  aria-label="刷新变更记录"
+                  title={t('刷新变更记录', 'Refresh change log')}
+                  aria-label={t('刷新变更记录', 'Refresh change log')}
                 >
                   <RotateCw size={14} className={loading ? 'animate-spin' : ''} />
                 </button>
@@ -383,8 +392,8 @@ export const ConfigChangePanel = ({
                     event.stopPropagation();
                     handleCloseDrawer();
                   }}
-                  aria-label="关闭抽屉"
-                  title="关闭 (Esc)"
+                  aria-label={t('关闭抽屉', 'Close drawer')}
+                  title={t('关闭 (Esc)', 'Close (Esc)')}
                 >
                   <X size={16} />
                 </button>
@@ -395,22 +404,22 @@ export const ConfigChangePanel = ({
             <div className="ccp-drawer-subheader">
               <span className="ccp-role">{roleLabel}</span>
               <span className="ccp-hint">{hint}</span>
-              <span className="ccp-hint">展示最近 100 条申请，包含旧 SKU 迁移历史及失败记录。</span>
+              <span className="ccp-hint">{t('展示最近 100 条申请，包含旧 SKU 迁移历史及失败记录。', 'Showing latest 100 entries, including legacy migrations and failures.')}</span>
             </div>
 
             {/* 3. 抽屉主体：变更记录列表 */}
             <div className="aw-drawer-body ccp-drawer-body">
               {loadError && <p role="alert" className="ccp-detail-error">{loadError}</p>}
               {loading && changes.length === 0 ? (
-                <p className="ccp-empty">正在加载变更记录…</p>
+                <p className="ccp-empty">{t('正在加载变更记录…', 'Loading change log…')}</p>
               ) : loadError && changes.length === 0 ? (
-                <p className="ccp-empty">尚未成功读取服务端变更记录。</p>
+                <p className="ccp-empty">{t('尚未成功读取服务端变更记录。', 'No change log data fetched yet.')}</p>
               ) : changes.length === 0 ? (
                 <div className="ccp-empty-state">
                   <Clock className="w-8 h-8 text-muted-foreground/40 mb-2" />
-                  <p className="ccp-empty">暂无配置变更记录。</p>
+                  <p className="ccp-empty">{t('暂无配置变更记录。', 'No configuration changes yet.')}</p>
                   <span className="ccp-empty-desc">
-                    提交后的待审批、已生效及失败记录均会在此展示。
+                    {t('提交后的待审批、已生效及失败记录均会在此展示。', 'Pending, applied, and failed requests will appear here.')}
                   </span>
                 </div>
               ) : (
@@ -423,7 +432,7 @@ export const ConfigChangePanel = ({
                         onClick={() => void openDetail(item.id)}
                       >
                         <div className="ccp-row-title-bar">
-                          <strong>{item.title}</strong>
+                          <strong>{td(item.title)}</strong>
                           {detailId === item.id ? (
                             <ChevronDown size={14} className="text-muted-foreground" />
                           ) : (
@@ -444,13 +453,13 @@ export const ConfigChangePanel = ({
                           />
                           <span>
                             · {formatMoment(item.createdAt)}
-                            {item.appliedAt ? ` · 生效 ${formatMoment(item.appliedAt)}` : ''}
+                            {item.appliedAt ? ` · ${tf('生效 {time}', 'Applied {time}', { time: formatMoment(item.appliedAt) })}` : ''}
                           </span>
                         </span>
                       </button>
                       <div className="ccp-row-actions">
                         <span className={`ccp-status is-${item.status}`}>
-                          {CONFIG_CHANGE_STATUS_LABELS[item.status]}
+                          {td(CONFIG_CHANGE_STATUS_LABELS[item.status])}
                         </span>
                         {(item.status === 'pending' || Boolean(item.approvalRequestId)) && access.canAccessAdmin && (
                           <button
@@ -460,15 +469,15 @@ export const ConfigChangePanel = ({
                               event.stopPropagation();
                               handleJumpToApproval(item.approvalRequestId);
                             }}
-                            title="跳转审批中心查看或处理该单"
+                            title={t('跳转审批中心查看或处理该单', 'Open in Approval Center')}
                           >
                             <ExternalLink size={12} />
-                            <span>跳转审批</span>
+                            <span>{t('跳转审批', 'Approvals')}</span>
                           </button>
                         )}
                       </div>
 
-                      {reasonText(item.error) && <p className="ccp-detail-error">应用失败原因：{reasonText(item.error)}</p>}
+                      {reasonText(item.error) && <p className="ccp-detail-error">{tf('应用失败原因：{msg}', 'Failure Reason: {msg}', { msg: td(reasonText(item.error)) })}</p>}
                       {detailId === item.id && (
                         <div className="ccp-detail">
                           {detailError ? (
@@ -479,28 +488,35 @@ export const ConfigChangePanel = ({
                                 const view = describeConfigChangeNode(detail.domain, node);
                                 return (
                                   <div className="ccp-detail-item" key={view.key}>
-                                    <div className="ccp-detail-title">{view.title}</div>
-                                    {view.historical && <p className="ccp-detail-remark">旧 SKU 迁移历史：仅供核对，当前请按国家、款号和颜色重新提交。</p>}
+                                    <div className="ccp-detail-title">{td(view.title)}</div>
+                                    {view.historical && (
+                                      <p className="ccp-detail-remark">
+                                        {t(
+                                          '旧 SKU 迁移历史：仅供核对，当前请按国家、款号和颜色重新提交。',
+                                          'Legacy SKU migration record: reference only; submit changes by country, style, and color.',
+                                        )}
+                                      </p>
+                                    )}
                                     {view.lines.map((line) => (
                                       <div className="ccp-detail-line" key={line.label}>
-                                        <span className="ccp-detail-label">{line.label}</span>
-                                        <span className="ccp-detail-before">{line.before}</span>
+                                        <span className="ccp-detail-label">{td(line.label)}</span>
+                                        <span className="ccp-detail-before">{td(line.before)}</span>
                                         <span className="ccp-detail-arrow">→</span>
-                                        <span className="ccp-detail-after">{line.after}</span>
+                                        <span className="ccp-detail-after">{td(line.after)}</span>
                                       </div>
                                     ))}
                                   </div>
                                 );
                               })}
                               {detail.remark && (
-                                <p className="ccp-detail-remark">申请说明：{detail.remark}</p>
+                                <p className="ccp-detail-remark">{tf('申请说明：{text}', 'Remark: {text}', { text: td(detail.remark) })}</p>
                               )}
                               {reasonText(detail.error) && reasonText(detail.error) !== reasonText(item.error) && (
-                                <p className="ccp-detail-error">应用失败原因：{reasonText(detail.error)}</p>
+                                <p className="ccp-detail-error">{tf('应用失败原因：{msg}', 'Failure Reason: {msg}', { msg: td(reasonText(detail.error)) })}</p>
                               )}
                             </>
                           ) : (
-                            <p className="ccp-empty">正在加载变更明细…</p>
+                            <p className="ccp-empty">{t('正在加载变更明细…', 'Loading change details…')}</p>
                           )}
                         </div>
                       )}
@@ -513,14 +529,14 @@ export const ConfigChangePanel = ({
             {/* 4. 抽屉底部 */}
             <div className="ccp-drawer-footer">
               <span className="ccp-drawer-footer-hint">
-                待审批单据审批通过后页面将自动刷新
+                {t('待审批单据审批通过后页面将自动刷新', 'Page refreshes automatically once pending requests are approved')}
               </span>
               <button
                 type="button"
                 className="ccp-bar-jump-btn"
                 onClick={handleCloseDrawer}
               >
-                <span>关闭</span>
+                <span>{t('关闭', 'Close')}</span>
               </button>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 
 import { useEntityComboboxContext } from '@client/src/components/business-ui/entity-combobox/context';
 import { SearchTrigger } from '@client/src/components/business-ui/entity-combobox/search-trigger';
+import { useLocale } from '@/i18n';
 import {
   addButtonIconVariants,
   addButtonVariants,
@@ -55,7 +56,7 @@ export type BaseComboboxTriggerProps = {
 export const BaseComboboxTrigger = ({
   triggerType = 'button',
   size = 'medium',
-  placeholder = '请选择',
+  placeholder,
   renderTrigger,
   maxTagCount,
   maxTagTextLength,
@@ -77,6 +78,8 @@ export const BaseComboboxTrigger = ({
     handleClear,
     handleDeselect,
   } = useEntityComboboxContext();
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择', 'Select...');
 
   // 自定义渲染 (custom 类型)
   if (triggerType === 'custom' && renderTrigger) {
@@ -88,7 +91,7 @@ export const BaseComboboxTrigger = ({
     return (
       <SearchTrigger
         size={size}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         maxTagCount={maxTagCount}
         maxTagTextLength={maxTagTextLength}
         tagClosable={tagClosable}

@@ -21,15 +21,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { WorkflowExcelImageMode } from '@shared/replenishment-workflow';
+import { useLocale } from '@/i18n';
 import { copyToClipboard } from '@/components/business-ui/CopyableCode';
+import { getAppZoomFactor, getZoomedViewportSize, toZoomedCssPx } from '@/lib/viewport-zoom';
 import {
-  BATCH_STATUS_LABELS,
   exportDecisionExcel,
   exportLeaderReviewExcel,
   exportMoldingExcel,
   exportSkuSummaryExcel,
   extractWorkflowErrorMessage,
   formatWorkflowInt,
+  getBatchStatusLabel,
   type ReplenishmentBatchViewDto,
 } from './workflow-api';
 
@@ -112,6 +114,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
   onCreateFromBatch,
   onRequestDeleteBatch,
 }) => {
+  const { locale, t, tf } = useLocale();
   const menuRef = useRef<HTMLDivElement>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [exportingKey, setExportingKey] = useState<ExportActionKey | null>(null);
@@ -155,8 +158,10 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
     const el = menuRef.current;
     const width = el?.offsetWidth || 256;
     const height = el?.offsetHeight || 360;
-    const left = Math.max(8, Math.min(target.x, window.innerWidth - width - 12));
-    const top = Math.max(8, Math.min(target.y, window.innerHeight - height - 12));
+    const zoom = getAppZoomFactor();
+    const { width: vw, height: vh } = getZoomedViewportSize(zoom);
+    const left = Math.max(8, Math.min(toZoomedCssPx(target.x, zoom), vw - width - 12));
+    const top = Math.max(8, Math.min(toZoomedCssPx(target.y, zoom), vh - height - 12));
     setPosition({ left, top });
   }, [target]);
 
@@ -165,16 +170,18 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
       const ok = await copyToClipboard(text);
       if (ok) {
         setCopiedKey(key);
-        toast.success(`已复制${label}: ${text}`);
+        toast.success(
+          tf('已复制{label}: {text}', 'Copied {label}: {text}', { label, text }),
+        );
         window.setTimeout(() => {
           setCopiedKey(null);
           onClose();
         }, 240);
       } else {
-        toast.error('复制失败，请重试');
+        toast.error(t('复制失败，请重试', 'Copy failed, please retry'));
       }
     },
-    [onClose],
+    [onClose, t, tf],
   );
 
   const capabilities = useMemo(() => {
@@ -188,7 +195,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
 
   const { batch } = target;
   const isSelected = batch.id === selectedBatchId;
-  const statusLabel = BATCH_STATUS_LABELS[batch.status] || batch.status;
+  const statusLabel = getBatchStatusLabel(batch.status, locale);
   const qty =
     batch.summary?.totalFinalQty && batch.summary.totalFinalQty > 0
       ? batch.summary.totalFinalQty
@@ -229,10 +236,12 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
                   batch.orderDate,
                   imageMode,
                 );
-      toast.success(`已导出：${filename}`);
+      toast.success(tf('已导出：{filename}', 'Exported: {filename}', { filename }));
       onClose();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '导出文件失败'));
+      toast.error(
+        extractWorkflowErrorMessage(error, t('导出文件失败', 'Failed to export file')),
+      );
     } finally {
       setExportingKey(null);
     }
@@ -241,7 +250,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
   return createPortal(
     <div
       ref={menuRef}
-      className="fixed z-[1300] min-w-[244px] max-w-[280px] max-h-[calc(100vh-24px)] overflow-y-auto rounded-lg border border-border frosted-popover p-1.5 text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 text-xs select-none"
+      className="fixed z-[1300] min-w-[244px] max-w-[280px] max-h-[calc(var(--app-dvh)-24px)] overflow-y-auto rounded-lg border border-border frosted-popover p-1.5 text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 text-xs select-none"
       style={{
         left: `${position?.left ?? fallbackLeft}px`,
         top: `${position?.top ?? fallbackTop}px`,
@@ -255,14 +264,15 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             {batch.batchCode}
           </span>
           <span className="text-[10px] text-muted-foreground truncate">
-            {statusLabel} · 下单 {batch.orderDate} · {formatWorkflowInt(qty)} 双
+            {statusLabel} · {tf('下单 {date}', 'Order {date}', { date: batch.orderDate })} ·{' '}
+            {tf('{qty} 双', '{qty} prs', { qty: formatWorkflowInt(qty, locale) })}
           </span>
         </div>
         <button
           type="button"
-          onClick={() => void handleCopy(batch.batchCode, '批次号', 'header-code')}
+          onClick={() => void handleCopy(batch.batchCode, t('批次号', 'Batch Code'), 'header-code')}
           className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          title="复制批次号"
+          title={t('复制批次号', 'Copy batch code')}
         >
           {copiedKey === 'header-code' ? (
             <Check className="w-3 h-3 text-emerald-500" />
@@ -286,10 +296,10 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             <FolderOpen className="w-3.5 h-3.5 shrink-0 text-primary" />
             <div className="flex flex-col flex-1 min-w-0">
               <span className="font-medium text-foreground text-xs leading-tight group-hover:text-primary">
-                切换并打开此批次
+                {t('切换并打开此批次', 'Switch & Open Batch')}
               </span>
               <span className="text-[10px] text-muted-foreground leading-tight truncate">
-                加载决策表与当前进度工作台
+                {t('加载决策表与当前进度工作台', 'Load decision sheet & stage workspace')}
               </span>
             </div>
           </button>
@@ -306,10 +316,10 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
               <RefreshCw className="w-3.5 h-3.5 shrink-0 text-primary" />
               <div className="flex flex-col flex-1 min-w-0">
                 <span className="font-medium text-foreground text-xs leading-tight group-hover:text-primary">
-                  刷新当前批次数据
+                  {t('刷新当前批次数据', 'Refresh Current Batch')}
                 </span>
                 <span className="text-[10px] text-muted-foreground leading-tight truncate">
-                  重新同步最新状态、配码与多维表信息
+                  {t('重新同步最新状态、配码与多维表信息', 'Re-sync status, molding & cloud sheet info')}
                 </span>
               </div>
             </button>
@@ -328,10 +338,10 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             <GitBranchPlus className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
             <div className="flex flex-col flex-1 min-w-0">
               <span className="font-medium text-foreground text-xs leading-tight group-hover:text-primary">
-                基于此批次新建下一版
+                {t('基于此批次新建下一版', 'Create Next Batch from This')}
               </span>
               <span className="text-[10px] text-muted-foreground leading-tight truncate">
-                自动关联本批作为上一版决策（填充 AN 列）
+                {t('自动关联本批作为上一版决策（填充 AN 列）', 'Link as previous decision (populates col AN)')}
               </span>
             </div>
           </button>
@@ -357,8 +367,8 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
           )}
           <span className="truncate">
             {capabilities.decisionExportMode === 'latest'
-              ? '导出回填 AO 决策表 (.xlsx)'
-              : '导出 41 列决策表 (.xlsx)'}
+              ? t('导出回填 AO 决策表 (.xlsx)', 'Export AO Decision Sheet (.xlsx)')
+              : t('导出 41 列决策表 (.xlsx)', 'Export 41-Col Decision Sheet (.xlsx)')}
           </span>
         </button>
 
@@ -374,7 +384,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             ) : (
               <Download className="w-3 h-3 shrink-0 text-indigo-500" />
             )}
-            <span className="truncate">导出注塑配码清单 (.xlsx)</span>
+            <span className="truncate">{t('导出注塑配码清单 (.xlsx)', 'Export Molding Workbook (.xlsx)')}</span>
           </button>
         )}
 
@@ -390,7 +400,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             ) : (
               <Download className="w-3 h-3 shrink-0 text-emerald-500" />
             )}
-            <span className="truncate">导出 SKU 汇总 (.xlsx)</span>
+            <span className="truncate">{t('导出 SKU 汇总 (.xlsx)', 'Export SKU Summary (.xlsx)')}</span>
           </button>
         )}
 
@@ -406,7 +416,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             ) : (
               <Download className="w-3 h-3 shrink-0 text-amber-500" />
             )}
-            <span className="truncate">导出领导审核版 (.xlsx)</span>
+            <span className="truncate">{t('导出领导审核版 (.xlsx)', 'Export Executive Review (.xlsx)')}</span>
           </button>
         )}
       </div>
@@ -429,7 +439,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 <Table2 className="w-3 h-3 shrink-0 text-primary" />
-                <span className="truncate">打开归档多维表</span>
+                <span className="truncate">{t('打开归档多维表', 'Open Cloud Base')}</span>
               </span>
               <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
             </button>
@@ -438,35 +448,37 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
               onClick={() =>
                 void handleCopy(
                   batch.bitableMeta!.baseUrl,
-                  '多维表链接',
+                  t('多维表链接', 'Cloud Base Link'),
                   'bitable-url',
                 )
               }
               className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors cursor-pointer"
             >
               <Copy className="w-3 h-3 shrink-0" />
-              <span className="truncate">复制多维表归档链接</span>
+              <span className="truncate">{t('复制多维表归档链接', 'Copy Cloud Base Link')}</span>
             </button>
           </>
         )}
 
         <button
           type="button"
-          onClick={() => void handleCopy(batch.batchCode, '批次号', 'batch-code')}
+          onClick={() => void handleCopy(batch.batchCode, t('批次号', 'Batch Code'), 'batch-code')}
           className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors cursor-pointer"
         >
           <Copy className="w-3 h-3 shrink-0" />
-          <span className="truncate">复制批次号 ({batch.batchCode})</span>
+          <span className="truncate">
+            {tf('复制批次号 ({code})', 'Copy Batch Code ({code})', { code: batch.batchCode })}
+          </span>
         </button>
 
         {batch.title && (
           <button
             type="button"
-            onClick={() => void handleCopy(batch.title!, '批次名称', 'batch-title')}
+            onClick={() => void handleCopy(batch.title!, t('批次名称', 'Batch Title'), 'batch-title')}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors cursor-pointer"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制批次名称</span>
+            <span className="truncate">{t('复制批次名称', 'Copy Batch Title')}</span>
           </button>
         )}
       </div>
@@ -483,7 +495,7 @@ export const BatchContextMenu: React.FC<BatchContextMenuProps> = ({
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-destructive/10 text-destructive text-[11px] font-medium transition-colors cursor-pointer"
           >
             <Trash2 className="w-3 h-3 shrink-0" />
-            <span className="truncate">删除此批次…</span>
+            <span className="truncate">{t('删除此批次…', 'Delete Batch...')}</span>
           </button>
         </div>
       )}

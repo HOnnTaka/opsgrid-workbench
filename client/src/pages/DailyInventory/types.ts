@@ -1,3 +1,4 @@
+import { getActiveLocale } from '@/i18n';
 import { INVENTORY_SCOPE_FIELDS, inventoryFieldDisplayLabel } from '@shared/daily-inventory-fields';
 import {
   DAILY_INVENTORY_DECISION_CONTRACT_VERSION,
@@ -205,16 +206,16 @@ export const COUNTRIES = [
 ] as const;
 
 export const num = (value?: number) =>
-  new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(
-    Number(value || 0),
-  );
+  new Intl.NumberFormat(getActiveLocale() === 'en' ? 'en-US' : 'zh-CN', {
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0));
 export const show = (value: unknown) =>
   value === null || value === undefined || value === ''
     ? '—'
     : typeof value === 'number'
-      ? new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(
-          value,
-        )
+      ? new Intl.NumberFormat(getActiveLocale() === 'en' ? 'en-US' : 'zh-CN', {
+          maximumFractionDigits: 2,
+        }).format(value)
       : String(value);
 
 export const formatDataSyncTime = (value?: string | null) => {
@@ -222,7 +223,9 @@ export const formatDataSyncTime = (value?: string | null) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? '—'
-    : date.toLocaleString('zh-CN', { hour12: false });
+    : date.toLocaleString(getActiveLocale() === 'en' ? 'en-US' : 'zh-CN', {
+        hour12: false,
+      });
 };
 
 export const translateField = inventoryFieldDisplayLabel;

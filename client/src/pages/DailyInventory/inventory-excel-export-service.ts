@@ -15,6 +15,8 @@ async function getExcel(): Promise<ExcelJsModule> {
   return cachedExcelModule;
 }
 import type { CountryScope, Item } from './types';
+import { getActiveLocale, tdStatic, tfStatic, translateCountryScope, tStatic, type AppLocale } from '@/i18n';
+import { getRawColumnFullLabel } from './raw-data/raw-data-schema';
 import { normalizeDecisionCountry, type DecisionCountryCode, type DecisionCountryName } from '@shared/daily-inventory-v2';
 import { logger } from '@/platform-kit/logger';
 import { DAILY_INVENTORY_COLUMNS, INVENTORY_SCOPE_FIELDS } from '@shared/daily-inventory-fields';
@@ -135,32 +137,32 @@ export const TABLE_CONFIGS: Record<
   { name: string; desc: string }
 > = {
   spuAnalysis: {
-    name: '款色码分析汇总表',
-    desc: '款/色/码明细、主图与色图、库存分布及建议',
+    get name() { return tStatic('款色码分析汇总表', 'Style-Color-Size Summary'); },
+    get desc() { return tStatic('款/色/码明细、主图与色图、库存分布及建议', 'SPU/Color/Size breakdown, images, stock levels, and reorder guidance'); },
   },
   wideTable: {
-    name: '原始数据',
-    desc: '单品全字段底表及多国指标',
+    get name() { return tStatic('原始数据', 'Raw Data'); },
+    get desc() { return tStatic('单品全字段底表及多国指标', 'Full SKU-level wide table and site metrics'); },
   },
   inTransit: {
-    name: '海外在途明细表',
-    desc: '在途流水与物流轨迹状态',
+    get name() { return tStatic('海外在途明细表', 'Overseas In-Transit'); },
+    get desc() { return tStatic('在途流水与物流轨迹状态', 'In-transit shipments and logistics tracking status'); },
   },
   purchase: {
-    name: '采购生产明细表',
-    desc: '采购订单流水与工厂交期进度',
+    get name() { return tStatic('采购生产明细表', 'PO & Production Details'); },
+    get desc() { return tStatic('采购订单流水与工厂交期进度', 'Purchase orders, production progress, and factory lead times'); },
   },
   targetMonthly: {
-    name: '月度目标维护表',
-    desc: '款号多国月度销售目标、近30天动销及客价',
+    get name() { return tStatic('月度目标维护表', 'Monthly Sales Targets'); },
+    get desc() { return tStatic('款号多国月度销售目标、近30天动销及客价', 'Monthly targets by style & site, 30d sales, and unit prices'); },
   },
   styleColorPosition: {
-    name: '款式定位维护表',
-    desc: '各站点款式与款色定位矩阵、产品状态及淘汰标记',
+    get name() { return tStatic('款式定位维护表', 'Site Positioning Matrix'); },
+    get desc() { return tStatic('各站点款式与款色定位矩阵、产品状态及淘汰标记', 'Site positioning matrix, product status, and weed-out flags'); },
   },
   reorderAllocation: {
-    name: '分货比例维护表',
-    desc: '款色分货确认比例、7d/30d/90d参考比例及尺码模板',
+    get name() { return tStatic('分货比例维护表', 'Allocation Ratios'); },
+    get desc() { return tStatic('款色分货确认比例、7d/30d/90d参考比例及尺码模板', 'Confirmed color ratios, 7d/30d/90d sales shares, and size curves'); },
   },
 };
 
@@ -184,34 +186,34 @@ export const RESOLUTION_CONFIGS: Record<
   original: {
     maxDimension: 0,
     quality: 0.92,
-    label: '原图 (高清内嵌)',
-    tag: '原图内嵌；首次导出需网络下载并缓存较慢，后续秒级完成',
-    speedTag: '高清内嵌',
-    estTimeHint: '首次需缓存',
+    get label() { return tStatic('原图 (高清内嵌)', 'Original (HD Embedded)'); },
+    get tag() { return tStatic('原图内嵌；首次导出需网络下载并缓存较慢，后续秒级完成', 'Embeds full images; slower on first download, instant once cached'); },
+    get speedTag() { return tStatic('高清内嵌', 'HD Embed'); },
+    get estTimeHint() { return tStatic('首次需缓存', 'Caches first run'); },
   },
   formula: {
     maxDimension: 0,
     quality: 0,
-    label: '链接图',
-    tag: '使用 Excel 原生 =IMAGE() 公式，秒级直出且文件轻巧',
-    speedTag: '秒级直出',
-    estTimeHint: '约 1~2 秒',
+    get label() { return tStatic('链接图', 'Image Formula'); },
+    get tag() { return tStatic('使用 Excel 原生 =IMAGE() 公式，秒级直出且文件轻巧', 'Uses native Excel =IMAGE() formula for lightweight instant export'); },
+    get speedTag() { return tStatic('秒级直出', 'Instant'); },
+    get estTimeHint() { return tStatic('约 1~2 秒', '~1–2s'); },
   },
   none: {
     maxDimension: 0,
     quality: 0,
-    label: '无图 (极速)',
-    tag: '不含图片，秒级极速导出，文件体积极小，适合纯数据分析',
-    speedTag: '极速秒下',
-    estTimeHint: '约 1 秒',
+    get label() { return tStatic('无图 (极速)', 'No Images (Fastest)'); },
+    get tag() { return tStatic('不含图片，秒级极速导出，文件体积极小，适合纯数据分析', 'Data-only export with minimal file size for rapid analysis'); },
+    get speedTag() { return tStatic('极速秒下', 'Ultra Fast'); },
+    get estTimeHint() { return tStatic('约 1 秒', '~1s'); },
   },
   thumb: {
     maxDimension: 160,
     quality: 0.72,
-    label: '快速',
-    tag: '160P 缩略图',
-    speedTag: '快速',
-    estTimeHint: '约 5 秒',
+    get label() { return tStatic('快速', 'Fast'); },
+    get tag() { return tStatic('160P 缩略图', '160px Thumbnail'); },
+    get speedTag() { return tStatic('快速', 'Fast'); },
+    get estTimeHint() { return tStatic('约 5 秒', '~5s'); },
   },
 };
 
@@ -811,17 +813,46 @@ const HEADER_FILL: Fill = {
   fgColor: { argb: 'FF1F497D' },
 };
 
-const HEADER_FONT: Partial<Font> = {
-  name: '微软雅黑',
-  size: 10,
-  bold: true,
-  color: { argb: 'FFFFFFFF' },
-};
+function getHeaderFont(locale: AppLocale = getActiveLocale()): Partial<Font> {
+  return {
+    name: locale === 'en' ? 'Calibri' : '微软雅黑',
+    size: 10,
+    bold: true,
+    color: { argb: 'FFFFFFFF' },
+  };
+}
 
-const DATA_FONT: Partial<Font> = {
-  name: '微软雅黑',
-  size: 9.5,
-};
+function getDataFont(locale: AppLocale = getActiveLocale()): Partial<Font> {
+  return {
+    name: locale === 'en' ? 'Calibri' : '微软雅黑',
+    size: locale === 'en' ? 10 : 9.5,
+  };
+}
+
+function resolveScopeDisplay(
+  countryScope: CountryScope | undefined,
+  rawScopeLabel: string | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  if (rawScopeLabel) {
+    return translateCountryScope(rawScopeLabel, locale);
+  }
+  return translateCountryScope(countryScope || 'summary', locale);
+}
+
+function translateCellString(raw: string, locale: AppLocale): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '—' || trimmed === '-' || trimmed === '/') return trimmed;
+  if (locale !== 'en') return trimmed;
+  if (trimmed.includes('、')) {
+    return trimmed
+      .split('、')
+      .map((part) => tdStatic(part.trim(), locale))
+      .filter(Boolean)
+      .join(', ');
+  }
+  return tdStatic(trimmed, locale);
+}
 
 const BORDER_THIN: Partial<Borders> = {
   top: { style: 'thin', color: { argb: 'FFD9D9D9' } },
@@ -830,12 +861,13 @@ const BORDER_THIN: Partial<Borders> = {
   right: { style: 'thin', color: { argb: 'FFD9D9D9' } },
 };
 
-function styleHeaderRow(row: Row, colCount: number) {
+function styleHeaderRow(row: Row, colCount: number, locale: AppLocale = getActiveLocale()) {
+  const headerFont = getHeaderFont(locale);
   row.height = 28;
   for (let c = 1; c <= colCount; c++) {
     const cell = row.getCell(c);
     cell.fill = HEADER_FILL;
-    cell.font = HEADER_FONT;
+    cell.font = headerFont;
     cell.alignment = {
       vertical: 'middle',
       horizontal: 'center',
@@ -884,16 +916,18 @@ async function triggerDownload(
   filename: string,
   onProgress?: (info: ExportProgressInfo) => void,
   tableName?: string,
+  locale: AppLocale = getActiveLocale(),
 ): Promise<void> {
+  const displayTable = tableName || tStatic('报表', 'Workbook', locale);
   onProgress?.({
-    stage: `正在封装并打包【${tableName || '报表'}】Excel 文件...`,
+    stage: tfStatic('正在封装并打包【{table}】Excel 文件...', 'Packaging [{table}] Excel file...', { table: displayTable }, locale),
     current: 95,
     total: 100,
   });
   await new Promise((resolve) => setTimeout(resolve, 15));
   const buffer = await workbook.xlsx.writeBuffer();
   onProgress?.({
-    stage: `【${tableName || '报表'}】封装完成，准备触发下载...`,
+    stage: tfStatic('【{table}】封装完成，准备触发下载...', '[{table}] packaged, starting download...', { table: displayTable }, locale),
     current: 100,
     total: 100,
   });
@@ -987,6 +1021,7 @@ async function prefetchImageUrls(
   if (urlList.length === 0) return;
 
   let loadedCount = 0;
+  const locale = getActiveLocale();
   await runConcurrent(
     urlList,
     imagePool.recommendedConcurrency(resolution),
@@ -994,7 +1029,12 @@ async function prefetchImageUrls(
       await imagePool.getImage(url, resolution);
       loadedCount++;
       onProgress?.({
-        stage: `正在生成【${stageLabel}】：处理商品图片 (${loadedCount}/${urlList.length})`,
+        stage: tfStatic(
+          '正在生成【{table}】：处理商品图片 ({loaded}/{total})',
+          'Generating [{table}]: processing product images ({loaded}/{total})',
+          { table: stageLabel, loaded: loadedCount, total: urlList.length },
+          locale,
+        ),
         current: loadedCount,
         total: urlList.length,
         currentTable: tableName,
@@ -1060,50 +1100,54 @@ export async function exportSpuAnalysisExcel(
 ): Promise<void> {
   const { countryScope, scopeLabel, resolution, imagePool, dateStr, onProgress } =
     options;
+  const locale = getActiveLocale();
+  const localizedScope = resolveScopeDisplay(countryScope, scopeLabel, locale);
   const scopeConfig =
     INVENTORY_SCOPE_FIELDS[countryScope] || INVENTORY_SCOPE_FIELDS.summary;
 
   await prefetchImageUrls(items.map((item) => resolveItemImageUrl(item)), {
     resolution,
     imagePool,
-    tableName: '款色码分析汇总表',
-    stageLabel: '款色码分析汇总',
+    tableName: TABLE_CONFIGS.spuAnalysis.name,
+    stageLabel: tStatic('款色码分析汇总', 'Style-Color-Size Summary', locale),
     onProgress,
   });
 
   const Excel = await getExcel();
   const wb = new Excel.Workbook();
-  wb.creator = 'AetherStep OpsGrid 每日库存智能决策系统';
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
   wb.created = new Date();
-  const ws = wb.addWorksheet(`款色码分析-${scopeLabel}`);
+  const sheetTitle = (locale === 'en' ? `Style Analysis - ${localizedScope}` : `款色码分析-${localizedScope}`).slice(0, 31);
+  const ws = wb.addWorksheet(sheetTitle);
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const columnsDef = [
-    { header: '款号', key: 'spu', width: 14 },
-    { header: '商品图', key: 'image', width: 15 },
-    { header: '品类', key: 'category', width: 16 },
-    { header: '性别', key: 'gender', width: 10 },
-    { header: '颜色', key: 'color', width: 14 },
-    { header: '尺码', key: 'size', width: 10 },
-    { header: 'SKU编码', key: 'sku', width: 18 },
-    { header: '定位', key: 'position', width: 10 },
-    { header: `${scopeLabel}可用库存`, key: 'available', width: 14 },
-    { header: `${scopeLabel}海外在途`, key: 'transit', width: 14 },
-    { header: `${scopeLabel}采购生产`, key: 'production', width: 14 },
-    { header: `${scopeLabel}总库存`, key: 'totalInventory', width: 14 },
-    { header: `${scopeLabel}可用库销比`, key: 'availableRatio', width: 14 },
-    { header: `${scopeLabel}90天销`, key: 'sales90d', width: 13 },
-    { header: `${scopeLabel}30天销`, key: 'sales30d', width: 13 },
-    { header: `${scopeLabel}7天销`, key: 'sales7d', width: 12 },
-    { header: `${scopeLabel}日均销`, key: 'dailySales', width: 12 },
-    { header: '断货预警日', key: 'stockoutDate', width: 14 },
-    { header: '建议下单量', key: 'order', width: 14 },
-    { header: '库存状态', key: 'status', width: 14 },
-    { header: '决策动作', key: 'action', width: 12 },
+    { header: tStatic('款号', 'Style (SPU)', locale), key: 'spu', width: 14 },
+    { header: tStatic('商品图', 'Image', locale), key: 'image', width: 15 },
+    { header: tStatic('品类', 'Category', locale), key: 'category', width: 16 },
+    { header: tStatic('性别', 'Gender', locale), key: 'gender', width: 10 },
+    { header: tStatic('颜色', 'Color', locale), key: 'color', width: 14 },
+    { header: tStatic('尺码', 'Size', locale), key: 'size', width: 10 },
+    { header: tStatic('SKU编码', 'SKU Code', locale), key: 'sku', width: 18 },
+    { header: tStatic('定位', 'Positioning', locale), key: 'position', width: 10 },
+    { header: locale === 'en' ? `${localizedScope} Available Stock` : `${localizedScope}可用库存`, key: 'available', width: 15 },
+    { header: locale === 'en' ? `${localizedScope} In-Transit` : `${localizedScope}海外在途`, key: 'transit', width: 14 },
+    { header: locale === 'en' ? `${localizedScope} In Production` : `${localizedScope}采购生产`, key: 'production', width: 15 },
+    { header: locale === 'en' ? `${localizedScope} Total Stock` : `${localizedScope}总库存`, key: 'totalInventory', width: 14 },
+    { header: locale === 'en' ? `${localizedScope} Available S/S Ratio` : `${localizedScope}可用库销比`, key: 'availableRatio', width: 16 },
+    { header: locale === 'en' ? `${localizedScope} 90d Sales` : `${localizedScope}90天销`, key: 'sales90d', width: 13 },
+    { header: locale === 'en' ? `${localizedScope} 30d Sales` : `${localizedScope}30天销`, key: 'sales30d', width: 13 },
+    { header: locale === 'en' ? `${localizedScope} 7d Sales` : `${localizedScope}7天销`, key: 'sales7d', width: 12 },
+    { header: locale === 'en' ? `${localizedScope} Daily Sales` : `${localizedScope}日均销`, key: 'dailySales', width: 13 },
+    { header: tStatic('断货预警日', 'Stockout Alert Date', locale), key: 'stockoutDate', width: 15 },
+    { header: tStatic('建议下单量', 'Suggested Order Qty', locale), key: 'order', width: 15 },
+    { header: tStatic('库存状态', 'Inventory Status', locale), key: 'status', width: 16 },
+    { header: tStatic('决策动作', 'Decision Action', locale), key: 'action', width: 13 },
   ];
 
   ws.columns = columnsDef;
-  styleHeaderRow(ws.getRow(1), columnsDef.length);
+  styleHeaderRow(ws.getRow(1), columnsDef.length, locale);
 
   for (let idx = 0; idx < items.length; idx++) {
     const item = items[idx];
@@ -1137,16 +1181,17 @@ export async function exportSpuAnalysisExcel(
     const availableRatioVal = rawRatio > 0 ? rawRatio : (s30 > 0 ? availableQty / s30 : 0);
     const position = textVal(item, 'productPosition') || textVal(item, 'spuPosition') || '保留';
     const v9WarningTokens = [
-      v9.currentStockout ? '当前缺货' : '',
-      ...v9.warnings,
+      v9.currentStockout ? tStatic('当前缺货', 'Out of Stock Now', locale) : '',
+      ...v9.warnings.map((w) => (locale === 'en' ? tdStatic(w, locale) : w)),
     ].filter(Boolean);
-    const status = useV9
+    const rawStatus = useV9
       ? v9.supported && v9.ready
         ? v9WarningTokens.length > 0
-          ? v9WarningTokens.join('、')
-          : v9.primaryStatus
-        : v9.shortStatus
-      : textVal(item, scopeConfig.inventoryStatus);
+          ? v9WarningTokens.join(locale === 'en' ? ', ' : '、')
+          : tdStatic(v9.primaryStatus, locale)
+        : tdStatic(v9.shortStatus, locale)
+      : tdStatic(textVal(item, scopeConfig.inventoryStatus), locale);
+    const status = rawStatus;
     const stockout = useV9
       ? v9.supported && v9.ready
         ? v9.firstStockoutDate
@@ -1158,12 +1203,12 @@ export async function exportSpuAnalysisExcel(
     const row = ws.addRow({
       spu,
       image: '',
-      category: cat,
-      gender,
-      color: textVal(item, 'color'),
+      category: cat ? tdStatic(cat, locale) : '',
+      gender: gender ? tdStatic(gender, locale) : '',
+      color: textVal(item, 'color') ? tdStatic(textVal(item, 'color'), locale) : '',
       size: textVal(item, 'size'),
       sku,
-      position,
+      position: tdStatic(position, locale),
       available: availableQty,
       transit: transitQty,
       production: prodQty,
@@ -1176,14 +1221,14 @@ export async function exportSpuAnalysisExcel(
       stockoutDate: stockout || '—',
       order: orderQty > 0 ? `+${orderQty}` : orderQty,
       status: status || '—',
-      action: orderQty > 0 ? '下单' : '观察',
+      action: orderQty > 0 ? tStatic('下单', 'Order', locale) : tStatic('观察', 'Monitor', locale),
     });
 
     row.height = resolution === 'none' ? 26 : 70;
     for (let c = 1; c <= columnsDef.length; c++) {
       const colDef = columnsDef[c - 1];
       const cell = row.getCell(c);
-      cell.font = DATA_FONT;
+      cell.font = dataFont;
       cell.border = BORDER_THIN;
       if (colDef.key === 'image') {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1212,8 +1257,10 @@ export async function exportSpuAnalysisExcel(
     to: { row: 1, column: columnsDef.length },
   };
 
-  const filename = `款色码分析汇总_${scopeLabel}_${dateStr}.xlsx`;
-  await triggerDownload(wb, filename, onProgress, '款色码分析汇总');
+  const filename = locale === 'en'
+    ? `Style_Color_Size_Summary_${localizedScope}_${dateStr}.xlsx`
+    : `款色码分析汇总_${localizedScope}_${dateStr}.xlsx`;
+  await triggerDownload(wb, filename, onProgress, tStatic('款色码分析汇总', 'Style-Color-Size Summary', locale), locale);
 }
 
 /**
@@ -1229,21 +1276,23 @@ export async function exportWideTableExcel(
   },
 ): Promise<void> {
   const { resolution, imagePool, dateStr, onProgress } = options;
+  const locale = getActiveLocale();
 
   await prefetchImageUrls(items.map((item) => resolveItemImageUrl(item)), {
     resolution,
     imagePool,
-    tableName: '原始数据',
-    stageLabel: '原始数据',
+    tableName: TABLE_CONFIGS.wideTable.name,
+    stageLabel: tStatic('原始数据', 'Raw Data', locale),
     onProgress,
   });
 
   const Excel = await getExcel();
   const wb = new Excel.Workbook();
-  wb.creator = 'AetherStep OpsGrid 每日库存智能决策系统';
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
   wb.created = new Date();
-  const ws = wb.addWorksheet('原始数据');
+  const ws = wb.addWorksheet(tStatic('原始数据', 'Raw Data', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   // 基础身份字段排在最前
   const baseOrder = [
@@ -1261,7 +1310,15 @@ export async function exportWideTableExcel(
     'appOrderJudgment',
   ];
 
-  function getColHeader(key: string, label: string, group: string): string {
+  function getColHeader(key: string, label: string, group: string, type = 'Text'): string {
+    if (locale === 'en') {
+      if (key === 'skuCode') return 'SKU Code';
+      if (key === 'appSpu') return 'Style (SPU)';
+      if (key === 'image') return 'Image';
+      if (key === 'cost') return 'Unit Cost (CNY)';
+      if (key === 'appReorderTypePmcCategory') return 'Craft (PMC)';
+      return getRawColumnFullLabel({ key, label, group, type }, 'en');
+    }
     if (label.startsWith('四国补货')) return label;
     if (key === 'skuCode') return 'SKU编码';
     if (key === 'appSpu') return '款号';
@@ -1300,7 +1357,7 @@ export async function exportWideTableExcel(
       else if (k === 'productStatus' || k === 'enabledStatus') width = 12;
       baseCols.push({
         key: c.key,
-        header: getColHeader(c.key, c.label, c.group),
+        header: getColHeader(c.key, c.label, c.group, c.type || 'Text'),
         group: c.group,
         type: c.type || 'Text',
         width,
@@ -1316,10 +1373,10 @@ export async function exportWideTableExcel(
     width: number;
   }> = DAILY_INVENTORY_COLUMNS.filter((c) => !baseOrder.includes(c.key)).map(
     (c) => {
-      const header = getColHeader(c.key, c.label, c.group);
+      const header = getColHeader(c.key, c.label, c.group, c.type || 'Number');
       let width = 14;
       if (header.length > 8) {
-        width = Math.min(24, Math.max(16, header.length * 2));
+        width = Math.min(28, Math.max(16, Math.round(header.length * (locale === 'en' ? 1.15 : 2))));
       }
       return {
         key: c.key,
@@ -1355,17 +1412,17 @@ export async function exportWideTableExcel(
     type: string;
     width: number;
   }> = Array.from(extraKeys).map((k) => {
-    let header = k;
-    if (k === 'dataDate') header = '数据日期';
-    else if (k === 'costPrice') header = '成本价';
-    else if (k === 'replenishType') header = '补货类型';
-    else if (k === 'dailySalesSpeed') header = '日销量速度';
+    let header = tdStatic(k, locale) || k;
+    if (k === 'dataDate') header = tStatic('数据日期', 'Data Date', locale);
+    else if (k === 'costPrice') header = tStatic('成本价', 'Cost Price', locale);
+    else if (k === 'replenishType') header = tStatic('补货类型', 'Replenish Type', locale);
+    else if (k === 'dailySalesSpeed') header = tStatic('日销量速度', 'Daily Sales Velocity', locale);
     return {
       key: k,
       header,
       group: '其他字段',
       type: 'Text',
-      width: Math.max(14, header.length * 2),
+      width: Math.max(14, Math.min(28, header.length * (locale === 'en' ? 1.2 : 2))),
     };
   });
 
@@ -1377,7 +1434,7 @@ export async function exportWideTableExcel(
     width: c.width,
   }));
 
-  styleHeaderRow(ws.getRow(1), allColumns.length);
+  styleHeaderRow(ws.getRow(1), allColumns.length, locale);
 
   const imageColIndex = allColumns.findIndex((c) => c.key === 'image') + 1;
 
@@ -1389,6 +1446,14 @@ export async function exportWideTableExcel(
     const rowObj: Record<string, any> = {};
     for (const col of allColumns) {
       const k = col.key;
+      const isCodeOrDateKey =
+        k === 'skuCode' ||
+        k === 'appSpu' ||
+        k === 'spuCode' ||
+        k === 'spu' ||
+        k === 'id' ||
+        col.type === 'Date' ||
+        /date/i.test(k);
       if (k === 'image') {
         rowObj[k] = '';
       } else if (k === 'skuCode') {
@@ -1396,9 +1461,10 @@ export async function exportWideTableExcel(
       } else if (k === 'appSpu') {
         rowObj[k] = textVal(item, 'appSpu') || textVal(item, 'spuCode');
       } else if (k === 'appReorderTypePmcCategory') {
-        rowObj[k] =
+        const rawCraft =
           textVal(item, 'appReorderTypePmcCategory') ||
           textVal(item, 'appPmcCategory');
+        rowObj[k] = rawCraft ? translateCellString(rawCraft, locale) : '';
       } else {
         const raw = item.cells ? item.cells[k] : undefined;
         if (raw === undefined || raw === null || raw === '') {
@@ -1424,11 +1490,17 @@ export async function exportWideTableExcel(
               lowerHeader.includes('库销比') ||
               lowerHeader.includes('趋势') ||
               lowerHeader.includes('占比') ||
-              lowerHeader.includes('日均');
+              lowerHeader.includes('日均') ||
+              lowerHeader.includes('ratio') ||
+              lowerHeader.includes('trend') ||
+              lowerHeader.includes('share') ||
+              lowerHeader.includes('daily');
             if (isNumericField && !isNaN(Number(trimmed)) && !trimmed.startsWith('202') && trimmed.length <= 15) {
               rowObj[k] = Number(trimmed);
-            } else {
+            } else if (isCodeOrDateKey || /^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(trimmed)) {
               rowObj[k] = trimmed;
+            } else {
+              rowObj[k] = translateCellString(trimmed, locale);
             }
           }
         } else {
@@ -1443,7 +1515,7 @@ export async function exportWideTableExcel(
     for (let c = 1; c <= allColumns.length; c++) {
       const cell = row.getCell(c);
       const colDef = allColumns[c - 1];
-      cell.font = DATA_FONT;
+      cell.font = dataFont;
       cell.border = BORDER_THIN;
 
       const val = rowObj[colDef.key];
@@ -1454,29 +1526,39 @@ export async function exportWideTableExcel(
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         const lowerKey = colDef.key.toLowerCase();
         const header = colDef.header || '';
+        const lowerHeader = header.toLowerCase();
         const isRatio =
           lowerKey.includes('ratio') ||
           lowerKey.includes('sr') ||
           header.includes('库销比') ||
-          header.includes('配比');
+          header.includes('配比') ||
+          lowerHeader.includes('s/s ratio') ||
+          lowerHeader.includes('stock/sales');
         const isTrend =
           lowerKey.includes('trend') ||
           header.includes('变化趋势') ||
-          header.includes('趋势');
+          header.includes('趋势') ||
+          lowerHeader.includes('trend');
         const isShare =
           lowerKey.includes('share') ||
           header.includes('占比') ||
-          header.includes('比例');
+          header.includes('比例') ||
+          lowerHeader.includes('share');
         const isDaily =
           lowerKey.includes('daily') ||
           header.includes('日均') ||
-          header.includes('动销');
+          header.includes('动销') ||
+          lowerHeader.includes('daily');
         const isCostOrPrice =
           lowerKey.includes('cost') ||
           lowerKey.includes('price') ||
           header.includes('成本') ||
           header.includes('价') ||
-          header.includes('金额');
+          header.includes('金额') ||
+          lowerHeader.includes('cost') ||
+          lowerHeader.includes('price') ||
+          lowerHeader.includes('value') ||
+          lowerHeader.includes('amount');
         if (isTrend) {
           // 变化趋势：在 Excel 中显示为带正负号百分比格式，保留 1 位小数（如 +3.5%、-2.1%）
           cell.numFmt = '+0.0%;-0.0%;0.0%';
@@ -1521,8 +1603,10 @@ export async function exportWideTableExcel(
     to: { row: 1, column: allColumns.length },
   };
 
-  const filename = `每日库销原始数据_${dateStr}.xlsx`;
-  await triggerDownload(wb, filename, onProgress, '原始数据');
+  const filename = locale === 'en'
+    ? `OpsGrid_Raw_Data_${dateStr}.xlsx`
+    : `每日库销原始数据_${dateStr}.xlsx`;
+  await triggerDownload(wb, filename, onProgress, tStatic('原始数据', 'Raw Data', locale), locale);
 }
 
 /**
@@ -1562,12 +1646,14 @@ export async function exportInTransitExcel(
   },
 ): Promise<void> {
   const { countryScope, scopeLabel, resolution, imagePool, dateStr, allSheetItems = items, onProgress } = options;
+  const locale = getActiveLocale();
+  const localizedScope = scopeLabel ? translateCountryScope(scopeLabel, locale) : '';
 
   onProgress?.({
-    stage: '正在获取海外在途流水数据...',
+    stage: tStatic('正在获取海外在途流水数据...', 'Fetching overseas in-transit pipeline data...', locale),
     current: 0,
     total: 100,
-    currentTable: '海外在途明细表',
+    currentTable: TABLE_CONFIGS.inTransit.name,
   });
 
   const pipeline = await fetchPipelineDetails({ version: options.snapshotVersion });
@@ -1596,43 +1682,44 @@ export async function exportInTransitExcel(
     {
       resolution,
       imagePool,
-      tableName: '海外在途明细表',
-      stageLabel: '海外在途明细',
+      tableName: TABLE_CONFIGS.inTransit.name,
+      stageLabel: tStatic('海外在途明细', 'Overseas In-Transit', locale),
       onProgress,
     },
   );
 
   const Excel = await getExcel();
   const wb = new Excel.Workbook();
-  wb.creator = 'AetherStep OpsGrid 每日库存智能决策系统';
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
   wb.created = new Date();
-  const ws = wb.addWorksheet('海外在途物流流水');
+  const ws = wb.addWorksheet(tStatic('海外在途物流流水', 'Overseas In-Transit Logistics', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const columnsDef = [
-    { header: '款号', key: 'spu', width: 14 },
-    { header: 'SKU编码', key: 'sku', width: 18 },
-    { header: '商品图', key: 'image', width: 15 },
-    { header: '颜色', key: 'color', width: 12 },
-    { header: '尺码', key: 'size', width: 10 },
-    { header: '目的国', key: 'country', width: 12 },
-    { header: '单据号/订单号', key: 'orderNo', width: 18 },
-    { header: '货柜号', key: 'cabinetNo', width: 16 },
-    { header: '运输方式', key: 'shippingMethod', width: 12 },
-    { header: '出库状态', key: 'outboundStatus', width: 12 },
-    { header: '接收状态', key: 'receiveStatus', width: 12 },
-    { header: '物流轨迹状态', key: 'logisticsStatus', width: 14 },
-    { header: '货代物流状态', key: 'forwarderTrackingStatus', width: 24 },
-    { header: '物流备注', key: 'logisticsRemark', width: 28 },
-    { header: '已计划发货数', key: 'plannedQty', width: 14 },
-    { header: 'TMS在途数', key: 'tmsQty', width: 14 },
-    { header: '接收数', key: 'receivedQty', width: 12 },
-    { header: '总海外在途数', key: 'totalInTransit', width: 14 },
-    { header: '装柜日期', key: 'zhuangGuiDate', width: 14 },
-    { header: '出运日期', key: 'chuYunDate', width: 14 },
-    { header: '到港日期', key: 'portArrivalDate', width: 14 },
-    { header: '预计到货日', key: 'estimatedArrivalDate', width: 14 },
-    { header: '实际到货日', key: 'actualArrivalDate', width: 14 },
+    { header: tStatic('款号', 'Style (SPU)', locale), key: 'spu', width: 14 },
+    { header: tStatic('SKU编码', 'SKU Code', locale), key: 'sku', width: 18 },
+    { header: tStatic('商品图', 'Image', locale), key: 'image', width: 15 },
+    { header: tStatic('颜色', 'Color', locale), key: 'color', width: 12 },
+    { header: tStatic('尺码', 'Size', locale), key: 'size', width: 10 },
+    { header: tStatic('目的国', 'Destination Site', locale), key: 'country', width: 14 },
+    { header: tStatic('单据号/订单号', 'Order No.', locale), key: 'orderNo', width: 18 },
+    { header: tStatic('货柜号', 'Container No.', locale), key: 'cabinetNo', width: 16 },
+    { header: tStatic('运输方式', 'Shipping Method', locale), key: 'shippingMethod', width: 14 },
+    { header: tStatic('出库状态', 'Outbound Status', locale), key: 'outboundStatus', width: 14 },
+    { header: tStatic('接收状态', 'Receive Status', locale), key: 'receiveStatus', width: 14 },
+    { header: tStatic('物流轨迹状态', 'Logistics Status', locale), key: 'logisticsStatus', width: 16 },
+    { header: tStatic('货代物流状态', 'Forwarder Tracking', locale), key: 'forwarderTrackingStatus', width: 24 },
+    { header: tStatic('物流备注', 'Logistics Remarks', locale), key: 'logisticsRemark', width: 28 },
+    { header: tStatic('已计划发货数', 'Planned Ship Qty', locale), key: 'plannedQty', width: 15 },
+    { header: tStatic('TMS在途数', 'TMS In-Transit', locale), key: 'tmsQty', width: 14 },
+    { header: tStatic('接收数', 'Received Qty', locale), key: 'receivedQty', width: 12 },
+    { header: tStatic('总海外在途数', 'Total In-Transit Qty', locale), key: 'totalInTransit', width: 16 },
+    { header: tStatic('装柜日期', 'Loading Date', locale), key: 'zhuangGuiDate', width: 14 },
+    { header: tStatic('出运日期', 'Departure Date', locale), key: 'chuYunDate', width: 14 },
+    { header: tStatic('到港日期', 'Port Arrival Date', locale), key: 'portArrivalDate', width: 15 },
+    { header: tStatic('预计到货日', 'Est. Arrival Date', locale), key: 'estimatedArrivalDate', width: 15 },
+    { header: tStatic('实际到货日', 'Actual Arrival Date', locale), key: 'actualArrivalDate', width: 15 },
   ];
 
   const numericColumns = new Set<number>(
@@ -1643,7 +1730,7 @@ export async function exportInTransitExcel(
   const imageColumnIndex = columnsDef.findIndex((col) => col.key === 'image') + 1;
 
   ws.columns = columnsDef;
-  styleHeaderRow(ws.getRow(1), columnsDef.length);
+  styleHeaderRow(ws.getRow(1), columnsDef.length, locale);
 
   for (let idx = 0; idx < targetRecords.length; idx++) {
     const item = targetRecords[idx];
@@ -1656,22 +1743,27 @@ export async function exportInTransitExcel(
     const receivedQty = getItemReceivedQty(item);
     const totalQty = getItemDisplayInTransitQty(item);
     const logisticsStatus = deriveInTransitStatus(item);
+    const countryStr = Array.isArray(item.country)
+      ? item.country.map((c) => translateCountryScope(String(c), locale)).join(', ')
+      : item.country
+        ? translateCountryScope(String(item.country), locale)
+        : '—';
 
     const row = ws.addRow({
       spu: meta?.spu || (skuCode.includes('-') ? skuCode.split('-')[0] : skuCode),
       sku: skuCode,
       image: '',
-      color: meta?.color || '—',
+      color: meta?.color ? tdStatic(meta.color, locale) : '—',
       size: meta?.size || '—',
-      country: Array.isArray(item.country) ? item.country.join(', ') : item.country || '—',
+      country: countryStr,
       orderNo: item.orderNo || '—',
       cabinetNo: item.cabinetNo || '—',
-      shippingMethod: item.shippingMethod || '—',
-      outboundStatus: item.outboundStatus || '—',
-      receiveStatus: item.receiveStatus || '—',
-      logisticsStatus,
-      forwarderTrackingStatus: item.forwarderTrackingStatus || '—',
-      logisticsRemark: item.logisticsRemark || '—',
+      shippingMethod: item.shippingMethod ? tdStatic(item.shippingMethod, locale) : '—',
+      outboundStatus: item.outboundStatus ? tdStatic(item.outboundStatus, locale) : '—',
+      receiveStatus: item.receiveStatus ? tdStatic(item.receiveStatus, locale) : '—',
+      logisticsStatus: logisticsStatus ? tdStatic(logisticsStatus, locale) : '—',
+      forwarderTrackingStatus: item.forwarderTrackingStatus ? tdStatic(item.forwarderTrackingStatus, locale) : '—',
+      logisticsRemark: item.logisticsRemark ? tdStatic(item.logisticsRemark, locale) : '—',
       plannedQty,
       tmsQty,
       receivedQty,
@@ -1686,7 +1778,7 @@ export async function exportInTransitExcel(
     row.height = resolution === 'none' ? 26 : 70;
     for (let c = 1; c <= columnsDef.length; c++) {
       const cell = row.getCell(c);
-      cell.font = DATA_FONT;
+      cell.font = dataFont;
       cell.border = BORDER_THIN;
       cell.alignment = {
         vertical: 'middle',
@@ -1709,16 +1801,27 @@ export async function exportInTransitExcel(
     to: { row: 1, column: columnsDef.length },
   };
 
-  const labelSuffix = scopeLabel && scopeLabel !== '汇总' ? `_${scopeLabel}` : '';
-  const filename = `海外在途明细表${labelSuffix}_${dateStr}.xlsx`;
-  await triggerDownload(wb, filename, onProgress, '海外在途明细表');
+  const labelSuffix =
+    countryScope && countryScope !== 'summary' && localizedScope
+      ? `_${localizedScope}`
+      : localizedScope && scopeLabel !== '汇总' && localizedScope !== 'All Sites'
+        ? `_${localizedScope}`
+        : '';
+  const filename = locale === 'en'
+    ? `Overseas_In_Transit${labelSuffix}_${dateStr}.xlsx`
+    : `海外在途明细表${labelSuffix}_${dateStr}.xlsx`;
+  await triggerDownload(wb, filename, onProgress, TABLE_CONFIGS.inTransit.name, locale);
 }
 
-function formatPurchaseDeductionNote(trace?: PurchasePoolDeductionTrace | null): string {
-  return formatPurchasePoolDeductionNote(trace, {
-    occupiedLabel: 'SKU占用',
+function formatPurchaseDeductionNote(
+  trace?: PurchasePoolDeductionTrace | null,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const formatted = formatPurchasePoolDeductionNote(trace, {
+    occupiedLabel: tStatic('SKU占用', 'SKU Allocated', locale),
     emptyFallback: '—',
   });
+  return locale === 'en' && formatted !== '—' ? tdStatic(formatted, locale) : formatted;
 }
 
 export interface PurchaseExcelExportRowData {
@@ -1756,8 +1859,10 @@ export function buildPurchaseExcelExportRows(params: {
   rawSummary: readonly Table5APurchaseSummaryItem[];
   validSkus: ReadonlySet<string>;
   resolveMeta?: (skuCode: string) => { spu?: string; color?: string; size?: string; image?: string; spuImage?: string } | undefined;
+  locale?: AppLocale;
 }): PurchaseExcelExportRowData[] {
-  const { rawDetails, rawSummary, validSkus, resolveMeta } = params;
+  const { rawDetails, rawSummary, validSkus, resolveMeta, locale = getActiveLocale() } = params;
+  const checkPendingLabel = tStatic('待核', 'Check', locale);
   // 先对全量未筛选明细执行 SKU 级 FIFO 扣减，再按 validSkus 过滤，确保筛选不改变单据净值
   const { items: deductedFull } = allocateSkuPurchasePoolFifo(rawDetails, rawSummary);
   const filtered = deductedFull.filter((r) =>
@@ -1780,27 +1885,27 @@ export function buildPurchaseExcelExportRows(params: {
           spu: meta?.spu || (skuCode.includes('-') ? skuCode.split('-')[0] : skuCode),
           sku: skuCode,
           image: '',
-          color: meta?.color || '—',
+          color: meta?.color ? tdStatic(meta.color, locale) : '—',
           size: meta?.size || '—',
-          purchaseOrderNo: '汇总待分配',
+          purchaseOrderNo: tStatic('汇总待分配', 'Summary Unallocated', locale),
           demandOrderNo: '—',
           supplier: '—',
-          status: '生产待分配',
+          status: tStatic('生产待分配', 'Awaiting Production', locale),
           overdueJudgment: '—',
           orderDate: '—',
           estimatedShipmentDate: '—',
-          productionAwaiting: prodAwait ?? '待核',
-          inProduction: inProd ?? '待核',
-          passedAwaiting: passedAwait ?? '待核',
+          productionAwaiting: prodAwait ?? checkPendingLabel,
+          inProduction: inProd ?? checkPendingLabel,
+          passedAwaiting: passedAwait ?? checkPendingLabel,
           deductedOccupied: occupied ?? 0,
-          preDeductedInTransit: preInTransit ?? '待核',
-          preDeductedPassed: prePassed ?? '待核',
-          receivedQty: '待核',
-          deductionNote: '表5A汇总待分配（无表5B明细行）',
+          preDeductedInTransit: preInTransit ?? checkPendingLabel,
+          preDeductedPassed: prePassed ?? checkPendingLabel,
+          receivedQty: checkPendingLabel,
+          deductionNote: tStatic('表5A汇总待分配（无表5B明细行）', 'Table 5A Summary Unallocated (no Table 5B PO detail rows)', locale),
           actualShipmentDate: '—',
           feedback: '—',
           allocatedToShip: occupied ?? 0,
-          receiveProgress: '待核',
+          receiveProgress: checkPendingLabel,
           imageUrl: meta?.image || meta?.spuImage,
         };
       });
@@ -1827,32 +1932,34 @@ export function buildPurchaseExcelExportRows(params: {
       rawReceived !== null &&
       rawReceived >= 0
         ? (rawReceived + allocatedToShip) / rawPurchase
-        : '待核';
+        : checkPendingLabel;
+    const rawColor = meta?.color || item.colorName;
+    const rawFeedback = item.weeklyFeedback || item.eventRecord;
 
     return {
       spu: meta?.spu || (skuCode.includes('-') ? skuCode.split('-')[0] : skuCode),
       sku: skuCode,
       image: '',
-      color: meta?.color || item.colorName || '—',
+      color: rawColor ? tdStatic(rawColor, locale) : '—',
       size: meta?.size || item.sizeName || '—',
       purchaseOrderNo: item.purchaseOrderNo || '—',
       demandOrderNo: item.demandOrderNo || '—',
       supplier: item.supplier || '—',
-      status: item.status || '生产中',
-      overdueJudgment: item.overdueJudgment || '—',
+      status: tdStatic(item.status || '生产中', locale),
+      overdueJudgment: item.overdueJudgment ? tdStatic(item.overdueJudgment, locale) : '—',
       orderDate: item.orderDate || '—',
       estimatedShipmentDate: item.estimatedShipmentDate || item.promisedDate || '—',
-      productionAwaiting: item.postDeductedProductionAwaiting ?? '待核',
-      inProduction: item.postDeductedInProduction ?? '待核',
-      passedAwaiting: item.postDeductedPassedAwaiting ?? '待核',
+      productionAwaiting: item.postDeductedProductionAwaiting ?? checkPendingLabel,
+      inProduction: item.postDeductedInProduction ?? checkPendingLabel,
+      passedAwaiting: item.postDeductedPassedAwaiting ?? checkPendingLabel,
       deductedOccupied: allocatedToShip,
-      preDeductedInTransit: rawInTransit ?? '待核',
-      preDeductedPassed: rawPassed ?? '待核',
-      receivedQty: rawReceived ?? '待核',
-      deductionNote: formatPurchaseDeductionNote(trace),
+      preDeductedInTransit: rawInTransit ?? checkPendingLabel,
+      preDeductedPassed: rawPassed ?? checkPendingLabel,
+      receivedQty: rawReceived ?? checkPendingLabel,
+      deductionNote: formatPurchaseDeductionNote(trace, locale),
       actualShipmentDate:
         item.actualShipmentDate || item.actualShipmentTime || item.actualArrivalDate || '—',
-      feedback: item.weeklyFeedback || item.eventRecord || '—',
+      feedback: rawFeedback ? tdStatic(rawFeedback, locale) : '—',
       allocatedToShip,
       receiveProgress,
       imageUrl: meta?.image || item.colorImageUrl || item.spuImageUrl || meta?.spuImage || undefined,
@@ -1875,12 +1982,13 @@ export async function exportPurchaseExcel(
   },
 ): Promise<void> {
   const { resolution, imagePool, dateStr, allSheetItems = items, onProgress } = options;
+  const locale = getActiveLocale();
 
   onProgress?.({
-    stage: '正在获取采购生产流水数据...',
+    stage: tStatic('正在获取采购生产流水数据...', 'Fetching procurement & production data...', locale),
     current: 0,
     total: 100,
-    currentTable: '采购生产明细表',
+    currentTable: TABLE_CONFIGS.purchase.name,
   });
 
   const pipeline = await fetchPipelineDetails({ version: options.snapshotVersion });
@@ -1897,6 +2005,7 @@ export async function exportPurchaseExcel(
     rawDetails,
     rawSummary,
     validSkus,
+    locale,
     resolveMeta: (sku) => {
       const m = skuMeta.get(sku);
       const derivedSpu = (m?.spu || (sku.includes('-') ? sku.split('-')[0] : sku)).toUpperCase();
@@ -1908,47 +2017,48 @@ export async function exportPurchaseExcel(
   await prefetchImageUrls(exportRows.map((r) => r.imageUrl || ''), {
     resolution,
     imagePool,
-    tableName: '采购生产明细表',
-    stageLabel: '采购生产明细',
+    tableName: TABLE_CONFIGS.purchase.name,
+    stageLabel: tStatic('采购生产明细', 'PO & Production Details', locale),
     onProgress,
   });
 
   const Excel = await getExcel();
   const wb = new Excel.Workbook();
-  wb.creator = 'AetherStep OpsGrid 每日库存智能决策系统';
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
   wb.created = new Date();
-  const ws = wb.addWorksheet('采购生产在途流水');
+  const ws = wb.addWorksheet(tStatic('采购生产在途流水', 'PO & Production Pipeline', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const columnsDef = [
-    { header: '款号', key: 'spu', width: 14 },
-    { header: 'SKU编码', key: 'sku', width: 18 },
-    { header: '商品图', key: 'image', width: 15 },
-    { header: '颜色', key: 'color', width: 12 },
-    { header: '尺码', key: 'size', width: 10 },
-    { header: '采购单号', key: 'purchaseOrderNo', width: 18 },
-    { header: '需求单号', key: 'demandOrderNo', width: 16 },
-    { header: '供应商', key: 'supplier', width: 16 },
-    { header: '单据状态', key: 'status', width: 14 },
-    { header: '逾期判定', key: 'overdueJudgment', width: 14 },
-    { header: '下单日期', key: 'orderDate', width: 14 },
-    { header: '预计出货日期', key: 'estimatedShipmentDate', width: 14 },
-    { header: '生产待分配', key: 'productionAwaiting', width: 14 },
-    { header: '生产中', key: 'inProduction', width: 12 },
-    { header: '合格待分配', key: 'passedAwaiting', width: 14 },
-    { header: '本单扣占用', key: 'deductedOccupied', width: 14 },
-    { header: '扣减前在途数', key: 'preDeductedInTransit', width: 15 },
-    { header: '扣减前合格数', key: 'preDeductedPassed', width: 15 },
-    { header: 'PMC收货数', key: 'receivedQty', width: 13 },
-    { header: '顺延占用说明', key: 'deductionNote', width: 28 },
-    { header: '实际出货日期', key: 'actualShipmentDate', width: 14 },
-    { header: '周度反馈与记录', key: 'feedback', width: 22 },
-    { header: '本单分摊待发', key: 'allocatedToShip', width: 14 },
-    { header: '收货进度', key: 'receiveProgress', width: 12 },
+    { header: tStatic('款号', 'Style (SPU)', locale), key: 'spu', width: 14 },
+    { header: tStatic('SKU编码', 'SKU Code', locale), key: 'sku', width: 18 },
+    { header: tStatic('商品图', 'Image', locale), key: 'image', width: 15 },
+    { header: tStatic('颜色', 'Color', locale), key: 'color', width: 12 },
+    { header: tStatic('尺码', 'Size', locale), key: 'size', width: 10 },
+    { header: tStatic('采购单号', 'PO No.', locale), key: 'purchaseOrderNo', width: 18 },
+    { header: tStatic('需求单号', 'Demand No.', locale), key: 'demandOrderNo', width: 16 },
+    { header: tStatic('供应商', 'Supplier', locale), key: 'supplier', width: 16 },
+    { header: tStatic('单据状态', 'PO Status', locale), key: 'status', width: 14 },
+    { header: tStatic('逾期判定', 'Overdue Status', locale), key: 'overdueJudgment', width: 14 },
+    { header: tStatic('下单日期', 'Order Date', locale), key: 'orderDate', width: 14 },
+    { header: tStatic('预计出货日期', 'Est. Ship Date', locale), key: 'estimatedShipmentDate', width: 14 },
+    { header: tStatic('生产待分配', 'Awaiting Production', locale), key: 'productionAwaiting', width: 15 },
+    { header: tStatic('生产中', 'In Production', locale), key: 'inProduction', width: 13 },
+    { header: tStatic('合格待分配', 'QC Passed (Unalloc.)', locale), key: 'passedAwaiting', width: 16 },
+    { header: tStatic('本单扣占用', 'FIFO Allocated Qty', locale), key: 'deductedOccupied', width: 15 },
+    { header: tStatic('扣减前在途数', 'Pre-Deduct In-Transit', locale), key: 'preDeductedInTransit', width: 16 },
+    { header: tStatic('扣减前合格数', 'Pre-Deduct QC Passed', locale), key: 'preDeductedPassed', width: 16 },
+    { header: tStatic('PMC收货数', 'PMC Received Qty', locale), key: 'receivedQty', width: 15 },
+    { header: tStatic('顺延占用说明', 'Rollover Allocation Note', locale), key: 'deductionNote', width: 28 },
+    { header: tStatic('实际出货日期', 'Actual Ship Date', locale), key: 'actualShipmentDate', width: 15 },
+    { header: tStatic('周度反馈与记录', 'Weekly Feedback & Notes', locale), key: 'feedback', width: 22 },
+    { header: tStatic('本单分摊待发', 'Allocated to Ship', locale), key: 'allocatedToShip', width: 15 },
+    { header: tStatic('收货进度', 'Receiving Progress', locale), key: 'receiveProgress', width: 14 },
   ];
 
   ws.columns = columnsDef;
-  styleHeaderRow(ws.getRow(1), columnsDef.length);
+  styleHeaderRow(ws.getRow(1), columnsDef.length, locale);
 
   const numericColIndices = new Set([13, 14, 15, 16, 17, 18, 19, 23]);
   const percentColIndex = 24;
@@ -1986,7 +2096,7 @@ export async function exportPurchaseExcel(
     row.height = resolution === 'none' ? 26 : 70;
     for (let c = 1; c <= columnsDef.length; c++) {
       const cell = row.getCell(c);
-      cell.font = DATA_FONT;
+      cell.font = dataFont;
       cell.border = BORDER_THIN;
       const isNumCol = numericColIndices.has(c);
       const isPctCol = c === percentColIndex && typeof cell.value === 'number';
@@ -2017,8 +2127,10 @@ export async function exportPurchaseExcel(
     to: { row: 1, column: columnsDef.length },
   };
 
-  const filename = `采购生产明细表_${dateStr}.xlsx`;
-  await triggerDownload(wb, filename, onProgress, '采购生产明细表');
+  const filename = locale === 'en'
+    ? `PO_Production_Details_${dateStr}.xlsx`
+    : `采购生产明细表_${dateStr}.xlsx`;
+  await triggerDownload(wb, filename, onProgress, TABLE_CONFIGS.purchase.name, locale);
 }
 
 /**
@@ -2043,12 +2155,13 @@ export async function exportTargetMonthlyExcel(
     allSheetItems = items,
     onProgress,
   } = options;
+  const locale = getActiveLocale();
 
   onProgress?.({
-    stage: '正在读取月度销售目标数据...',
+    stage: tStatic('正在读取月度销售目标数据...', 'Loading monthly sales target data...', locale),
     current: 10,
     total: 100,
-    currentTable: '月度目标维护表',
+    currentTable: TABLE_CONFIGS.targetMonthly.name,
   });
 
   let persistedTargets: Record<string, TargetSeedItem> = {};
@@ -2060,10 +2173,10 @@ export async function exportTargetMonthlyExcel(
   }
 
   onProgress?.({
-    stage: '正在构建目标矩阵...',
+    stage: tStatic('正在构建目标矩阵...', 'Building monthly target matrix...', locale),
     current: 40,
     total: 100,
-    currentTable: '月度目标维护表',
+    currentTable: TABLE_CONFIGS.targetMonthly.name,
   });
 
   const matrixRows = buildTargetMatrix(items, persistedTargets, {}, country);
@@ -2075,8 +2188,8 @@ export async function exportTargetMonthlyExcel(
   await prefetchImageUrls(rowImages, {
     resolution,
     imagePool,
-    tableName: '月度目标维护表',
-    stageLabel: '月度目标维护表',
+    tableName: TABLE_CONFIGS.targetMonthly.name,
+    stageLabel: TABLE_CONFIGS.targetMonthly.name,
     onProgress,
   });
 
@@ -2084,18 +2197,21 @@ export async function exportTargetMonthlyExcel(
 
   const ExcelJS = await getExcel();
   const wb: Workbook = new ExcelJS.Workbook();
-  const ws: Worksheet = wb.addWorksheet('月度销售目标');
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
+  wb.created = new Date();
+  const ws: Worksheet = wb.addWorksheet(tStatic('月度销售目标', 'Monthly Sales Targets', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const headers = [
-    '款号 (SPU)',
-    '销售国家',
-    '商品图',
-    '客价',
-    '品类 / 工艺',
-    '近30天动销(件)',
-    '加权日均销量',
-    ...months.map((m) => `${m}目标`),
+    tStatic('款号 (SPU)', 'Style (SPU)', locale),
+    tStatic('销售国家', 'Site / Country', locale),
+    tStatic('商品图', 'Image', locale),
+    tStatic('客价', 'Unit Price', locale),
+    tStatic('品类 / 工艺', 'Category / Craft', locale),
+    tStatic('近30天动销(件)', '30d Sales (pcs)', locale),
+    tStatic('加权日均销量', 'Weighted Daily Sales', locale),
+    ...months.map((m) => (locale === 'en' ? `${m} Target` : `${m}目标`)),
   ];
 
   ws.columns = [
@@ -2105,23 +2221,24 @@ export async function exportTargetMonthlyExcel(
     { header: headers[3], key: 'customerPrice', width: 12 },
     { header: headers[4], key: 'craft', width: 22 },
     { header: headers[5], key: 'sales30d', width: 15 },
-    { header: headers[6], key: 'dailySales30d', width: 15 },
+    { header: headers[6], key: 'dailySales30d', width: 17 },
     ...months.map((m, idx) => ({ header: headers[7 + idx], key: `month_${m}`, width: 14 })),
   ];
 
-  styleHeaderRow(ws.getRow(1), headers.length);
+  styleHeaderRow(ws.getRow(1), headers.length, locale);
 
   for (let idx = 0; idx < matrixRows.length; idx++) {
     const r = matrixRows[idx];
     const imgUrl = rowImages[idx];
     const rowNumber = idx + 2;
+    const rawCraft = r.craft || r.category || '';
 
     const rowObj: Record<string, any> = {
       spu: r.spu,
-      country: r.country,
+      country: translateCountryScope(String(r.country || ''), locale),
       image: '',
       customerPrice: r.customerPrice ?? '',
-      craft: r.craft || r.category || '',
+      craft: rawCraft ? tdStatic(rawCraft, locale) : '',
       sales30d: r.sales30d,
       dailySales30d: r.dailySales30d,
     };
@@ -2130,7 +2247,7 @@ export async function exportTargetMonthlyExcel(
     }
     const added = ws.addRow(rowObj);
     added.height = resolution === 'none' ? 20 : 70;
-    added.font = DATA_FONT;
+    added.font = dataFont;
     added.eachCell((cell, colNum) => {
       cell.border = BORDER_THIN;
       if (colNum === 1 || colNum === 2 || colNum === 3) {
@@ -2148,11 +2265,15 @@ export async function exportTargetMonthlyExcel(
   }
 
   ws.views = [{ state: 'frozen', ySplit: 1 }];
+  const filename = locale === 'en'
+    ? `AetherStep_OpsGrid_Monthly_Targets_${dateStr}.xlsx`
+    : `AetherStep_OpsGrid_月度销售目标维护表_${dateStr}.xlsx`;
   await triggerDownload(
     wb,
-    `AetherStep_OpsGrid_月度销售目标维护表_${dateStr}.xlsx`,
+    filename,
     onProgress,
-    '月度目标维护表',
+    TABLE_CONFIGS.targetMonthly.name,
+    locale,
   );
 }
 
@@ -2178,12 +2299,13 @@ export async function exportStylePositionExcel(
     allSheetItems = items,
     onProgress,
   } = options;
+  const locale = getActiveLocale();
 
   onProgress?.({
-    stage: '正在读取款式定位配置...',
+    stage: tStatic('正在读取款式定位配置...', 'Loading style positioning configuration...', locale),
     current: 15,
     total: 100,
-    currentTable: '款式定位维护表',
+    currentTable: TABLE_CONFIGS.styleColorPosition.name,
   });
 
   let savedPositions: Record<string, StyleColorPositionItem> = {};
@@ -2195,10 +2317,10 @@ export async function exportStylePositionExcel(
   }
 
   onProgress?.({
-    stage: '正在聚合款色定位分组...',
+    stage: tStatic('正在聚合款色定位分组...', 'Aggregating style & color positioning groups...', locale),
     current: 45,
     total: 100,
-    currentTable: '款式定位维护表',
+    currentTable: TABLE_CONFIGS.styleColorPosition.name,
   });
 
   const spuGroups = buildSpuPositionGroups(
@@ -2217,7 +2339,8 @@ export async function exportStylePositionExcel(
 
   const flatRows: Array<{ rowObj: Record<string, any>; imageUrl: string }> = [];
   for (const group of spuGroups) {
-    const spuTiers = `${group.spuPositions.thailand}/${group.spuPositions.philippines}/${group.spuPositions.indonesia}/${group.spuPositions.malaysia}/${group.spuPositions.vietnam}`;
+    const tPos = (v?: string) => (v ? tdStatic(v, locale) : '');
+    const spuTiers = `${tPos(group.spuPositions.thailand)}/${tPos(group.spuPositions.philippines)}/${tPos(group.spuPositions.indonesia)}/${tPos(group.spuPositions.malaysia)}/${tPos(group.spuPositions.vietnam)}`;
     const spuUpper = String(group.spu || '').trim().toUpperCase();
     type ExportColorRow = Omit<
       Partial<ColorPositionRow>,
@@ -2258,28 +2381,36 @@ export async function exportStylePositionExcel(
           spuImageMap.get(spuUpper) ||
           '',
       ).trim();
+      const catPart = group.category ? tdStatic(group.category, locale) : '';
+      const leafPart = group.leafCategory ? tdStatic(group.leafCategory, locale) : '';
+      const formattedCategory = `${catPart} / ${leafPart}`.replace(/^ \/ | \/ $/g, '');
+      const displayColor = colorName === '全款通用'
+        ? tStatic('全款通用', 'Style-wide', locale)
+        : (colorName ? tdStatic(colorName, locale) : '');
 
       flatRows.push({
         imageUrl,
         rowObj: {
           spu: group.spu,
-          category: `${group.category || ''} / ${group.leafCategory || ''}`.replace(/^ \/ | \/ $/g, ''),
-          productStatus: c.productStatus || group.productStatus || '在售',
+          category: formattedCategory,
+          productStatus: tdStatic(c.productStatus || group.productStatus || '在售', locale),
           spuTiers,
-          color: c.color,
+          color: displayColor,
           image: '',
-          thaiStatus: c.thailandStatus || '',
-          philStatus: c.philippinesStatus || '',
-          indoStatus: c.indonesiaStatus || '',
-          malayStatus: c.malayStatus || c.malaysiaStatus || '',
-          vietnamStatus: c.vietnamStatus || '',
-          effThai: c.thailand || '',
-          effPhil: c.philippines || '',
-          effIndo: c.indonesia || '',
-          effMalay: c.malaysia || '',
-          effVietnam: c.vietnam || '',
+          thaiStatus: tPos(c.thailandStatus),
+          philStatus: tPos(c.philippinesStatus),
+          indoStatus: tPos(c.indonesiaStatus),
+          malayStatus: tPos(c.malayStatus || c.malaysiaStatus),
+          vietnamStatus: tPos(c.vietnamStatus),
+          effThai: tPos(c.thailand),
+          effPhil: tPos(c.philippines),
+          effIndo: tPos(c.indonesia),
+          effMalay: tPos(c.malaysia),
+          effVietnam: tPos(c.vietnam),
           sales30d: c.sales30d ?? group.sales30d ?? 0,
-          isEliminated: Boolean(c.isEliminated) || Boolean(c.hasEliminated) || group.hasEliminated ? '是' : '否',
+          isEliminated: Boolean(c.isEliminated) || Boolean(c.hasEliminated) || group.hasEliminated
+            ? tStatic('是', 'Yes', locale)
+            : tStatic('否', 'No', locale),
         },
       });
     }
@@ -2290,67 +2421,70 @@ export async function exportStylePositionExcel(
     {
       resolution,
       imagePool,
-      tableName: '款式定位维护表',
-      stageLabel: '款式定位维护表',
+      tableName: TABLE_CONFIGS.styleColorPosition.name,
+      stageLabel: TABLE_CONFIGS.styleColorPosition.name,
       onProgress,
     },
   );
 
   const ExcelJS = await getExcel();
   const wb: Workbook = new ExcelJS.Workbook();
-  const ws: Worksheet = wb.addWorksheet('各站点款式定位矩阵');
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
+  wb.created = new Date();
+  const ws: Worksheet = wb.addWorksheet(tStatic('各站点款式定位矩阵', 'Site Positioning Matrix', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const headers = [
-    '新商品款号 (SPU)',
-    '款式品类',
-    '商品状态',
-    'SPU款级定位(泰/菲/印/马/越)',
-    '颜色 (SKC)',
-    '商品图',
-    '泰国产品定位',
-    '菲律宾产品定位',
-    '印尼产品定位',
-    '马来产品定位',
-    '越南产品定位',
-    '有效泰国定位',
-    '有效菲律宾定位',
-    '有效印尼定位',
-    '有效马来定位',
-    '有效越南定位',
-    '近30天销量(件)',
-    '是否包含淘汰',
+    tStatic('新商品款号 (SPU)', 'Style (SPU)', locale),
+    tStatic('款式品类', 'Category', locale),
+    tStatic('商品状态', 'Product Status', locale),
+    tStatic('SPU款级定位(泰/菲/印/马/越)', 'SPU Tier (TH/PH/ID/MY/VN)', locale),
+    tStatic('颜色 (SKC)', 'Color (SKC)', locale),
+    tStatic('商品图', 'Image', locale),
+    tStatic('泰国产品定位', 'Thailand Positioning', locale),
+    tStatic('菲律宾产品定位', 'Philippines Positioning', locale),
+    tStatic('印尼产品定位', 'Indonesia Positioning', locale),
+    tStatic('马来产品定位', 'Malaysia Positioning', locale),
+    tStatic('越南产品定位', 'Vietnam Positioning', locale),
+    tStatic('有效泰国定位', 'Effective TH Tier', locale),
+    tStatic('有效菲律宾定位', 'Effective PH Tier', locale),
+    tStatic('有效印尼定位', 'Effective ID Tier', locale),
+    tStatic('有效马来定位', 'Effective MY Tier', locale),
+    tStatic('有效越南定位', 'Effective VN Tier', locale),
+    tStatic('近30天销量(件)', '30d Sales (pcs)', locale),
+    tStatic('是否包含淘汰', 'Has Weed-Out', locale),
   ];
 
   ws.columns = [
     { header: headers[0], key: 'spu', width: 18 },
     { header: headers[1], key: 'category', width: 22 },
-    { header: headers[2], key: 'productStatus', width: 12 },
+    { header: headers[2], key: 'productStatus', width: 14 },
     { header: headers[3], key: 'spuTiers', width: 26 },
     { header: headers[4], key: 'color', width: 14 },
     { header: headers[5], key: 'image', width: 15 },
-    { header: headers[6], key: 'thaiStatus', width: 14 },
-    { header: headers[7], key: 'philStatus', width: 14 },
-    { header: headers[8], key: 'indoStatus', width: 14 },
-    { header: headers[9], key: 'malayStatus', width: 14 },
-    { header: headers[10], key: 'vietnamStatus', width: 14 },
-    { header: headers[11], key: 'effThai', width: 14 },
-    { header: headers[12], key: 'effPhil', width: 14 },
-    { header: headers[13], key: 'effIndo', width: 14 },
-    { header: headers[14], key: 'effMalay', width: 14 },
-    { header: headers[15], key: 'effVietnam', width: 14 },
+    { header: headers[6], key: 'thaiStatus', width: 16 },
+    { header: headers[7], key: 'philStatus', width: 16 },
+    { header: headers[8], key: 'indoStatus', width: 16 },
+    { header: headers[9], key: 'malayStatus', width: 16 },
+    { header: headers[10], key: 'vietnamStatus', width: 16 },
+    { header: headers[11], key: 'effThai', width: 15 },
+    { header: headers[12], key: 'effPhil', width: 15 },
+    { header: headers[13], key: 'effIndo', width: 15 },
+    { header: headers[14], key: 'effMalay', width: 15 },
+    { header: headers[15], key: 'effVietnam', width: 15 },
     { header: headers[16], key: 'sales30d', width: 16 },
     { header: headers[17], key: 'isEliminated', width: 14 },
   ];
 
-  styleHeaderRow(ws.getRow(1), headers.length);
+  styleHeaderRow(ws.getRow(1), headers.length, locale);
 
   for (let idx = 0; idx < flatRows.length; idx++) {
     const item = flatRows[idx];
     const rowNumber = idx + 2;
     const added = ws.addRow(item.rowObj);
     added.height = resolution === 'none' ? 20 : 70;
-    added.font = DATA_FONT;
+    added.font = dataFont;
     added.eachCell((cell, colNum) => {
       cell.border = BORDER_THIN;
       if (colNum === 17) {
@@ -2366,11 +2500,15 @@ export async function exportStylePositionExcel(
   }
 
   ws.views = [{ state: 'frozen', ySplit: 1 }];
+  const filename = locale === 'en'
+    ? `AetherStep_OpsGrid_Site_Positioning_${dateStr}.xlsx`
+    : `AetherStep_OpsGrid_款式定位维护表_${dateStr}.xlsx`;
   await triggerDownload(
     wb,
-    `AetherStep_OpsGrid_款式定位维护表_${dateStr}.xlsx`,
+    filename,
     onProgress,
-    '款式定位维护表',
+    TABLE_CONFIGS.styleColorPosition.name,
+    locale,
   );
 }
 
@@ -2396,12 +2534,13 @@ export async function exportReorderAllocationExcel(
     allSheetItems = items,
     onProgress,
   } = options;
+  const locale = getActiveLocale();
 
   onProgress?.({
-    stage: '正在读取分货维护与尺码曲线数据...',
+    stage: tStatic('正在读取分货维护与尺码曲线数据...', 'Loading allocation ratios & size curve data...', locale),
     current: 15,
     total: 100,
-    currentTable: '分货比例维护表',
+    currentTable: TABLE_CONFIGS.reorderAllocation.name,
   });
 
   let maintenanceData: any = { curves: [], colors: [], review: null };
@@ -2466,12 +2605,12 @@ export async function exportReorderAllocationExcel(
         exportRows.push({
           imageUrl,
           rowObj: {
-            country: cName,
+            country: translateCountryScope(cName, locale),
             spu: g.spu,
-            color: cg.colorName,
+            color: cg.colorName === '默认色' ? tStatic('默认色', 'Default Color', locale) : tdStatic(cg.colorName, locale),
             image: '',
-            category: g.category || '',
-            confirmedRatio: m.confirmedRatio != null ? `${(m.confirmedRatio * 100).toFixed(1)}%` : '自动',
+            category: g.category ? tdStatic(g.category, locale) : '',
+            confirmedRatio: m.confirmedRatio != null ? `${(m.confirmedRatio * 100).toFixed(1)}%` : tStatic('自动', 'Auto', locale),
             refRatio7d: m.colorRatio7d != null && m.hasReference7d ? `${(m.colorRatio7d * 100).toFixed(1)}%` : '-',
             refRatio30d: m.colorRatio30d != null && m.hasReference30d ? `${(m.colorRatio30d * 100).toFixed(1)}%` : '-',
             refRatio90d: m.colorRatio90d != null && m.hasReference90d ? `${(m.colorRatio90d * 100).toFixed(1)}%` : '-',
@@ -2479,9 +2618,9 @@ export async function exportReorderAllocationExcel(
             dailySales90d: Number((s90 / 90).toFixed(2)),
             availableStock: available,
             inTransitStock: inTransit,
-            spuPosition: g.spuPosition || '',
-            productPosition: cg.skus[0]?.productPosition || '',
-            status: m.isObsolete ? '已淘汰' : '在售',
+            spuPosition: g.spuPosition ? tdStatic(g.spuPosition, locale) : '',
+            productPosition: cg.skus[0]?.productPosition ? tdStatic(cg.skus[0].productPosition, locale) : '',
+            status: m.isObsolete ? tStatic('已淘汰', 'Obsolete', locale) : tStatic('在售', 'On Sale', locale),
           },
         });
       }
@@ -2493,34 +2632,37 @@ export async function exportReorderAllocationExcel(
     {
       resolution,
       imagePool,
-      tableName: '分货比例维护表',
-      stageLabel: '分货比例维护表',
+      tableName: TABLE_CONFIGS.reorderAllocation.name,
+      stageLabel: TABLE_CONFIGS.reorderAllocation.name,
       onProgress,
     },
   );
 
   const ExcelJS = await getExcel();
   const wb: Workbook = new ExcelJS.Workbook();
-  const ws: Worksheet = wb.addWorksheet('款色分货比例维护');
+  wb.creator = tStatic('AetherStep OpsGrid 每日库存智能决策系统', 'AetherStep OpsGrid Inventory Intelligence Workbench', locale);
+  wb.created = new Date();
+  const ws: Worksheet = wb.addWorksheet(tStatic('款色分货比例维护', 'Color Allocation Ratios', locale));
   const mediaMgr = new WorkbookMediaManager(wb, imagePool, resolution);
+  const dataFont = getDataFont(locale);
 
   const headers = [
-    '销售国家',
-    '款号 (SPU)',
-    '颜色 (SKC)',
-    '商品图',
-    '品类',
-    '确认比例',
-    '7d参考比例',
-    '30d参考比例',
-    '90d参考比例',
-    '30d日均销量',
-    '90d日均销量',
-    '可用库存',
-    '在途库存',
-    '款式定位',
-    '产品定位',
-    '状态',
+    tStatic('销售国家', 'Site / Country', locale),
+    tStatic('款号 (SPU)', 'Style (SPU)', locale),
+    tStatic('颜色 (SKC)', 'Color (SKC)', locale),
+    tStatic('商品图', 'Image', locale),
+    tStatic('品类', 'Category', locale),
+    tStatic('确认比例', 'Confirmed Ratio', locale),
+    tStatic('7d参考比例', '7d Ref Ratio', locale),
+    tStatic('30d参考比例', '30d Ref Ratio', locale),
+    tStatic('90d参考比例', '90d Ref Ratio', locale),
+    tStatic('30d日均销量', '30d Daily Sales', locale),
+    tStatic('90d日均销量', '90d Daily Sales', locale),
+    tStatic('可用库存', 'Available Stock', locale),
+    tStatic('在途库存', 'In-Transit Stock', locale),
+    tStatic('款式定位', 'SPU Tier', locale),
+    tStatic('产品定位', 'Product Tier', locale),
+    tStatic('状态', 'Status', locale),
   ];
 
   ws.columns = [
@@ -2529,7 +2671,7 @@ export async function exportReorderAllocationExcel(
     { header: headers[2], key: 'color', width: 14 },
     { header: headers[3], key: 'image', width: 15 },
     { header: headers[4], key: 'category', width: 18 },
-    { header: headers[5], key: 'confirmedRatio', width: 14 },
+    { header: headers[5], key: 'confirmedRatio', width: 15 },
     { header: headers[6], key: 'refRatio7d', width: 14 },
     { header: headers[7], key: 'refRatio30d', width: 14 },
     { header: headers[8], key: 'refRatio90d', width: 14 },
@@ -2542,7 +2684,7 @@ export async function exportReorderAllocationExcel(
     { header: headers[15], key: 'status', width: 12 },
   ];
 
-  styleHeaderRow(ws.getRow(1), headers.length);
+  styleHeaderRow(ws.getRow(1), headers.length, locale);
   const numericColumnKeys = new Set([
     'confirmedRatio',
     'refRatio7d',
@@ -2559,7 +2701,7 @@ export async function exportReorderAllocationExcel(
     const rowNumber = idx + 2;
     const added = ws.addRow(rowData.rowObj);
     added.height = resolution === 'none' ? 20 : 70;
-    added.font = DATA_FONT;
+    added.font = dataFont;
     added.eachCell((cell, colNum) => {
       cell.border = BORDER_THIN;
       const colKey = ws.columns[colNum - 1]?.key;
@@ -2578,8 +2720,14 @@ export async function exportReorderAllocationExcel(
 
   // 第二工作表：各站点尺码曲线模板
   if (maintenanceData.curves && maintenanceData.curves.length > 0) {
-    const wsCurves = wb.addWorksheet('尺码模板曲线');
-    const curveHeaders = ['销售国家', '品类', '模板名称', '尺码列表', '各尺码基准权重 (占比)'];
+    const wsCurves = wb.addWorksheet(tStatic('尺码模板曲线', 'Size Curve Templates', locale));
+    const curveHeaders = [
+      tStatic('销售国家', 'Site / Country', locale),
+      tStatic('品类', 'Category', locale),
+      tStatic('模板名称', 'Template Name', locale),
+      tStatic('尺码列表', 'Size List', locale),
+      tStatic('各尺码基准权重 (占比)', 'Base Size Weights (Share)', locale),
+    ];
     wsCurves.columns = [
       { header: curveHeaders[0], key: 'country', width: 14 },
       { header: curveHeaders[1], key: 'category', width: 18 },
@@ -2587,22 +2735,22 @@ export async function exportReorderAllocationExcel(
       { header: curveHeaders[3], key: 'sizes', width: 24 },
       { header: curveHeaders[4], key: 'distribution', width: 40 },
     ];
-    styleHeaderRow(wsCurves.getRow(1), curveHeaders.length);
+    styleHeaderRow(wsCurves.getRow(1), curveHeaders.length, locale);
 
     for (const preset of maintenanceData.curves) {
-      for (const t of preset.templates || []) {
-        const distStr = Object.entries(t.weights || {})
+      for (const tpl of preset.templates || []) {
+        const distStr = Object.entries(tpl.weights || {})
           .map(([sz, w]) => `${sz}: ${((Number(w) || 0) * 100).toFixed(1)}%`)
           .join(', ');
         const added = wsCurves.addRow({
-          country: preset.country,
-          category: t.category,
-          name: t.templateName,
-          sizes: (t.sizes || []).join('/'),
+          country: preset.country ? translateCountryScope(preset.country, locale) : '',
+          category: tpl.category ? tdStatic(tpl.category, locale) : '',
+          name: tpl.templateName ? tdStatic(tpl.templateName, locale) : '',
+          sizes: (tpl.sizes || []).join('/'),
           distribution: distStr,
         });
         added.height = 20;
-        added.font = DATA_FONT;
+        added.font = dataFont;
         added.eachCell((cell) => {
           cell.border = BORDER_THIN;
           cell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -2612,11 +2760,15 @@ export async function exportReorderAllocationExcel(
     wsCurves.views = [{ state: 'frozen', ySplit: 1 }];
   }
 
+  const filename = locale === 'en'
+    ? `AetherStep_OpsGrid_Allocation_Ratios_${dateStr}.xlsx`
+    : `AetherStep_OpsGrid_分货比例维护表_${dateStr}.xlsx`;
   await triggerDownload(
     wb,
-    `AetherStep_OpsGrid_分货比例维护表_${dateStr}.xlsx`,
+    filename,
     onProgress,
-    '分货比例维护表',
+    TABLE_CONFIGS.reorderAllocation.name,
+    locale,
   );
 }
 
@@ -2628,6 +2780,7 @@ export async function executeInventoryExport(
 ): Promise<{ success: boolean; error?: string }> {
   // 图片预取可能跨越快照切换，整个导出固定使用启动时版本。
   const snapshotVersion = options.snapshotVersion || getPipelineSnapshotVersion();
+  const locale = getActiveLocale();
   const {
     tables,
     resolution,
@@ -2641,7 +2794,10 @@ export async function executeInventoryExport(
   } = options;
 
   if (!tables.length) {
-    return { success: false, error: '请至少选择一张要导出的表格' };
+    return {
+      success: false,
+      error: tStatic('请至少选择一张要导出的表格', 'Please select at least one table to export', locale),
+    };
   }
 
   const imagePool = externalImagePool || new ImageCompressionPool();
@@ -2674,7 +2830,7 @@ export async function executeInventoryExport(
             imagePool.setCache('thumb:' + u, resObj);
           }
         } catch {
-          // ignore
+          // 缓存预加载失败时忽略，继续在线拉取
         }
 
         const hasUncached = cachedCount < allList.length;
@@ -2688,11 +2844,21 @@ export async function executeInventoryExport(
             if (globalLoaded % 10 === 0 || globalLoaded === allList.length) {
               onProgress?.({
                 stage: hasUncached
-                  ? `首次导出需下载并缓存图片较慢 (${globalLoaded}/${allList.length})`
-                  : `正在读取本地图片缓存 (${globalLoaded}/${allList.length})`,
+                  ? tfStatic(
+                      '首次导出需下载并缓存图片较慢 ({loaded}/{total})',
+                      'Downloading and caching product images for first export ({loaded}/{total})',
+                      { loaded: globalLoaded, total: allList.length },
+                      locale,
+                    )
+                  : tfStatic(
+                      '正在读取本地图片缓存 ({loaded}/{total})',
+                      'Loading cached local images ({loaded}/{total})',
+                      { loaded: globalLoaded, total: allList.length },
+                      locale,
+                    ),
                 current: Math.min(95, Math.round((globalLoaded / allList.length) * 80)),
                 total: 100,
-                currentTable: '预热图片缓存',
+                currentTable: tStatic('预热图片缓存', 'Warming up image cache', locale),
               });
             }
           },
@@ -2718,7 +2884,12 @@ export async function executeInventoryExport(
       };
 
       tableProgress({
-        stage: `正在准备导出第 ${i + 1}/${tables.length} 张表：【${tableConfig.name}】`,
+        stage: tfStatic(
+          '正在准备导出第 {index}/{total} 张表：【{name}】',
+          'Preparing table {index}/{total}: [{name}]',
+          { index: i + 1, total: tables.length, name: tableConfig.name },
+          locale,
+        ),
         current: 0,
         total: 100,
         currentTable: tableConfig.name,
@@ -2798,15 +2969,16 @@ export async function executeInventoryExport(
     }
 
     onProgress?.({
-      stage: '所有选定表格已导出完成！',
+      stage: tStatic('所有选定表格已导出完成！', 'All selected workbooks exported!', locale),
       current: 100,
       total: 100,
     });
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const rawErr = err instanceof Error ? err.message : '';
     return {
       success: false,
-      error: err?.message || '导出过程中出现意外错误',
+      error: (rawErr ? tdStatic(rawErr, locale) : '') || tStatic('导出过程中出现意外错误', 'An unexpected error occurred during export', locale),
     };
   }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { getActiveLocale, tdStatic, useLocale } from '@/i18n';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import {
   LoaderCircle,
@@ -49,10 +50,12 @@ function errorMessage(error: unknown, fallback: string) {
         response?: { data?: { message?: string | string[] } };
       }
     ).response?.data;
-    if (Array.isArray(data?.message)) return data.message.join('；');
-    if (data?.message) return data.message;
+    if (Array.isArray(data?.message)) {
+      return data.message.map((msg) => tdStatic(msg)).join(getActiveLocale() === 'en' ? '; ' : '；');
+    }
+    if (data?.message) return tdStatic(data.message);
   }
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error ? tdStatic(error.message) : fallback;
 }
 
 function destinationsToDraft(
@@ -114,6 +117,7 @@ export default function ApprovalManager({
   access: ApprovalAccess;
   initialRequestId?: string;
 }) {
+  const { t, tf, td } = useLocale();
   const canManage = access.canManage === true;
   const [workflow, setWorkflow] = useState<InventoryApprovalWorkflow>();
   const [draft, setDraft] = useState<WorkflowDraft>();
@@ -170,11 +174,11 @@ export default function ApprovalManager({
               nextRequests[0]?.id,
       );
     } catch (loadError) {
-      setError(errorMessage(loadError, '审批中心加载失败。'));
+      setError(errorMessage(loadError, t('审批中心加载失败。', 'Failed to load Approval Center.')));
     } finally {
       setLoading(false);
     }
-  }, [selectedWorkflowKey, initialRequestId]);
+  }, [selectedWorkflowKey, initialRequestId, t]);
 
   useEffect(() => {
     void load();
@@ -202,15 +206,15 @@ export default function ApprovalManager({
   const saveWorkflow = async () => {
     if (!workflow || !draft) return;
     if (!draft.name.trim()) {
-      toast.error('流程名称不能为空。');
+      toast.error(t('流程名称不能为空。', 'Workflow name cannot be empty.'));
       return;
     }
     if (!draft.steps.length) {
-      toast.error('至少配置一个审批步骤。');
+      toast.error(t('至少配置一个审批步骤。', 'Configure at least one approval step.'));
       return;
     }
     if (!draft.formSchema.length) {
-      toast.error('至少配置一个表单字段。');
+      toast.error(t('至少配置一个表单字段。', 'Configure at least one form field.'));
       return;
     }
     setSaving(true);
@@ -220,11 +224,11 @@ export default function ApprovalManager({
         `/api/inventory-approval/workflow/${workflow.id}`,
         draftToInput(draft),
       );
-      toast.success('系统审批流程已保存。');
+      toast.success(t('系统审批流程已保存。', 'Approval workflow saved.'));
       setShowWorkflowModal(false);
       await load(selectedWorkflowKey);
     } catch (saveError) {
-      toast.error(errorMessage(saveError, '流程保存失败。'));
+      toast.error(errorMessage(saveError, t('流程保存失败。', 'Failed to save workflow.')));
     } finally {
       setSaving(false);
     }
@@ -260,7 +264,7 @@ export default function ApprovalManager({
         }
       }
     } catch (detailError) {
-      toast.error(errorMessage(detailError, '审批单详情读取失败。'));
+      toast.error(errorMessage(detailError, t('审批单详情读取失败。', 'Failed to load request details.')));
     }
   };
 
@@ -270,7 +274,7 @@ export default function ApprovalManager({
   ) => {
     const comment = (rejectComments[item.id] || '').trim();
     if (action === 'reject' && !comment) {
-      toast.error('驳回时必须填写原因。');
+      toast.error(t('驳回时必须填写原因。', 'A reason is required when rejecting.'));
       return;
     }
     setActingId(item.id);
@@ -279,11 +283,11 @@ export default function ApprovalManager({
         action,
         comment,
       });
-      toast.success(action === 'approve' ? '审批已通过。' : '审批已驳回。');
+      toast.success(action === 'approve' ? t('审批已通过。', 'Request approved.') : t('审批已驳回。', 'Request rejected.'));
       setRejectComments((current) => ({ ...current, [item.id]: '' }));
       await load();
     } catch (actionError) {
-      toast.error(errorMessage(actionError, '审批操作失败。'));
+      toast.error(errorMessage(actionError, t('审批操作失败。', 'Approval action failed.')));
     } finally {
       setActingId(undefined);
     }
@@ -292,7 +296,7 @@ export default function ApprovalManager({
   const submitRequest = async () => {
     if (!workflow) return;
     if (!submitTitle.trim()) {
-      toast.error('审批标题不能为空。');
+      toast.error(t('审批标题不能为空。', 'Request title cannot be empty.'));
       return;
     }
     setSubmitting(true);
@@ -302,13 +306,13 @@ export default function ApprovalManager({
         title: submitTitle.trim(),
         formData: submitForm,
       });
-      toast.success('审批单已提交。');
+      toast.success(t('审批单已提交。', 'Approval request submitted.'));
       setShowSubmit(false);
       setSubmitTitle('');
       setSubmitForm({});
       await load();
     } catch (submitError) {
-      toast.error(errorMessage(submitError, '提交失败。'));
+      toast.error(errorMessage(submitError, t('提交失败。', 'Submission failed.')));
     } finally {
       setSubmitting(false);
     }
@@ -318,7 +322,7 @@ export default function ApprovalManager({
     return (
       <div className="admin-loading">
         <LoaderCircle className="admin-spinner" size={20} />
-        正在加载系统审批…
+        {t('正在加载系统审批…', 'Loading approvals…')}
       </div>
     );
   }
@@ -326,10 +330,10 @@ export default function ApprovalManager({
     return (
       <div className="admin-feedback error" role="alert">
         <XCircle size={18} />
-        <span>{error}</span>
+        <span>{td(error)}</span>
         <button className="hud-btn hud-btn-ghost" onClick={() => void load()}>
           <RefreshCw size={14} />
-          重试
+          {t('重试', 'Retry')}
         </button>
       </div>
     );
@@ -358,15 +362,18 @@ export default function ApprovalManager({
       <div className="approval-center-toolbar">
         <div className="approval-toolbar-left">
           <div className="approval-toolbar-title-wrap">
-            <strong className="approval-title-text">审批中心</strong>
+            <strong className="approval-title-text">{t('审批中心', 'Approval Center')}</strong>
             {pendingCount > 0 && (
               <span className="approval-badge-pending-count">
-                待处理 {pendingCount}
+                {tf('待处理 {count}', '{count} Pending', { count: pendingCount })}
               </span>
             )}
           </div>
           <span className="approval-toolbar-desc">
-            自建审批流转与多级节点校验；Webhook 机器人同步推送审批卡片与流转动态。
+            {t(
+              '自建审批流转与多级节点校验；Webhook 机器人同步推送审批卡片与流转动态。',
+              'Built-in approval routing with multi-step validation; Webhook bots sync approval cards and updates.',
+            )}
           </span>
         </div>
         <div className="approval-toolbar-actions">
@@ -374,10 +381,10 @@ export default function ApprovalManager({
             type="button"
             className="hud-btn hud-btn-ghost approval-toolbar-btn"
             onClick={() => setShowWorkflowModal(true)}
-            title="以弹窗形式管理或查看流程定义"
+            title={t('以弹窗形式管理或查看流程定义', 'View or configure workflow definitions')}
           >
             <Sliders size={14} />
-            <span>流程定义</span>
+            <span>{t('流程定义', 'Workflows')}</span>
           </button>
           {workflow?.enabled && canSubmitRequest && (
             <button
@@ -386,17 +393,17 @@ export default function ApprovalManager({
               onClick={() => setShowSubmit(true)}
             >
               <Plus size={14} />
-              <span>发起审批</span>
+              <span>{t('发起审批', 'New Request')}</span>
             </button>
           )}
           <button
             type="button"
             className="hud-btn hud-btn-ghost approval-toolbar-btn"
             onClick={() => void load()}
-            title="重新拉取审批单及流程数据"
+            title={t('重新拉取审批单及流程数据', 'Reload requests and workflow definitions')}
           >
             <RefreshCw size={14} />
-            <span>刷新</span>
+            <span>{t('刷新', 'Refresh')}</span>
           </button>
         </div>
       </div>

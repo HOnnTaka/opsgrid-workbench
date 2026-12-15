@@ -101,9 +101,18 @@ import {
 } from '@shared/purchase-pool-deduction';
 import type { Item } from './types';
 import {
+  useLocale,
+  tStatic,
+  tfStatic,
+  tdStatic,
+  getActiveLocale,
+  type AppLocale,
+} from '@/i18n';
+import {
   buildDeliveryTrackingFromTable5B,
   DELIVERY_TRACKING_DEMO_TMS_BY_SKU,
   DELIVERY_TRACKING_DEMO_TODAY,
+  translateDemoTrackingText,
   type DeliveryTrackingTmsSkuContext,
 } from './delivery-tracking-demo-data';
 import ImagePreviewModal, {
@@ -129,6 +138,141 @@ export {
   type DeliveryTrackingSortKey,
 } from '@shared/delivery-tracking-query';
 export type DeliveryTrackingStylePresentation = 'poster' | 'table';
+
+const DT_EXACT_EN: Record<string, string> = {
+  '未归属工厂': 'Unassigned Plant',
+  '未知工厂': 'Unknown Plant',
+  '未知颜色': 'Unknown Color',
+  '未知尺码': 'Unknown Size',
+  '未知款号': 'Unknown Style',
+  '未知SKU': 'Unknown SKU',
+  '无单号': 'No Order #',
+  '未提供': 'N/A',
+  '未提供生产状态': 'Status Not Provided',
+  '待核': 'Pending',
+  '无法计算': 'N/A',
+  '周期不完整': 'Incomplete Cycle',
+  '未超阈值': 'Within Threshold',
+  '阈值内': 'Within Threshold',
+  '承诺超': 'Promise Over Threshold',
+  '实际超': 'Actual Over Threshold',
+  '双超': 'Both Over Threshold',
+  '已取消': 'Cancelled',
+  '在途数缺失': 'In-Transit Missing',
+  '在途数量为负数(异常)': 'Negative In-Transit (Error)',
+  '在途为0或无待发': 'Zero In-Transit / None to Ship',
+  '待批量FIFO重算': 'Pending Batch FIFO Recalc',
+  '缺失': 'Missing',
+  '日期格式无效': 'Invalid Date Format',
+  '日期不存在': 'Date Does Not Exist',
+  '实际日期晚于业务日': 'Actual Date After Cutoff',
+  '下单日期晚于业务日': 'Order Date After Cutoff',
+  '结束早于开始': 'End Before Start',
+  '交期早于下单日': 'Delivery Before Order Date',
+  '超期': 'Overdue',
+  '未超期': 'On Time',
+  '不判断': 'N/A',
+  '未知编码': 'Unknown Code',
+  '常规返单': 'Standard Reorder',
+  '旧款加色下单': 'Existing Style New Color',
+  '常规直采': 'Standard Direct Buy',
+  '常规加工单': 'Standard OEM Order',
+  '成品-常规加工单': 'Finished · Std OEM',
+  '成品-新款加工单': 'Finished · New Style OEM',
+  '成品-旧款加色加工单': 'Finished · New Color OEM',
+  '直采-成品采购单': 'Direct Buy · Finished',
+  '部件-配件采购单': 'Parts · Accessories',
+  '部件-赠品采购单': 'Parts · Gifts',
+  '未填写': 'Blank',
+  '正常': 'OK',
+  '有效': 'Valid',
+  '无效原值': 'Invalid Raw Value',
+  '负数待核': 'Negative (Pending)',
+  // Quality bucket labels
+  '无需求单号(PR)': 'Missing PR #',
+  '单位非双/缺失': 'Non-Pair / Missing Unit',
+  '下单/合格/收货/在途待核': 'Qty Missing / Pending Audit',
+  '日期缺失或逻辑异常': 'Missing or Invalid Dates',
+  '生产状态或齐料冲突': 'Prod Status / Material Conflict',
+};
+
+function fmtDtInt(
+  value: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const res = formatDeliveryTrackingInt(value);
+  if (res === '无法计算') return tStatic('无法计算', 'N/A', locale);
+  return res;
+}
+
+function fmtDtPct(
+  ratio: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const res = formatDeliveryTrackingPct(ratio);
+  if (res === '无法计算') return tStatic('无法计算', 'N/A', locale);
+  return res;
+}
+
+function fmtDtRecvPct(
+  ratio: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const res = formatDeliveryTrackingReceiveProgressPct(ratio);
+  if (res === '待核') return tStatic('待核', 'Pending', locale);
+  return res;
+}
+
+function translateDtDynamic(
+  text: string | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  if (!text) return '';
+  if (locale === 'zh-CN') return text;
+  const direct = DT_EXACT_EN[text];
+  if (direct) return direct;
+
+  // Demo factories, styles, events, PMC feedback, and TMS labels
+  const demoTranslated = translateDemoTrackingText(text, locale);
+  if (demoTranslated !== text && !/[\u4e00-\u9fff]/.test(demoTranslated)) {
+    return demoTranslated;
+  }
+
+  let out = demoTranslated;
+  // Shared purchase-pool deduction notes & prior-order phase strings
+  out = out
+    .replace(/^合格阶段\s*([^/]+?)\s*\/\s*在制阶段\s*(.+)$/, 'Passed Pool $1 / WIP Pool $2')
+    .replace(/^(.+?)（无需求单号）$/, '$1 (No PR)')
+    .replace(/^未归属明细（(.+?)）$/, 'Unassigned ($1)')
+    .replace(/^未知款号\/颜色\/SKU（(.+?)）$/, 'Unknown Style/Color/SKU ($1)')
+    .replace(/表5A占用/g, 'T5A Occupied')
+    .replace(/SKU占用/g, 'SKU Occupied')
+    .replace(/其他订单先扣/g, 'Prior Orders Deducted')
+    .replace(/本单扣占用/g, 'This Order Deducted')
+    .replace(/溢出余量/g, 'Overflow')
+    .replace(/TMS差额/g, 'TMS Variance')
+    .replace(/净待分配=0/g, 'Net Awaiting=0')
+    .replace(/保留待核，不默计为0/g, 'Kept pending (not defaulted to 0)')
+    .replace(/未匹配（保留原名）/g, 'Unmatched (Raw Name Kept)');
+
+  // Common date / conflict descriptions from semantics engine
+  out = out
+    .replace(/承诺结束早于承诺开始/g, 'Promise end before promise start')
+    .replace(/实际结束早于实际开始/g, 'Actual end before actual start')
+    .replace(/实际日期晚于业务日/g, 'Actual date after business date')
+    .replace(/下单日期晚于业务日/g, 'Order date after business date')
+    .replace(/承诺周期超过阈值/g, 'Promise lead exceeds threshold')
+    .replace(/实际周期超过阈值/g, 'Actual lead exceeds threshold')
+    .replace(/已完结但未填实际结束日期/g, 'Completed without actual end date')
+    .replace(/已填实际结束日期但状态未完结/g, 'Actual end date set while status incomplete')
+    .replace(/已完结但仍有生产待分配/g, 'Completed with production awaiting balance')
+    .replace(/齐料判断缺失/g, 'Material readiness missing')
+    .replace(/格式无效/g, 'Invalid format')
+    .replace(/缺失/g, 'Missing');
+
+  const domainOut = tdStatic(out, locale);
+  return domainOut;
+}
 
 export type DeliveryTrackingFilterState = Required<DeliveryTrackingFilters>;
 
@@ -281,7 +425,8 @@ function formatPipelineTrackTitle({
   inProductionRatio,
   prodAwaitRatio,
   segments,
-  prodAwaitLabel = '待分配总占比',
+  prodAwaitLabel,
+  locale = getActiveLocale(),
 }: {
   recvRatio: number | null;
   passedAwaitingRatio: number | null;
@@ -289,7 +434,10 @@ function formatPipelineTrackTitle({
   prodAwaitRatio?: number | null;
   segments: { segRecvPct: number; segPassPct: number; segInProdPct: number };
   prodAwaitLabel?: string;
+  locale?: AppLocale;
 }): string {
+  const resolvedProdAwaitLabel =
+    prodAwaitLabel ?? tStatic('待分配总占比', 'Total Awaiting Ratio', locale);
   const coveredPct = segments.segRecvPct + segments.segPassPct + segments.segInProdPct;
   const gapPct =
     recvRatio !== null &&
@@ -298,7 +446,29 @@ function formatPipelineTrackTitle({
     100 - coveredPct >= 0.5
       ? Math.max(0, 100 - coveredPct)
       : 0;
-  return `收货进度(已收+待发): ${formatDeliveryTrackingReceiveProgressPct(recvRatio)} · 合格待分配: ${formatDeliveryTrackingPct(passedAwaitingRatio)} · 生产中: ${formatDeliveryTrackingPct(inProductionRatio)}${prodAwaitRatio !== undefined ? ` · ${prodAwaitLabel}: ${formatDeliveryTrackingPct(prodAwaitRatio)}` : ''}${gapPct > 0 ? ` · 截单/结单等未在途差额: ${gapPct.toFixed(1)}%` : ''}`;
+  return tfStatic(
+    '收货进度(已收+待发): {recv} · 合格待分配: {passed} · 生产中: {inProd}{prodAwaitPart}{gapPart}',
+    'Receiving Progress (Recd + To-Ship): {recv} · Passed Awaiting: {passed} · In Prod: {inProd}{prodAwaitPart}{gapPart}',
+    {
+      recv: fmtDtRecvPct(recvRatio, locale),
+      passed: fmtDtPct(passedAwaitingRatio, locale),
+      inProd: fmtDtPct(inProductionRatio, locale),
+      prodAwaitPart:
+        prodAwaitRatio !== undefined
+          ? ` · ${resolvedProdAwaitLabel}: ${fmtDtPct(prodAwaitRatio, locale)}`
+          : '',
+      gapPart:
+        gapPct > 0
+          ? tfStatic(
+              ' · 截单/结单等未在途差额: {pct}%',
+              ' · Closed/Cutoff Non-Transit Diff: {pct}%',
+              { pct: gapPct.toFixed(1) },
+              locale,
+            )
+          : '',
+    },
+    locale,
+  );
 }
 
 /**
@@ -345,6 +515,7 @@ function MiniCardPipelineProgress({
   inProductionRatio: number | null;
   prodAwaitRatio?: number | null;
 }) {
+  const { locale, t } = useLocale();
   const segments = computePipelineSegments(recvRatio, passedAwaitingRatio, inProductionRatio);
   const showPassed = segments.segPassPct > 0 || (passedAwaitingSum ?? 0) > 0;
 
@@ -353,7 +524,7 @@ function MiniCardPipelineProgress({
       <div className="mini-prog-pipeline-label">
         <div className="mini-prog-pipeline-item">
           <span className={`prog-dot ${recvOver100 ? 'warn-dot' : 'recv-dot'}`} />
-          <span className="prog-title">收货</span>
+          <span className="prog-title">{t('收货', 'Recd')}</span>
           <span
             className="mono bold"
             style={{
@@ -365,23 +536,23 @@ function MiniCardPipelineProgress({
                     : 'var(--dt-blue)',
             }}
           >
-            {formatDeliveryTrackingReceiveProgressPct(recvRatio)}
+            {fmtDtRecvPct(recvRatio, locale)}
           </span>
         </div>
         {showPassed && (
           <div className="mini-prog-pipeline-item">
             <span className="prog-dot pass-dot" />
-            <span className="prog-title">可分配</span>
+            <span className="prog-title">{t('可分配', 'Passed')}</span>
             <span className="mono bold" style={{ color: 'var(--dt-good)' }}>
-              {formatDeliveryTrackingPct(passedAwaitingRatio)}
+              {fmtDtPct(passedAwaitingRatio, locale)}
             </span>
           </div>
         )}
         <div className="mini-prog-pipeline-item">
           <span className="prog-dot inprod-dot" />
-          <span className="prog-title">在产</span>
+          <span className="prog-title">{t('在产', 'WIP')}</span>
           <span className="mono bold" style={{ color: 'var(--dt-inprod)' }}>
-            {formatDeliveryTrackingPct(inProductionRatio)}
+            {fmtDtPct(inProductionRatio, locale)}
           </span>
         </div>
       </div>
@@ -394,6 +565,7 @@ function MiniCardPipelineProgress({
           inProductionRatio,
           prodAwaitRatio,
           segments,
+          locale,
         })}
       />
     </div>
@@ -413,6 +585,7 @@ function MiniCardNetMetrics({
   traceTitle: string;
   variant?: 'color' | 'mini';
 }) {
+  const { locale, t, td } = useLocale();
   const recvNet = summary.receiveProgressNet;
   const recvBreakdown: DeductionReceiveBreakdown = {
     received: recvNet.receivedKnownSum,
@@ -425,8 +598,9 @@ function MiniCardNetMetrics({
     summary.netQuantities.trace,
     null,
     recvBreakdown,
+    locale,
   );
-  const unitLabel = summary.aggregatedUnit || '双';
+  const unitLabel = td(summary.aggregatedUnit || '双');
   const containerCls = variant === 'color' ? 'color-sub-metrics' : 'mini-style-metrics';
   const itemCls = variant === 'color' ? 'cm-item' : 'ms-item';
   const labelCls = variant === 'color' ? 'cm-l' : 'ms-l';
@@ -438,9 +612,9 @@ function MiniCardNetMetrics({
   return (
     <div className={containerCls}>
       <div className={itemCls}>
-        <span className={labelCls}>下单</span>
+        <span className={labelCls}>{t('下单', 'Ordered')}</span>
         <span className={valueCls}>
-          {formatDeliveryTrackingInt(summary.quantities.purchase.sum)}
+          {fmtDtInt(summary.quantities.purchase.sum, locale)}
         </span>
       </div>
       <DeductionTraceTooltip
@@ -453,7 +627,7 @@ function MiniCardNetMetrics({
           className={`${itemCls} dt-deduction-trigger`}
           data-deduction-summary={summaryTooltipText}
         >
-          <span className={labelCls}>生产待分配</span>
+          <span className={labelCls}>{t('生产待分配', 'Prod Awaiting')}</span>
           <span
             className={valueCls}
             style={{
@@ -465,23 +639,23 @@ function MiniCardNetMetrics({
                     : 'var(--dt-good)',
             }}
           >
-            {formatDeliveryTrackingInt(summary.netQuantities.productionAwaiting.sum)}
+            {fmtDtInt(summary.netQuantities.productionAwaiting.sum, locale)}
           </span>
         </div>
       </DeductionTraceTooltip>
       <div className={itemCls}>
-        <span className={labelCls}>生产中</span>
+        <span className={labelCls}>{t('生产中', 'In Prod')}</span>
         <span className={valueCls} style={{ color: 'var(--dt-inprod)' }}>
-          {formatDeliveryTrackingInt(summary.netQuantities.inProduction.sum)}
+          {fmtDtInt(summary.netQuantities.inProduction.sum, locale)}
         </span>
       </div>
       <div className={itemCls}>
-        <span className={labelCls}>合格待分配</span>
+        <span className={labelCls}>{t('合格待分配', 'Passed Await')}</span>
         <span
           className={valueCls}
           style={{ color: passedAwaitKnown > 0 ? 'var(--dt-good)' : 'var(--dt-ink-2)' }}
         >
-          {formatDeliveryTrackingInt(summary.netQuantities.passedAwaiting.sum)}
+          {fmtDtInt(summary.netQuantities.passedAwaiting.sum, locale)}
         </span>
       </div>
       <DeductionTraceTooltip
@@ -494,12 +668,12 @@ function MiniCardNetMetrics({
           className={`${itemCls} dt-deduction-trigger`}
           data-deduction-summary={summaryTooltipText}
         >
-          <span className={labelCls}>工厂待发占用</span>
+          <span className={labelCls}>{t('工厂待发占用', 'Plant Reserved')}</span>
           <span
             className={valueCls}
             style={{ color: occupiedSum > 0 ? 'var(--dt-accent)' : 'var(--dt-ink-2)' }}
           >
-            {formatDeliveryTrackingInt(occupiedSum)}
+            {fmtDtInt(occupiedSum, locale)}
           </span>
         </div>
       </DeductionTraceTooltip>
@@ -514,11 +688,14 @@ function PrStatusDistPopoverContent({
   statusDist: ReadonlyArray<readonly [string, number]>;
   totalRows: number;
 }) {
+  const { locale, t, tf } = useLocale();
   return (
     <>
       <div className="dt-factory-popover-header">
-        <span>全部生产状态</span>
-        <span className="dt-factory-popover-count">共 {statusDist.length} 项</span>
+        <span>{t('全部生产状态', 'All Production Statuses')}</span>
+        <span className="dt-factory-popover-count">
+          {tf('共 {count} 项', '{count} items', { count: statusDist.length })}
+        </span>
       </div>
       <div className="dt-factory-popover-list">
         {statusDist.map(([st, cnt]) => {
@@ -527,9 +704,9 @@ function PrStatusDistPopoverContent({
           return (
             <div key={st} className="dt-factory-popover-item">
               <div className="dt-factory-item-top">
-                <span className="dt-factory-name">{st}</span>
+                <span className="dt-factory-name">{translateDtDynamic(st, locale)}</span>
                 <span className="dt-factory-nums mono">
-                  {cnt} 行
+                  {tf('{count} 行', '{count} rows', { count: cnt })}
                   <span className="dt-factory-pct" style={{ color: 'var(--dt-blue)' }}>
                     {share}%
                   </span>
@@ -554,12 +731,15 @@ interface RiskBadgeItem {
 }
 
 function RiskBadgesPopoverContent({ badges }: { badges: readonly RiskBadgeItem[] }) {
+  const { t, tf } = useLocale();
   const totalCount = badges.reduce((acc, badge) => acc + badge.count, 0);
   return (
     <>
       <div className="dt-risk-badges-popover-header">
-        <span>全部风险状态</span>
-        <span className="dt-risk-badges-popover-count">{badges.length} 项</span>
+        <span>{t('全部风险状态', 'All Risk Flags')}</span>
+        <span className="dt-risk-badges-popover-count">
+          {tf('{count} 项', '{count} items', { count: badges.length })}
+        </span>
       </div>
       <div className="dt-risk-badges-popover-list">
         {badges.map((badge) => {
@@ -602,38 +782,114 @@ function formatDeductionSummaryTooltipText(
   trace: AggregatedDeductionTraceSummary,
   singleTrace?: PurchasePoolDeductionTrace | null,
   receiveBreakdown?: DeductionReceiveBreakdown,
+  locale: AppLocale = getActiveLocale(),
 ): string {
   const parts = [
-    `生产待分配 ${formatDeliveryTrackingInt(trace.postDeductedProductionAwaiting)}`,
-    `生产中 ${formatDeliveryTrackingInt(trace.postDeductedInProduction)}`,
-    `合格待分配 ${formatDeliveryTrackingInt(trace.postDeductedPassedAwaiting)}`,
+    tfStatic(
+      '生产待分配 {val}',
+      'Prod Awaiting {val}',
+      { val: fmtDtInt(trace.postDeductedProductionAwaiting, locale) },
+      locale,
+    ),
+    tfStatic(
+      '生产中 {val}',
+      'In Prod {val}',
+      { val: fmtDtInt(trace.postDeductedInProduction, locale) },
+      locale,
+    ),
+    tfStatic(
+      '合格待分配 {val}',
+      'Passed Awaiting {val}',
+      { val: fmtDtInt(trace.postDeductedPassedAwaiting, locale) },
+      locale,
+    ),
   ];
   if (receiveBreakdown) {
     parts.push(
-      `收货进度 ${formatDeliveryTrackingReceiveProgressPct(receiveBreakdown.ratio)} =（收货 ${formatDeliveryTrackingInt(receiveBreakdown.received)} + 待发货 ${formatDeliveryTrackingInt(receiveBreakdown.allocatedToShip)}）/ 下单 ${formatDeliveryTrackingInt(receiveBreakdown.purchase)}`,
+      tfStatic(
+        '收货进度 {pct} =（收货 {rec} + 待发货 {ship}）/ 下单 {pur}',
+        'Recv Progress {pct} = (Recd {rec} + To-Ship {ship}) / Ordered {pur}',
+        {
+          pct: fmtDtRecvPct(receiveBreakdown.ratio, locale),
+          rec: fmtDtInt(receiveBreakdown.received, locale),
+          ship: fmtDtInt(receiveBreakdown.allocatedToShip, locale),
+          pur: fmtDtInt(receiveBreakdown.purchase, locale),
+        },
+        locale,
+      ),
     );
   }
   parts.push(
-    `扣前原值(PMC合格 ${formatDeliveryTrackingInt(trace.rawPassed)} / PMC收货 ${formatDeliveryTrackingInt(trace.rawReceived)} / 扣前在途 ${formatDeliveryTrackingInt(trace.rawInTransit)})`,
-    `表5A占用 ${formatDeliveryTrackingInt(trace.skuOccupiedTotal)}`,
-    `已扣占用 ${formatDeliveryTrackingInt(trace.deductedFromInTransit)}`,
+    tfStatic(
+      '扣前原值(PMC合格 {passed} / PMC收货 {recv} / 扣前在途 {transit})',
+      'Pre-Deduct Raw (PMC Passed {passed} / PMC Recd {recv} / Raw Transit {transit})',
+      {
+        passed: fmtDtInt(trace.rawPassed, locale),
+        recv: fmtDtInt(trace.rawReceived, locale),
+        transit: fmtDtInt(trace.rawInTransit, locale),
+      },
+      locale,
+    ),
+    tfStatic(
+      '表5A占用 {val}',
+      'T5A Occupied {val}',
+      { val: fmtDtInt(trace.skuOccupiedTotal, locale) },
+      locale,
+    ),
+    tfStatic(
+      '已扣占用 {val}',
+      'Deducted {val}',
+      { val: fmtDtInt(trace.deductedFromInTransit, locale) },
+      locale,
+    ),
   );
   if (singleTrace?.fifoRank !== null && singleTrace?.fifoRank !== undefined) {
-    parts.push(`FIFO顺位 #${singleTrace.fifoRank}`);
+    parts.push(
+      tfStatic('FIFO顺位 #{rank}', 'FIFO #{rank}', { rank: singleTrace.fifoRank }, locale),
+    );
   }
   if (trace.priorOrdersSummary.length > 0) {
-    parts.push(`其他订单先扣 ${trace.priorOrdersSummary.length} 笔`);
+    parts.push(
+      tfStatic(
+        '其他订单先扣 {count} 笔',
+        'Prior Orders Deducted ({count})',
+        { count: trace.priorOrdersSummary.length },
+        locale,
+      ),
+    );
   }
   if (trace.hasOverflow) {
-    parts.push(`未消化占用余量 ${formatDeliveryTrackingInt(trace.unabsorbedOccupiedOverflow)}`);
+    parts.push(
+      tfStatic(
+        '未消化占用余量 {val}',
+        'Unabsorbed Overflow {val}',
+        { val: fmtDtInt(trace.unabsorbedOccupiedOverflow, locale) },
+        locale,
+      ),
+    );
   }
   if (trace.hasTmsDiff) {
     parts.push(
-      `TMS口径差额 ${trace.tmsCrossSystemDiff && trace.tmsCrossSystemDiff > 0 ? '+' : ''}${formatDeliveryTrackingInt(trace.tmsCrossSystemDiff)}`,
+      tfStatic(
+        'TMS口径差额 {sign}{val}',
+        'TMS Variance {sign}{val}',
+        {
+          sign: trace.tmsCrossSystemDiff && trace.tmsCrossSystemDiff > 0 ? '+' : '',
+          val: fmtDtInt(trace.tmsCrossSystemDiff, locale),
+        },
+        locale,
+      ),
     );
   }
   if (singleTrace && !singleTrace.isEligible && singleTrace.ineligibleReason) {
-    parts.push(`未扣减：${singleTrace.ineligibleReason}`);
+    parts.push(
+      tfStatic(
+        '未扣减：{reason}',
+        'Excluded: {reason}',
+        { reason: translateDtDynamic(singleTrace.ineligibleReason, locale) },
+        locale,
+      ),
+    );
   }
   return parts.join(' · ');
 }
@@ -642,13 +898,20 @@ function formatDeductionSummaryTooltipText(
  * 抽屉内的数量呈现：真零弱化、缺失用警示色。
  * 库存语境里 0 是最强信号，不能和 800 同字号同粗细同颜色。
  */
-function renderDrawerQty(value: number | null | undefined) {
+function renderDrawerQty(
+  value: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+) {
   if (value === null || value === undefined) {
-    return <span className="dt-qty is-unknown">待核</span>;
+    return (
+      <span className="dt-qty is-unknown">
+        {tStatic('待核', 'Pending', locale)}
+      </span>
+    );
   }
   return (
     <span className={`dt-qty${value === 0 ? ' is-zero' : ''}`}>
-      {formatDeliveryTrackingInt(value)}
+      {fmtDtInt(value, locale)}
     </span>
   );
 }
@@ -670,7 +933,7 @@ function DeductionTraceTooltip({
   title,
   trace,
   singleTrace,
-  unitLabel = '双',
+  unitLabel,
   rawPassRatio,
   rawRecvRatio,
   receiveBreakdown,
@@ -685,6 +948,8 @@ function DeductionTraceTooltip({
   receiveBreakdown?: DeductionReceiveBreakdown;
   children: ReactNode;
 }) {
+  const { locale, t, tf, td } = useLocale();
+  const resolvedUnit = td(unitLabel || '双');
   const ctx = useContext(DeductionPopoverContext);
   const autoId = useId();
   const [localOpen, setLocalOpen] = useState(false);
@@ -696,10 +961,11 @@ function DeductionTraceTooltip({
       setLocalOpen(nextOpen);
     }
   };
-  const briefTitle = `点击查看详情 · ${formatDeductionSummaryTooltipText(
+  const briefTitle = `${t('点击查看详情', 'Click for details')} · ${formatDeductionSummaryTooltipText(
     trace,
     singleTrace,
     receiveBreakdown,
+    locale,
   )}`;
 
   const priorVisible = isOpen ? trace.priorOrdersSummary.slice(0, 8) : [];
@@ -735,44 +1001,64 @@ function DeductionTraceTooltip({
 
           <div className="dt-deduction-grid mono">
             <div className="dt-deduction-cell">
-              <span className="dt-deduction-cell-label">生产待分配</span>
+              <span className="dt-deduction-cell-label">{t('生产待分配', 'Prod Awaiting')}</span>
               <span className="dt-deduction-cell-val is-primary">
-                {formatDeliveryTrackingInt(trace.postDeductedProductionAwaiting)} {unitLabel}
+                {fmtDtInt(trace.postDeductedProductionAwaiting, locale)} {resolvedUnit}
               </span>
             </div>
             <div className="dt-deduction-cell">
-              <span className="dt-deduction-cell-label">生产中</span>
+              <span className="dt-deduction-cell-label">{t('生产中', 'In Production')}</span>
               <span className="dt-deduction-cell-val">
-                {formatDeliveryTrackingInt(trace.postDeductedInProduction)} {unitLabel}
+                {fmtDtInt(trace.postDeductedInProduction, locale)} {resolvedUnit}
               </span>
             </div>
             <div className="dt-deduction-cell">
-              <span className="dt-deduction-cell-label">PMC 合格待分配</span>
+              <span className="dt-deduction-cell-label">{t('PMC 合格待分配', 'PMC Passed Awaiting')}</span>
               <span className="dt-deduction-cell-val">
-                {formatDeliveryTrackingInt(trace.postDeductedPassedAwaiting)} {unitLabel}
+                {fmtDtInt(trace.postDeductedPassedAwaiting, locale)} {resolvedUnit}
               </span>
             </div>
           </div>
 
           <div className="dt-deduction-section">
-            合格待分配按采购单计算，扣除已收货及待发占用，不超过该单的生产待分配量。
+            {t(
+              '合格待分配按采购单计算，扣除已收货及待发占用，不超过该单的生产待分配量。',
+              'Passed awaiting is computed per PO after deducting received & reserved-to-ship qty, capped by production awaiting qty.',
+            )}
           </div>
 
           {receiveBreakdown && (
             <div className="dt-deduction-section">
               <div className="dt-deduction-kv">
-                <span>收货进度 =（收货数 + 待发货数）/ 下单数</span>
+                <span>
+                  {t(
+                    '收货进度 =（收货数 + 待发货数）/ 下单数',
+                    'Recv Progress = (Recd + To-Ship) / Ordered',
+                  )}
+                </span>
                 <strong
                   className="mono"
                   style={receiveBreakdown.over100 ? { color: 'var(--dt-warn)' } : undefined}
                 >
-                  {formatDeliveryTrackingReceiveProgressPct(receiveBreakdown.ratio)}
+                  {fmtDtRecvPct(receiveBreakdown.ratio, locale)}
                 </strong>
               </div>
               <div className="dt-deduction-kv">
-                <span>（收货 {formatDeliveryTrackingInt(receiveBreakdown.received)} + 待发货 {formatDeliveryTrackingInt(receiveBreakdown.allocatedToShip)}）</span>
+                <span>
+                  {tf(
+                    '（收货 {rec} + 待发货 {ship}）',
+                    '(Recd {rec} + To-Ship {ship})',
+                    {
+                      rec: fmtDtInt(receiveBreakdown.received, locale),
+                      ship: fmtDtInt(receiveBreakdown.allocatedToShip, locale),
+                    },
+                  )}
+                </span>
                 <strong className="mono">
-                  / 下单 {formatDeliveryTrackingInt(receiveBreakdown.purchase)} {unitLabel}
+                  {tf('/ 下单 {pur} {unit}', '/ Ord {pur} {unit}', {
+                    pur: fmtDtInt(receiveBreakdown.purchase, locale),
+                    unit: resolvedUnit,
+                  })}
                 </strong>
               </div>
             </div>
@@ -780,32 +1066,32 @@ function DeductionTraceTooltip({
 
           <div className="dt-deduction-section">
             <div className="dt-deduction-kv">
-              <span>扣减前 PMC 合格数</span>
+              <span>{t('扣减前 PMC 合格数', 'Pre-Deduct PMC Passed')}</span>
               <strong className="mono">
-                {formatDeliveryTrackingInt(trace.rawPassed)} {unitLabel}
+                {fmtDtInt(trace.rawPassed, locale)} {resolvedUnit}
               </strong>
             </div>
             <div className="dt-deduction-kv">
-              <span>PMC 收货数</span>
+              <span>{t('PMC 收货数', 'PMC Received')}</span>
               <strong className="mono">
-                {formatDeliveryTrackingInt(trace.rawReceived)} {unitLabel}
+                {fmtDtInt(trace.rawReceived, locale)} {resolvedUnit}
               </strong>
             </div>
             <div className="dt-deduction-kv">
-              <span>扣减前在途数</span>
+              <span>{t('扣减前在途数', 'Pre-Deduct In-Transit')}</span>
               <strong className="mono">
-                {formatDeliveryTrackingInt(trace.rawInTransit)} {unitLabel}
+                {fmtDtInt(trace.rawInTransit, locale)} {resolvedUnit}
               </strong>
             </div>
             {(rawPassRatio !== undefined || rawRecvRatio !== undefined) && (
               <>
                 <div className="dt-deduction-kv">
-                  <span>扣减前生产合格率</span>
-                  <strong className="mono">{formatDeliveryTrackingPct(rawPassRatio)}</strong>
+                  <span>{t('扣减前生产合格率', 'Pre-Deduct Pass Rate')}</span>
+                  <strong className="mono">{fmtDtPct(rawPassRatio, locale)}</strong>
                 </div>
                 <div className="dt-deduction-kv">
-                  <span>扣减前收货完成率</span>
-                  <strong className="mono">{formatDeliveryTrackingPct(rawRecvRatio)}</strong>
+                  <span>{t('扣减前收货完成率', 'Pre-Deduct Recv Rate')}</span>
+                  <strong className="mono">{fmtDtPct(rawRecvRatio, locale)}</strong>
                 </div>
               </>
             )}
@@ -813,31 +1099,38 @@ function DeductionTraceTooltip({
 
           <div className="dt-deduction-section">
             <div className="dt-deduction-kv">
-              <span>表 5A 占用库存合计（SKU去重）</span>
+              <span>
+                {t('表 5A 占用库存合计（SKU去重）', 'Table 5A Occupied Total (SKU Dedup)')}
+              </span>
               <strong className="mono">
-                {formatDeliveryTrackingInt(trace.skuOccupiedTotal)} {unitLabel}
+                {fmtDtInt(trace.skuOccupiedTotal, locale)} {resolvedUnit}
               </strong>
             </div>
             <div className="dt-deduction-kv">
-              <span>本单/本组扣除占用</span>
+              <span>{t('本单/本组扣除占用', 'Deducted in This Order/Group')}</span>
               <strong className="mono">
-                -{formatDeliveryTrackingInt(trace.deductedFromInTransit)} {unitLabel}
+                -{fmtDtInt(trace.deductedFromInTransit, locale)} {resolvedUnit}
               </strong>
             </div>
             {singleTrace && !singleTrace.isEligible && singleTrace.ineligibleReason && (
               <div className="dt-deduction-note">
-                未参与 FIFO 扣减：{singleTrace.ineligibleReason}
+                {t('未参与 FIFO 扣减：', 'Excluded from FIFO: ')}
+                {translateDtDynamic(singleTrace.ineligibleReason, locale)}
                 {singleTrace.ineligibleReason === '已取消' ||
                 singleTrace.ineligibleReason === '已完结' ||
                 singleTrace.ineligibleReason === '在途为0或无待发'
-                  ? '（净待分配已按 0 计）'
-                  : '（保留待核，不默计为 0）'}
+                  ? t('（净待分配已按 0 计）', ' (net awaiting set to 0)')
+                  : t('（保留待核，不默计为 0）', ' (kept pending, not defaulted to 0)')}
               </div>
             )}
             {trace.priorOrdersSummary.length > 0 && (
               <div className="dt-deduction-prior-list">
                 <div style={{ fontSize: 10.5, fontWeight: 600 }}>
-                  同 SKU 其他订单优先扣减（{trace.priorOrdersSummary.length} 笔）
+                  {tf(
+                    '同 SKU 其他订单优先扣减（{count} 笔）',
+                    'Prior Orders Deducted on Same SKU ({count})',
+                    { count: trace.priorOrdersSummary.length },
+                  )}
                 </div>
                 {priorVisible.map((p, idx) => (
                   <div
@@ -845,34 +1138,50 @@ function DeductionTraceTooltip({
                     className="dt-deduction-prior-item mono"
                   >
                     <span>
-                      {p.purchaseOrderNo || p.demandOrderNo || '无单号'}
+                      {p.purchaseOrderNo || p.demandOrderNo || t('无单号', 'No Order #')}
                       {p.orderDate ? ` (${p.orderDate})` : ''}
                     </span>
                     <strong>
-                      {formatPurchasePoolPriorOrderPhases(p, formatDeliveryTrackingInt)}
+                      {translateDtDynamic(
+                        formatPurchasePoolPriorOrderPhases(p, formatDeliveryTrackingInt),
+                        locale,
+                      )}
                     </strong>
                   </div>
                 ))}
                 {priorHiddenCount > 0 && (
                   <div style={{ fontSize: 10, color: 'var(--dt-ink-2)' }}>
-                    另有 {priorHiddenCount} 笔优先扣减记录
+                    {tf('另有 {count} 笔优先扣减记录', '+{count} more prior deductions', {
+                      count: priorHiddenCount,
+                    })}
                   </div>
                 )}
               </div>
             )}
             {trace.hasOverflow && (
               <div className="dt-deduction-warn">
-                占用超额溢出：未消化占用余量 {formatDeliveryTrackingInt(trace.unabsorbedOccupiedOverflow)}{' '}
-                {unitLabel}（单行净值已按 0 截断，绝不为负）
+                {tf(
+                  '占用超额溢出：未消化占用余量 {qty} {unit}（单行净值已按 0 截断，绝不为负）',
+                  'Occupied Overflow: unabsorbed {qty} {unit} (row net floored at 0)',
+                  {
+                    qty: fmtDtInt(trace.unabsorbedOccupiedOverflow, locale),
+                    unit: resolvedUnit,
+                  },
+                )}
               </div>
             )}
             {trace.hasTmsDiff && (
               <div className="dt-deduction-note">
-                TMS 工厂可用 {formatDeliveryTrackingInt(trace.table5aPassedAwaiting)} {unitLabel}
-                （汇总全部有 TMS 数值的 SKU）。
-                可比 SKU 差额（TMS 减 PMC，按全量采购单）{' '}
-                {(trace.tmsCrossSystemDiff ?? 0) > 0 ? '+' : ''}
-                {formatDeliveryTrackingInt(trace.tmsCrossSystemDiff)} {unitLabel}
+                {tf(
+                  'TMS 工厂可用 {avail} {unit}（汇总全部有 TMS 数值的 SKU）。可比 SKU 差额（TMS 减 PMC，按全量采购单）{sign}{diff} {unit}',
+                  'TMS Plant Available: {avail} {unit} (SKUs with TMS data). Comparable Diff (TMS - PMC): {sign}{diff} {unit}',
+                  {
+                    avail: fmtDtInt(trace.table5aPassedAwaiting, locale),
+                    unit: resolvedUnit,
+                    sign: (trace.tmsCrossSystemDiff ?? 0) > 0 ? '+' : '',
+                    diff: fmtDtInt(trace.tmsCrossSystemDiff, locale),
+                  },
+                )}
               </div>
             )}
           </div>
@@ -1131,6 +1440,7 @@ interface AggregatedSizeChartEntry {
 function buildAggregatedSizeChartEntries(
   rows: readonly DeliveryTrackingNormalizedRow[],
   selectedColor: string,
+  locale: AppLocale = getActiveLocale(),
 ): AggregatedSizeChartEntry[] {
   const buckets = new Map<
     string,
@@ -1159,22 +1469,29 @@ function buildAggregatedSizeChartEntries(
     }
   }
 
-  return Array.from(buckets.entries()).map(([key, bucket]) => ({
-    key,
-    color: bucket.color,
-    size: bucket.size,
-    labelText:
-      selectedColor === 'all'
-        ? `${bucket.color ? `${bucket.color} ` : ''}${bucket.size}`
-        : bucket.size,
-    rows: bucket.rows,
-    summary: summarizeDeliveryTrackingRows(bucket.rows),
-  }));
+  return Array.from(buckets.entries()).map(([key, bucket]) => {
+    const colorLabel = bucket.color ? translateDtDynamic(bucket.color, locale) : '';
+    const sizeLabel = translateDtDynamic(bucket.size, locale);
+    return {
+      key,
+      color: bucket.color,
+      size: bucket.size,
+      labelText:
+        selectedColor === 'all'
+          ? `${colorLabel ? `${colorLabel} ` : ''}${sizeLabel}`
+          : sizeLabel,
+      rows: bucket.rows,
+      summary: summarizeDeliveryTrackingRows(bucket.rows),
+    };
+  });
 }
 
-function formatDayValue(value: number | null | undefined): string {
+function formatDayValue(
+  value: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (value === null || value === undefined) return '—';
-  return `${value}天`;
+  return tfStatic('{value}天', '{value}d', { value }, locale);
 }
 
 /** 下单时间展示：单日直接给出日期，跨多日以 ~ 连接起止日期；同年区间省略结束日期年份以适配窄卡片。 */
@@ -1205,34 +1522,39 @@ function escapeCsvCell(value: unknown): string {
 export function buildDeliveryTrackingGroupsCsv(
   groups: readonly DeliveryTrackingGroupItem[],
   view: DeliveryTrackingViewKey,
+  locale: AppLocale = getActiveLocale(),
 ): string {
   const viewName =
-    view === 'factory' ? '工厂汇总' : view === 'pr' ? 'PR需求单' : '鞋款明细';
+    view === 'factory'
+      ? tStatic('工厂汇总', 'Plant Summary', locale)
+      : view === 'pr'
+        ? tStatic('PR需求单', 'PR Orders', locale)
+        : tStatic('鞋款明细', 'Style Details', locale);
   const headers = [
-    '分组维度',
-    '分组名称',
-    '原厂或关联说明',
-    '唯一PR数',
-    '唯一款数',
-    '唯一SKU数',
-    '明细行数',
-    '下单数量(双)',
-    '生产中(双)',
-    '生产完成度',
-    '生产待分配(双)',
-    '待分配占比',
-    '合格待分配(双)',
-    '合格待配占比',
-    '本单分摊待发(双)',
-    '收货进度',
-    '已扣占用(双)',
-    '合格数(扣前PMC)(双)',
-    '收货数(扣前PMC)(双)',
-    '在途余额(扣前PMC)(双)',
-    '过承诺未填行数',
-    '晚于承诺行数',
-    '货期超阈值行数',
-    '数据待核行数',
+    tStatic('分组维度', 'Group By', locale),
+    tStatic('分组名称', 'Group Name', locale),
+    tStatic('原厂或关联说明', 'Raw Plant / Context', locale),
+    tStatic('唯一PR数', 'Unique PRs', locale),
+    tStatic('唯一款数', 'Unique Styles', locale),
+    tStatic('唯一SKU数', 'Unique SKUs', locale),
+    tStatic('明细行数', 'Row Count', locale),
+    tStatic('下单数量(双)', 'Ordered Qty (prs)', locale),
+    tStatic('生产中(双)', 'In Production (prs)', locale),
+    tStatic('生产完成度', 'Completion %', locale),
+    tStatic('生产待分配(双)', 'Prod Awaiting (prs)', locale),
+    tStatic('待分配占比', 'Awaiting %', locale),
+    tStatic('合格待分配(双)', 'Passed Awaiting (prs)', locale),
+    tStatic('合格待配占比', 'Passed Await %', locale),
+    tStatic('本单分摊待发(双)', 'Allocated To-Ship (prs)', locale),
+    tStatic('收货进度', 'Receiving Progress', locale),
+    tStatic('已扣占用(双)', 'Deducted Occupied (prs)', locale),
+    tStatic('合格数(扣前PMC)(双)', 'Pre-Deduct PMC Passed (prs)', locale),
+    tStatic('收货数(扣前PMC)(双)', 'Pre-Deduct PMC Recd (prs)', locale),
+    tStatic('在途余额(扣前PMC)(双)', 'Pre-Deduct In-Transit (prs)', locale),
+    tStatic('过承诺未填行数', 'Overdue No Actual Rows', locale),
+    tStatic('晚于承诺行数', 'Late Actual Rows', locale),
+    tStatic('货期超阈值行数', 'Over Threshold Rows', locale),
+    tStatic('数据待核行数', 'Pending Audit Rows', locale),
   ];
   const lines = [headers.map(escapeCsvCell).join(',')];
   for (const g of groups) {
@@ -1241,13 +1563,23 @@ export function buildDeliveryTrackingGroupsCsv(
     const completionRatio = calculateCompletionRatio(s.netQuantities.inProductionRatio);
     const contextText =
       view === 'factory'
-        ? [...new Set(g.rows.map((row) => row.sourceFactory || row.factory))].join(' / ')
+        ? [
+            ...new Set(
+              g.rows.map((row) =>
+                translateDtDynamic(row.sourceFactory || row.factory, locale),
+              ),
+            ),
+          ].join(' / ')
         : view === 'pr'
-          ? [...new Set(g.rows.map((row) => row.factory))].join(' / ')
-          : [...new Set(g.rows.map((row) => row.group))].join(' / ');
+          ? [
+              ...new Set(g.rows.map((row) => translateDtDynamic(row.factory, locale))),
+            ].join(' / ')
+          : [...new Set(g.rows.map((row) => translateDtDynamic(row.group, locale)))].join(
+              ' / ',
+            );
     const rowCells = [
       viewName,
-      g.label,
+      translateDtDynamic(g.label, locale),
       contextText,
       s.prCount,
       s.styleCount,
@@ -1255,13 +1587,13 @@ export function buildDeliveryTrackingGroupsCsv(
       s.rowCount,
       s.quantities.purchase.sum ?? s.quantities.purchase.knownSum,
       s.netQuantities.inProduction.sum ?? s.netQuantities.inProduction.knownSum,
-      formatDeliveryTrackingPct(completionRatio),
+      fmtDtPct(completionRatio, locale),
       s.netQuantities.productionAwaiting.sum ?? s.netQuantities.productionAwaiting.knownSum,
-      formatDeliveryTrackingPct(s.netQuantities.productionAwaitingRatio),
+      fmtDtPct(s.netQuantities.productionAwaitingRatio, locale),
       s.netQuantities.passedAwaiting.sum ?? s.netQuantities.passedAwaiting.knownSum,
-      formatDeliveryTrackingPct(s.netQuantities.passedAwaitingRatio),
+      fmtDtPct(s.netQuantities.passedAwaitingRatio, locale),
       s.receiveProgressNet.allocatedToShipKnownSum,
-      formatDeliveryTrackingReceiveProgressPct(s.receiveProgressNet.ratio),
+      fmtDtRecvPct(s.receiveProgressNet.ratio, locale),
       s.netQuantities.deductedOccupiedKnownSum,
       s.quantities.passed.sum ?? s.quantities.passed.knownSum,
       s.quantities.received.sum ?? s.quantities.received.knownSum,
@@ -1276,77 +1608,82 @@ export function buildDeliveryTrackingGroupsCsv(
   return lines.join('\r\n');
 }
 
-function formatRowDeductionCsvNote(r: DeliveryTrackingNormalizedRow): string {
-  return formatPurchasePoolDeductionNote(r.deductionTrace, {
-    occupiedLabel: '表5A占用',
+function formatRowDeductionCsvNote(
+  r: DeliveryTrackingNormalizedRow,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const note = formatPurchasePoolDeductionNote(r.deductionTrace, {
+    occupiedLabel: tStatic('表5A占用', 'T5A Occupied', locale),
     emptyFallback: '',
   });
+  return translateDtDynamic(note, locale);
 }
 
 export function buildDeliveryTrackingDetailsCsv(
   rows: readonly DeliveryTrackingNormalizedRow[],
+  locale: AppLocale = getActiveLocale(),
 ): string {
   const headers = [
-    '源行ID',
-    '归并工厂',
-    '原始工厂',
-    '需求单号(PR)',
-    '采购单号(PO)',
-    '款号',
-    '颜色',
-    '尺码',
+    tStatic('源行ID', 'Source Row ID', locale),
+    tStatic('归并工厂', 'Merged Plant', locale),
+    tStatic('原始工厂', 'Raw Plant', locale),
+    tStatic('需求单号(PR)', 'PR #', locale),
+    tStatic('采购单号(PO)', 'PO #', locale),
+    tStatic('款号', 'Style', locale),
+    tStatic('颜色', 'Color', locale),
+    tStatic('尺码', 'Size', locale),
     'SKU',
-    '原始采购类型',
-    '归并采购分类',
-    '单位',
-    '时间分区',
-    '下单日期',
-    '需求日期',
-    '承诺开始',
-    '承诺结束',
-    '实际开始',
-    '实际结束',
-    '生产中',
-    '合格待分配',
-    '生产待分配',
-    '本单分摊待发',
-    '顺延占用说明',
-    '原始下单数',
-    '扣减前PMC合格数',
-    'PMC收货数',
-    '收货进度',
-    '扣减前在途数',
-    '收货完成状态',
-    '承诺周期(天)',
-    '实际周期(天)',
-    '阈值上限(天)',
-    '超阈值判定',
-    '原始齐料',
-    '齐料状态',
-    '原始生产状态',
-    'PMC超期判断',
-    '状态冲突说明',
-    '数据待核标记',
-    '事件原文',
-    'PMC反馈原文',
+    tStatic('原始采购类型', 'Raw Purchase Type', locale),
+    tStatic('归并采购分类', 'Category', locale),
+    tStatic('单位', 'Unit', locale),
+    tStatic('时间分区', 'Period', locale),
+    tStatic('下单日期', 'Order Date', locale),
+    tStatic('需求日期', 'Demand Date', locale),
+    tStatic('承诺开始', 'Promise Start', locale),
+    tStatic('承诺结束', 'Promise End', locale),
+    tStatic('实际开始', 'Actual Start', locale),
+    tStatic('实际结束', 'Actual End', locale),
+    tStatic('生产中', 'In Production', locale),
+    tStatic('合格待分配', 'Passed Awaiting', locale),
+    tStatic('生产待分配', 'Prod Awaiting', locale),
+    tStatic('本单分摊待发', 'Allocated To-Ship', locale),
+    tStatic('顺延占用说明', 'Deduction Trace Note', locale),
+    tStatic('原始下单数', 'Ordered Qty', locale),
+    tStatic('扣减前PMC合格数', 'Pre-Deduct PMC Passed', locale),
+    tStatic('PMC收货数', 'PMC Received', locale),
+    tStatic('收货进度', 'Receiving Progress', locale),
+    tStatic('扣减前在途数', 'Pre-Deduct In-Transit', locale),
+    tStatic('收货完成状态', 'Receiving Status', locale),
+    tStatic('承诺周期(天)', 'Promise Days', locale),
+    tStatic('实际周期(天)', 'Actual Days', locale),
+    tStatic('阈值上限(天)', 'Threshold Limit (d)', locale),
+    tStatic('超阈值判定', 'Threshold Check', locale),
+    tStatic('原始齐料', 'Raw Material', locale),
+    tStatic('齐料状态', 'Material Status', locale),
+    tStatic('原始生产状态', 'Raw Prod Status', locale),
+    tStatic('PMC超期判断', 'PMC Overdue Flag', locale),
+    tStatic('状态冲突说明', 'Conflict Notes', locale),
+    tStatic('数据待核标记', 'Audit Status', locale),
+    tStatic('事件原文', 'Event Log', locale),
+    tStatic('PMC反馈原文', 'PMC Feedback', locale),
   ];
   const lines = [headers.map(escapeCsvCell).join(',')];
   for (const r of rows) {
     const rowRecvNet = calculateDeliveryTrackingReceiveProgressNet([r]);
     const rowCells = [
       r.id ?? '',
-      r.factory,
-      r.sourceFactory ?? '',
+      translateDtDynamic(r.factory, locale),
+      translateDtDynamic(r.sourceFactory ?? '', locale),
       r.pr ?? '',
       r.po ?? '',
-      r.style ?? '',
-      r.color ?? '',
-      r.size ?? '',
+      translateDtDynamic(r.style ?? '', locale),
+      translateDtDynamic(r.color ?? '', locale),
+      translateDtDynamic(r.size ?? '', locale),
       r.sku ?? '',
-      r.purchaseTypeRaw ?? '',
-      r.group,
-      r.unit ?? '',
-      r.period,
+      translateDtDynamic(r.purchaseTypeRaw ?? '', locale),
+      translateDtDynamic(r.group, locale),
+      translateDtDynamic(r.unit ?? '', locale),
+      translateDtDynamic(r.period, locale),
       r.orderDate ?? '',
       r.demandDate ?? '',
       r.promiseStart ?? '',
@@ -1357,25 +1694,29 @@ export function buildDeliveryTrackingDetailsCsv(
       r.passedAwaitingQty ?? '',
       r.productionAwaitingQty ?? '',
       r.deductedOccupiedQty ?? 0,
-      formatRowDeductionCsvNote(r),
+      formatRowDeductionCsvNote(r, locale),
       r.purchaseQty ?? '',
       r.passedQty ?? '',
       r.receivedQty ?? '',
-      formatDeliveryTrackingReceiveProgressPct(rowRecvNet.ratio),
+      fmtDtRecvPct(rowRecvNet.ratio, locale),
       r.inTransitQty ?? '',
-      r.receiveStatus,
+      translateDtDynamic(r.receiveStatus, locale),
       r.threshold.promiseDays ?? '',
       r.threshold.actualDays ?? '',
       r.threshold.limit ?? '',
-      r.threshold.hit ?? (r.threshold.incomplete ? '周期不完整' : '未超阈值'),
-      r.materialRaw ?? '',
-      r.material,
-      r.prodStatusRaw ?? '',
-      r.pmcOverdueRaw ?? '',
-      r.conflicts.join('；'),
-      r.flags.quality ? '待核' : '正常',
-      r.eventText ?? '',
-      r.pmcFeedback ?? '',
+      r.threshold.hit
+        ? translateDtDynamic(r.threshold.hit, locale)
+        : r.threshold.incomplete
+          ? tStatic('周期不完整', 'Incomplete Cycle', locale)
+          : tStatic('未超阈值', 'Within Threshold', locale),
+      translateDtDynamic(r.materialRaw ?? '', locale),
+      translateDtDynamic(r.material, locale),
+      translateDtDynamic(r.prodStatusRaw ?? '', locale),
+      translateDtDynamic(r.pmcOverdueRaw ?? '', locale),
+      r.conflicts.map((c) => translateDtDynamic(c, locale)).join(locale === 'en' ? '; ' : '；'),
+      r.flags.quality ? tStatic('待核', 'Pending', locale) : tStatic('正常', 'OK', locale),
+      translateDtDynamic(r.eventText ?? '', locale),
+      translateDtDynamic(r.pmcFeedback ?? '', locale),
     ];
     lines.push(rowCells.map(escapeCsvCell).join(','));
   }
@@ -1401,16 +1742,22 @@ function renderRiskBadgesContent(
   rowCount: number,
   maxCount: number,
   onClearImageHover?: () => void,
+  locale: AppLocale = getActiveLocale(),
 ) {
   const badges: RiskBadgeItem[] = [];
   if (r.overdue > 0) {
-    badges.push({ key: 'overdue', cls: 'danger', text: `超期未结 ${r.overdue}`, count: r.overdue });
+    badges.push({
+      key: 'overdue',
+      cls: 'danger',
+      text: tfStatic('超期未结 {count}', 'Overdue {count}', { count: r.overdue }, locale),
+      count: r.overdue,
+    });
   }
   if (r.lateActual > 0) {
     badges.push({
       key: 'late',
       cls: 'warn',
-      text: `延期完结 ${r.lateActual}`,
+      text: tfStatic('延期完结 {count}', 'Late Finish {count}', { count: r.lateActual }, locale),
       count: r.lateActual,
     });
   }
@@ -1418,7 +1765,7 @@ function renderRiskBadgesContent(
     badges.push({
       key: 'threshold',
       cls: 'warn',
-      text: `超阈值 ${r.threshold}`,
+      text: tfStatic('超阈值 {count}', 'Over Limit {count}', { count: r.threshold }, locale),
       count: r.threshold,
     });
   }
@@ -1426,15 +1773,25 @@ function renderRiskBadgesContent(
     badges.push({
       key: 'overRecv',
       cls: 'warn',
-      text: `超收 ${r.overReceived}`,
+      text: tfStatic('超收 {count}', 'Over-Recd {count}', { count: r.overReceived }, locale),
       count: r.overReceived,
     });
   }
   if (r.quality > 0) {
-    badges.push({ key: 'quality', cls: 'warn', text: `待核 ${r.quality}`, count: r.quality });
+    badges.push({
+      key: 'quality',
+      cls: 'warn',
+      text: tfStatic('待核 {count}', 'Pending {count}', { count: r.quality }, locale),
+      count: r.quality,
+    });
   }
   if (badges.length === 0) {
-    badges.push({ key: 'normal', cls: 'good', text: '正常推进', count: rowCount });
+    badges.push({
+      key: 'normal',
+      cls: 'good',
+      text: tStatic('正常推进', 'On Track', locale),
+      count: rowCount,
+    });
   }
 
   const totalRiskHits = badges.reduce((acc, badge) => acc + badge.count, 0);
@@ -1456,7 +1813,12 @@ function renderRiskBadgesContent(
           <span
             className={`dt-badge ${b.cls} dt-risk-badge`}
             data-testid="dt-risk-badge"
-            aria-label={`${b.text} · 全部风险状态（共 ${badges.length} 项）`}
+            aria-label={tfStatic(
+              '{text} · 全部风险状态（共 {count} 项）',
+              '{text} · All risk flags ({count})',
+              { text: b.text, count: badges.length },
+              locale,
+            )}
             onMouseEnter={() => {
               onClearImageHover?.();
             }}
@@ -1481,6 +1843,12 @@ function renderRiskBadgesContent(
   if (maxCount && badges.length > maxCount) {
     const visible = badges.slice(0, maxCount);
     const restCount = badges.length - maxCount;
+    const allStatusTitle = tfStatic(
+      '全部状态 ({count})：{summary}',
+      'All Flags ({count}): {summary}',
+      { count: badges.length, summary: allText },
+      locale,
+    );
     return (
       <div className="badge-stack">
         {visible.map((b) => renderBadge(b))}
@@ -1489,8 +1857,8 @@ function renderRiskBadgesContent(
             <span
               className="dt-badge dt-badge-more is-clickable"
               data-testid="dt-badge-more"
-              data-title={`全部状态 (${badges.length})：${allText}`}
-              aria-label={`全部状态 (${badges.length})：${allText}`}
+              data-title={allStatusTitle}
+              aria-label={allStatusTitle}
               onMouseEnter={() => {
                 onClearImageHover?.();
               }}
@@ -1544,6 +1912,7 @@ const StylePosterCard = memo(function StylePosterCard({
   onClearImageHover,
   onCardContextMenu,
 }: StylePosterCardProps) {
+  const { locale, isEn, t, tf, td } = useLocale();
   const s = g.summary;
   const {
     factories,
@@ -1576,36 +1945,46 @@ const StylePosterCard = memo(function StylePosterCard({
     ratio: recvNet.ratio,
     over100: recvNet.over100,
   };
-  const categoryLabels = categories.length > 0 ? categories : ['待分类'];
+  const categoryLabels = (categories.length > 0 ? categories : ['待分类']).map((c) => td(c));
   const categoryTitle =
-    categories.length > 1 ? `跨分类（${categories.join(' + ')}）` : categoryLabels[0];
+    categories.length > 1
+      ? tf('跨分类（{cats}）', 'Multi-Category ({cats})', {
+          cats: categoryLabels.join(' + '),
+        })
+      : categoryLabels[0];
+  const displayStyleLabel = translateDtDynamic(g.label, locale);
+  const displayFactories = factories.map((f) => translateDtDynamic(f, locale));
 
   const metricsRowWrapElement = (
     <div className="spu-v2-metrics-row-wrap">
       <div className="spu-v2-metrics-primary">
         <div className="spu-v2-metric-box">
           <div className="m-label">
-            <span>下单总数</span>
+            <span>{t('下单总数', 'Ordered Total')}</span>
             <span className="mono">{s.prCount} PR</span>
           </div>
-          <div className="m-val mono">{formatDeliveryTrackingInt(s.quantities.purchase.sum)}</div>
+          <div className="m-val mono">{fmtDtInt(s.quantities.purchase.sum, locale)}</div>
         </div>
         <div className="spu-v2-metric-box">
           <div className="m-label">
-            <span>生产中</span>
-            <span className="mono">完成 {formatDeliveryTrackingPct(completionRatio)}</span>
+            <span>{t('生产中', 'In Production')}</span>
+            <span className="mono">
+              {tf('完成 {pct}', 'Done {pct}', { pct: fmtDtPct(completionRatio, locale) })}
+            </span>
           </div>
           <div className="m-val mono" style={{ color: 'var(--dt-inprod)' }}>
-            {formatDeliveryTrackingInt(s.netQuantities.inProduction.sum)}
+            {fmtDtInt(s.netQuantities.inProduction.sum, locale)}
           </div>
         </div>
       </div>
 
       <div className="spu-v2-progress-col">
         <DeductionTraceTooltip
-          title={`${g.label} · 生产待分配与占用扣减溯源`}
+          title={tf('{style} · 生产待分配与占用扣减溯源', '{style} · Prod Awaiting & Deduction Trace', {
+            style: displayStyleLabel,
+          })}
           trace={s.netQuantities.trace}
-          unitLabel={s.aggregatedUnit || '双'}
+          unitLabel={td(s.aggregatedUnit || '双')}
           rawPassRatio={s.passProgress.ratio}
           rawRecvRatio={s.receiveProgress.ratio}
           receiveBreakdown={recvBreakdown}
@@ -1617,17 +1996,18 @@ const StylePosterCard = memo(function StylePosterCard({
               s.netQuantities.trace,
               null,
               recvBreakdown,
+              locale,
             )}
           >
             <span>
-              生产待分配{' '}
-              <strong>
-                {formatDeliveryTrackingInt(s.netQuantities.productionAwaiting.sum)}
-              </strong>
+              {t('生产待分配', 'Prod Awaiting')}{' '}
+              <strong>{fmtDtInt(s.netQuantities.productionAwaiting.sum, locale)}</strong>
             </span>
             <span className="mono">
-              可分配 {formatDeliveryTrackingInt(s.netQuantities.passedAwaiting.sum)} · 占用{' '}
-              {formatDeliveryTrackingInt(s.netQuantities.deductedOccupiedKnownSum)}
+              {tf('可分配 {passed} · 占用 {occ}', 'Passed {passed} · Occ {occ}', {
+                passed: fmtDtInt(s.netQuantities.passedAwaiting.sum, locale),
+                occ: fmtDtInt(s.netQuantities.deductedOccupiedKnownSum, locale),
+              })}
             </span>
           </div>
         </DeductionTraceTooltip>
@@ -1643,7 +2023,7 @@ const StylePosterCard = memo(function StylePosterCard({
 
         <div className="progress-meta" style={{ marginTop: 5 }}>
           <span>
-            收货进度{' '}
+            {t('收货进度', 'Receiving Progress')}{' '}
             <strong
               style={{
                 color:
@@ -1654,12 +2034,14 @@ const StylePosterCard = memo(function StylePosterCard({
                       : 'var(--dt-blue)',
               }}
             >
-              {formatDeliveryTrackingReceiveProgressPct(recvNet.ratio)}
+              {fmtDtRecvPct(recvNet.ratio, locale)}
             </strong>
           </span>
           <span className="mono">
-            收{formatDeliveryTrackingInt(recvNet.receivedKnownSum)}+发
-            {formatDeliveryTrackingInt(recvNet.allocatedToShipKnownSum)}
+            {tf('收{rec}+发{ship}', 'Rec{rec}+Shp{ship}', {
+              rec: fmtDtInt(recvNet.receivedKnownSum, locale),
+              ship: fmtDtInt(recvNet.allocatedToShipKnownSum, locale),
+            })}
           </span>
         </div>
         <div style={{ marginTop: 3 }}>
@@ -1674,21 +2056,25 @@ const StylePosterCard = memo(function StylePosterCard({
 
       <div className="spu-v2-metrics-secondary">
         <div className="sec-item">
-          <span className="s-label">预估/实际货期</span>
+          <span className="s-label">{t('预估/实际货期', 'Est / Act Lead')}</span>
           <span className="s-val mono">
-            {formatDayValue(g.maxPromiseLeadDays)} / {formatDayValue(g.maxActualLeadDays)}
+            {formatDayValue(g.maxPromiseLeadDays, locale)} /{' '}
+            {formatDayValue(g.maxActualLeadDays, locale)}
           </span>
         </div>
         <div className="sec-item">
-          <span className="s-label">齐料覆盖</span>
+          <span className="s-label">{t('齐料覆盖', 'Material Ready')}</span>
           <span className="s-val mono">
-            {mat.rate !== null ? formatDeliveryTrackingPct(mat.rate) : '未标注'}
+            {mat.rate !== null ? fmtDtPct(mat.rate, locale) : t('未标注', 'Unmarked')}
           </span>
         </div>
         <div className="sec-item">
-          <span className="s-label">跟进记录</span>
+          <span className="s-label">{t('跟进记录', 'Follow-up Logs')}</span>
           <span className="s-val mono">
-            {evt.withEvent}/{s.rowCount} 行
+            {tf('{withEvent}/{total} 行', '{withEvent}/{total} rows', {
+              withEvent: evt.withEvent,
+              total: s.rowCount,
+            })}
           </span>
         </div>
       </div>
@@ -1708,14 +2094,20 @@ const StylePosterCard = memo(function StylePosterCard({
       <div className="spu-v2-card-header-stage">
         <div
           className="spu-v2-card-poster"
-          aria-label={`展开 ${g.label} 颜色大图与尺码 SKU 明细`}
+          aria-label={tf(
+            '展开 {style} 颜色大图与尺码 SKU 明细',
+            'Expand {style} color gallery & SKU details',
+            { style: displayStyleLabel },
+          )}
           onClick={(e) => onToggleExpand(g.key, e.currentTarget)}
           onMouseEnter={onClearImageHover}
         >
           {imgSrc ? (
             <SpuCardImage
               src={imgSrc}
-              alt={`${g.label} 商品图`}
+              alt={tf('{style} 商品图', '{style} product image', {
+                style: displayStyleLabel,
+              })}
               size="card"
               eager={cardIndex < 6}
               rootMargin="300px 0px"
@@ -1723,8 +2115,8 @@ const StylePosterCard = memo(function StylePosterCard({
             />
           ) : (
             <div className="poster-fallback">
-              <span className="mono">{g.label}</span>
-              <span>暂无商品图</span>
+              <span className="mono">{displayStyleLabel}</span>
+              <span>{t('暂无商品图', 'No Image')}</span>
             </div>
           )}
           {!isOpen && (
@@ -1737,7 +2129,7 @@ const StylePosterCard = memo(function StylePosterCard({
                 ))}
               </div>
               <div className="poster-badges">
-                {renderRiskBadgesContent(g.risk, s.rowCount, 1, onClearImageHover)}
+                {renderRiskBadgesContent(g.risk, s.rowCount, 1, onClearImageHover, locale)}
               </div>
             </div>
           )}
@@ -1747,18 +2139,19 @@ const StylePosterCard = memo(function StylePosterCard({
                 <div className="spu-v2-code mono">
                   <CopyableCode
                     code={g.label}
-                    label="款号"
+                    label={t('款号', 'Style')}
                     className="spu-code-copy-btn"
                     textClassName="mono"
                     inline
                   />
                 </div>
                 <div className="spu-v2-factory-sub">
-                  {factories.join('、')} · {colors.length} 色 · {s.skuCount} SKU
+                  {displayFactories.join(isEn ? ', ' : '、')} ·{' '}
+                  {tf('{count} 色', '{count} colors', { count: colors.length })} · {s.skuCount} SKU
                 </div>
               </div>
               <span className={`dt-badge ${allReceived ? 'good' : 'blue'}`}>
-                {allReceived ? '全部收货' : '未收完'}
+                {allReceived ? td('全部收货') : t('未收完', 'Pending')}
               </span>
             </div>
           )}
@@ -1771,7 +2164,7 @@ const StylePosterCard = memo(function StylePosterCard({
                 <div className="spu-v2-expanded-title-line">
                   <CopyableCode
                     code={g.label}
-                    label="款号"
+                    label={t('款号', 'Style')}
                     className="spu-code-copy-btn spu-v2-code"
                     textClassName="mono"
                     inline
@@ -1782,19 +2175,24 @@ const StylePosterCard = memo(function StylePosterCard({
                     </span>
                   ))}
                   <span className="spu-v2-factory-sub">
-                    {factories.join('、')} · {colors.length} 色 · {s.skuCount} SKU
+                    {displayFactories.join(isEn ? ', ' : '、')} ·{' '}
+                    {tf('{count} 色', '{count} colors', { count: colors.length })} · {s.skuCount}{' '}
+                    SKU
                   </span>
                   <span className={`dt-badge ${allReceived ? 'good' : 'blue'}`}>
-                    {allReceived ? '全部收货' : '未收完'}
+                    {allReceived ? td('全部收货') : t('未收完', 'Pending')}
                   </span>
                 </div>
                 <div className="spu-v2-expanded-date-line">
                   <span className="mono spu-v2-expanded-date-range">
-                    下单 {formatOrderDateRangeText(orderRange)} · 承诺 {promiseEndRange.max || '—'}
+                    {tf('下单 {order} · 承诺 {promise}', 'Ordered {order} · Promise {promise}', {
+                      order: formatOrderDateRangeText(orderRange),
+                      promise: promiseEndRange.max || '—',
+                    })}
                   </span>
                 </div>
                 <div className="spu-v2-expanded-risk-badges">
-                  {renderRiskBadgesContent(g.risk, s.rowCount, 3, onClearImageHover)}
+                  {renderRiskBadgesContent(g.risk, s.rowCount, 3, onClearImageHover, locale)}
                 </div>
               </div>
 
@@ -1806,7 +2204,7 @@ const StylePosterCard = memo(function StylePosterCard({
                   className="mini-btn expand-trigger-btn"
                   onClick={(e) => onToggleExpand(g.key, e.currentTarget)}
                 >
-                  收起色卡
+                  {t('收起色卡', 'Collapse Colors')}
                 </button>
                 {baseGroup.summary.rowCount > 0 && (
                   <button
@@ -1814,7 +2212,7 @@ const StylePosterCard = memo(function StylePosterCard({
                     className="mini-btn"
                     onClick={() => onOpenGroupDrawer(baseGroup)}
                   >
-                    明细
+                    {t('明细', 'Details')}
                   </button>
                 )}
               </div>
@@ -1825,12 +2223,21 @@ const StylePosterCard = memo(function StylePosterCard({
               <div className="spu-v2-card-footer">
                 <span
                   className="mono dt-card-date-range"
-                  title={`下单 ${formatOrderDateRangeText(orderRange)} · 承诺 ${promiseEndRange.max || '—'}`}
+                  title={tf(
+                    '下单 {order} · 承诺 {promise}',
+                    'Ordered {order} · Promise {promise}',
+                    {
+                      order: formatOrderDateRangeText(orderRange),
+                      promise: promiseEndRange.max || '—',
+                    },
+                  )}
                 >
                   <span className="dt-card-date-line">
-                    下单 {formatOrderDateRangeText(orderRange)}
+                    {t('下单', 'Ordered')} {formatOrderDateRangeText(orderRange)}
                   </span>
-                  <span className="dt-card-date-line">承诺 {promiseEndRange.max || '—'}</span>
+                  <span className="dt-card-date-line">
+                    {t('承诺', 'Promise')} {promiseEndRange.max || '—'}
+                  </span>
                 </span>
                 <div className="spu-v2-card-actions">
                   <button
@@ -1838,7 +2245,7 @@ const StylePosterCard = memo(function StylePosterCard({
                     className="mini-btn expand-trigger-btn"
                     onClick={(e) => onToggleExpand(g.key, e.currentTarget)}
                   >
-                    展开 {colors.length} 色
+                    {tf('展开 {count} 色', 'Expand {count}', { count: colors.length })}
                   </button>
                   {baseGroup.summary.rowCount > 0 && (
                     <button
@@ -1846,7 +2253,7 @@ const StylePosterCard = memo(function StylePosterCard({
                       className="mini-btn"
                       onClick={() => onOpenGroupDrawer(baseGroup)}
                     >
-                      明细
+                      {t('明细', 'Details')}
                     </button>
                   )}
                 </div>
@@ -1947,6 +2354,7 @@ export type DeliveryTrackingDrawerState =
       kind: 'qtyIssues';
       fieldKey: DeliveryTrackingQtyField;
       label: string;
+      isReceiveProgress?: boolean;
     }
   | null;
 
@@ -2005,6 +2413,7 @@ function computeGroupRowMetrics(
   g: DeliveryTrackingGroupHeader,
   kind: DeliveryTrackingViewKey,
   styleImages: Record<string, string>,
+  locale: AppLocale = getActiveLocale(),
 ) {
   const s = g.summary;
   const {
@@ -2012,16 +2421,28 @@ function computeGroupRowMetrics(
     maxPromiseLeadDays, maxActualLeadDays,
   } = g;
   const prStatusTotalRows = prStatusDist.reduce((acc, [, cnt]) => acc + cnt, 0);
+  const sep = locale === 'en' ? ', ' : '、';
+  const displayFactories = factories.map((f) => translateDtDynamic(f, locale));
   const poSummaryText =
     allPos.length === 0
-      ? '无PO'
+      ? tStatic('无PO', 'No PO', locale)
       : allPos.length <= 2
-        ? allPos.join('、')
-        : `${allPos.slice(0, 2).join('、')} 等共 ${allPos.length} 张 PO`;
+        ? allPos.join(sep)
+        : tfStatic(
+            '{first} 等共 {total} 张 PO',
+            '{first} + {total} POs',
+            { first: allPos.slice(0, 2).join(sep), total: allPos.length },
+            locale,
+          );
   const factorySummaryText =
-    factories.length <= 3
-      ? factories.join('、')
-      : `${factories.slice(0, 3).join('、')} 等 ${factories.length} 家工厂`;
+    displayFactories.length <= 3
+      ? displayFactories.join(sep)
+      : tfStatic(
+          '{first} 等 {total} 家工厂',
+          '{first} + {total} plants',
+          { first: displayFactories.slice(0, 3).join(sep), total: displayFactories.length },
+          locale,
+        );
 
   const orderRange = kind === 'pr' ? g.orderRange : null;
   const rowInProdRatio = s.netQuantities.inProductionRatio;
@@ -2100,6 +2521,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
   useSnapshotQuery = false,
   onSelectSkuForDock,
 }) => {
+  const { locale, isEn, t, tf, td } = useLocale();
+  const listSep = isEn ? ', ' : '、';
   const [viewState, setViewState] = useState<DeliveryTrackingViewState>(() =>
     applyDeliveryTrackingSearchTarget(
       createInitialDeliveryTrackingViewState(initialViewState),
@@ -2380,7 +2803,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         const customActions: MaintenanceContextMenuAction[] = [
           {
             key: 'filter-pr',
-            label: `仅看此 PR (${g.label})`,
+            label: tf('仅看此 PR ({code})', 'Filter by PR ({code})', { code: g.label }),
             icon: Search,
             iconColor: 'text-primary',
             onSelect: () => applyQuickSearch(g.label),
@@ -2410,7 +2833,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           customActions: [
             {
               key: 'filter-style',
-              label: `筛选仅看此款 (${g.label})`,
+              label: tf('筛选仅看此款 ({style})', 'Filter by Style ({style})', {
+                style: translateDtDynamic(g.label, locale),
+              }),
               icon: Search,
               iconColor: 'text-primary',
               onSelect: () => applyQuickSearch(g.label),
@@ -2430,7 +2855,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           customActions: [
             {
               key: 'filter-factory',
-              label: `仅看此工厂 (${g.label})`,
+              label: tf('仅看此工厂 ({factory})', 'Filter by Plant ({factory})', {
+                factory: translateDtDynamic(g.label, locale),
+              }),
               icon: Search,
               iconColor: 'text-primary',
               onSelect: () => applyQuickSearch(g.label),
@@ -2439,7 +2866,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         });
       }
     },
-    [applyQuickSearch],
+    [applyQuickSearch, locale, tf],
   );
 
   const handleSubStyleContextMenu = useCallback(
@@ -2465,7 +2892,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         customActions: [
           {
             key: 'filter-sub-style',
-            label: `筛选仅看此款 (${sg.label})`,
+            label: tf('筛选仅看此款 ({style})', 'Filter by Style ({style})', {
+              style: translateDtDynamic(sg.label, locale),
+            }),
             icon: Search,
             iconColor: 'text-primary',
             onSelect: () => applyQuickSearch(sg.label),
@@ -2473,7 +2902,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         ],
       });
     },
-    [applyQuickSearch],
+    [applyQuickSearch, locale, tf],
   );
   const { hoveredImage, trackImageHover, clearImageHover, handleImageMouseMove } =
     useImageHoverPreview();
@@ -2576,7 +3005,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       })
       .catch((err) => {
         if (cancelled) return;
-        setLoadError(err instanceof Error ? err.message : '加载表 5B 采购明细失败');
+        setLoadError(
+          err instanceof Error
+            ? tdStatic(err.message)
+            : tStatic('加载表 5B 采购明细失败', 'Failed to load Table 5B purchase details'),
+        );
         setFetchedPurchaseDetails([]);
         setLiveSummaryMap({});
       });
@@ -2643,8 +3076,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     (remoteQueryEnabled ? remote.isInitialLoading : liveRows === null && !initialRows && !loadError) &&
     !(snapshotError && !snapshotVersion);
   const pipelineLoadingMessage = snapshotVersion || purchaseDetails !== undefined
-    ? '正在读取采购生产明细…'
-    : '正在准备货期跟踪数据…';
+    ? t('正在读取采购生产明细…', 'Loading purchase & production details…')
+    : t('正在准备货期跟踪数据…', 'Preparing delivery tracking data…');
 
   const localRows = useMemo(() => {
     if (!initialRows) {
@@ -2845,28 +3278,63 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
   const factoryPopoverOptions = useMemo(
     () => [
-      { key: 'all', label: '全部工厂', shortLabel: '全部', count: periodCounts.total },
-      ...factoryOptions.map((item) => ({
-        key: item.label,
-        label: item.label,
-        shortLabel: item.label,
-        count: item.count,
-      })),
+      {
+        key: 'all',
+        label: t('全部工厂', 'All Plants'),
+        shortLabel: t('全部', 'All'),
+        count: periodCounts.total,
+      },
+      ...factoryOptions.map((item) => {
+        const displayLabel = translateDtDynamic(item.label, locale);
+        return {
+          key: item.label,
+          label: displayLabel,
+          shortLabel: displayLabel,
+          count: item.count,
+        };
+      }),
     ],
-    [factoryOptions, periodCounts.total],
+    [factoryOptions, locale, periodCounts.total, t],
   );
 
   const categoryPopoverOptions = useMemo(
     () => [
-      { key: 'all', label: '全部分类', shortLabel: '全部', count: periodCounts.total },
-      { key: '老品采购', label: '老品', shortLabel: '老品', count: categoryCounts['老品采购'] || 0 },
-      { key: '新品采购', label: '新品', shortLabel: '新品', count: categoryCounts['新品采购'] || 0 },
-      { key: '直采', label: '快采/直采', shortLabel: '快采/直采', count: categoryCounts['直采'] || 0 },
+      {
+        key: 'all',
+        label: t('全部分类', 'All Categories'),
+        shortLabel: t('全部', 'All'),
+        count: periodCounts.total,
+      },
+      {
+        key: '老品采购',
+        label: t('老品', 'Core Styles'),
+        shortLabel: t('老品', 'Core'),
+        count: categoryCounts['老品采购'] || 0,
+      },
+      {
+        key: '新品采购',
+        label: t('新品', 'New Styles'),
+        shortLabel: t('新品', 'New'),
+        count: categoryCounts['新品采购'] || 0,
+      },
+      {
+        key: '直采',
+        label: t('快采/直采', 'Quick / Direct'),
+        shortLabel: t('快采/直采', 'Direct'),
+        count: categoryCounts['直采'] || 0,
+      },
       ...(categoryCounts['其他'] > 0
-        ? [{ key: '其他', label: '其他', shortLabel: '其他', count: categoryCounts['其他'] }]
+        ? [
+            {
+              key: '其他',
+              label: t('其他', 'Other'),
+              shortLabel: t('其他', 'Other'),
+              count: categoryCounts['其他'],
+            },
+          ]
         : []),
     ],
-    [categoryCounts, periodCounts.total],
+    [categoryCounts, periodCounts.total, t],
   );
 
   const tableRowMetricsMap = useMemo(() => {
@@ -2875,65 +3343,69 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       return map;
     }
     for (const g of visibleGroups) {
-      map.set(g.key, computeGroupRowMetrics(g, renderedView, styleImages));
+      map.set(g.key, computeGroupRowMetrics(g, renderedView, styleImages, locale));
     }
     return map;
-  }, [visibleGroups, renderedView, viewState.stylePresentation, styleImages]);
+  }, [visibleGroups, renderedView, viewState.stylePresentation, styleImages, locale]);
 
   const receiptPopoverOptions = useMemo(
     () => [
-      { key: 'all', label: '全部收货状态', shortLabel: '全部收货状态' },
-      { key: '未收', label: '未收', shortLabel: '未收' },
-      { key: '部分收货', label: '部分收货', shortLabel: '部分收货' },
-      { key: '全部收货', label: '全部收货', shortLabel: '全部收货' },
-      { key: '超收待核', label: '超收待核', shortLabel: '超收待核' },
+      {
+        key: 'all',
+        label: t('全部收货状态', 'All Receiving Status'),
+        shortLabel: t('全部收货状态', 'All'),
+      },
+      { key: '未收', label: td('未收'), shortLabel: td('未收') },
+      { key: '部分收货', label: td('部分收货'), shortLabel: td('部分收货') },
+      { key: '全部收货', label: td('全部收货'), shortLabel: td('全部收货') },
+      { key: '超收待核', label: td('超收待核'), shortLabel: td('超收待核') },
     ],
-    [],
+    [t, td],
   );
 
   const sortPopoverOptions = useMemo(
     () => [
-      { key: 'risk', label: '按风险优先排序', shortLabel: '风险优先' },
-      { key: 'inTransit', label: '按生产待分配降序', shortLabel: '待分配降序' },
-      { key: 'purchase', label: '按采购数量降序', shortLabel: '采购降序' },
-      { key: 'passed', label: '按合格待分配降序', shortLabel: '合格待分配' },
-      { key: 'lead', label: '按最高实际货期降序', shortLabel: '实际货期' },
+      { key: 'risk', label: t('按风险优先排序', 'Risk Priority'), shortLabel: t('风险优先', 'Risk') },
+      { key: 'inTransit', label: t('按生产待分配降序', 'Prod Awaiting (Desc)'), shortLabel: t('待分配降序', 'Awaiting') },
+      { key: 'purchase', label: t('按采购数量降序', 'Ordered Qty (Desc)'), shortLabel: t('采购降序', 'Ordered') },
+      { key: 'passed', label: t('按合格待分配降序', 'Passed Awaiting (Desc)'), shortLabel: t('合格待分配', 'Passed') },
+      { key: 'lead', label: t('按最高实际货期降序', 'Max Actual Lead (Desc)'), shortLabel: t('实际货期', 'Lead Days') },
     ],
-    [],
+    [t],
   );
 
   const periodOptions = useMemo(
     () => [
       {
         key: 'recent' as const,
-        label: '近期订单（120天内）',
-        shortLabel: '近期订单',
+        label: t('近期订单（120天内）', 'Recent Orders (≤120d)'),
+        shortLabel: t('近期订单', 'Recent'),
         count: periodCounts.recent,
       },
       {
         key: 'past' as const,
-        label: '往期订单（120天前）',
-        shortLabel: '往期订单',
+        label: t('往期订单（120天前）', 'Past Orders (>120d)'),
+        shortLabel: t('往期订单', 'Past'),
         count: periodCounts.past,
       },
       {
         key: 'all' as const,
-        label: '全部订单',
-        shortLabel: '全部订单',
+        label: t('全部订单', 'All Orders'),
+        shortLabel: t('全部订单', 'All'),
         count: periodCounts.total,
       },
       ...(periodCounts.anomaly > 0
         ? [
             {
               key: 'anomaly' as const,
-              label: '日期异常',
-              shortLabel: '日期异常',
+              label: t('日期异常', 'Date Errors'),
+              shortLabel: t('日期异常', 'Date Err'),
               count: periodCounts.anomaly,
             },
           ]
         : []),
     ],
-    [periodCounts],
+    [periodCounts, t],
   );
 
   const hasAdvancedActive =
@@ -3200,6 +3672,12 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
   };
 
   const openSkuRowDrawer = (row: DeliveryTrackingNormalizedRow) => {
+    const skuLabel = row.sku || row.po || row.id;
+    const titleText = tfStatic(
+      '{sku} · SKU 采购与三阶段对照',
+      '{sku} · SKU PO & 3-Stage Trace',
+      { sku: skuLabel },
+    );
     if (stableResolvedVersion && row.sku) {
       drawerRequestRef.current?.abort();
       const abort = new AbortController();
@@ -3209,9 +3687,13 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           if (abort.signal.aborted) return;
           setDrawerRowsOverride(rows);
           setDrawerSummaryOverride(purchaseSummary ?? []);
-          openRowsDrawer(rows.length ? rows : [row], `${row.sku} · SKU 采购与三阶段对照`, String(row.id));
+          openRowsDrawer(rows.length ? rows : [row], titleText, String(row.id));
         })
-        .catch(() => { if (!abort.signal.aborted) toast.error('SKU 货期明细读取失败，请重试。'); });
+        .catch(() => {
+          if (!abort.signal.aborted) {
+            toast.error(tStatic('SKU 货期明细读取失败，请重试。', 'Failed to load SKU tracking rows. Please retry.'));
+          }
+        });
       return;
     }
     const sameSkuRows = row.sku
@@ -3219,7 +3701,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       : [row];
     openRowsDrawer(
       sameSkuRows.length ? sameSkuRows : [row],
-      `${row.sku || row.po || row.id} · SKU 采购与三阶段对照`,
+      titleText,
       String(row.id),
     );
   };
@@ -3231,7 +3713,12 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
   };
 
   const openGroupDrawer = (header: DeliveryTrackingGroupHeader) => {
-    const title = `${header.label} · 源行明细 (${header.summary.rowCount}条)`;
+    const title = tfStatic(
+      '{label} · 源行明细 ({count}条)',
+      '{label} · Source Rows ({count})',
+      { label: translateDtDynamic(header.label, locale), count: header.summary.rowCount },
+      locale,
+    );
     const details = getGroupDetails(header);
     if (details) {
       openRowsDrawer(details.rows, title);
@@ -3248,7 +3735,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         setDrawerSummaryOverride(purchaseSummary ?? []);
         openRowsDrawer(rows, title);
       })
-      .catch(() => { if (!abort.signal.aborted) toast.error('分组明细读取失败，请重试。'); });
+      .catch(() => {
+        if (!abort.signal.aborted) {
+          toast.error(tStatic('分组明细读取失败，请重试。', 'Failed to load group details. Please retry.'));
+        }
+      });
   };
 
   const handleExportCsv = async (kind: 'groups' | 'details') => {
@@ -3260,13 +3751,29 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         : scopedRows;
       if (kind === 'groups') {
         const groups = exactResolvedVersion ? sortDeliveryTrackingGroups(groupDeliveryTrackingRows(rows, query.view), query.sort) : currentGroups;
-        const csv = buildDeliveryTrackingGroupsCsv(groups, query.view);
-        triggerCsvDownload(`货期跟踪-${query.view}-分组汇总-${effectiveToday}.csv`, csv);
+        const csv = buildDeliveryTrackingGroupsCsv(groups, query.view, locale);
+        triggerCsvDownload(
+          tfStatic(
+            '货期跟踪-{view}-分组汇总-{date}.csv',
+            'delivery-tracking-{view}-groups-{date}.csv',
+            { view: query.view, date: effectiveToday },
+            locale,
+          ),
+          csv,
+        );
       } else {
-        triggerCsvDownload(`货期跟踪-采购明细-${effectiveToday}.csv`, buildDeliveryTrackingDetailsCsv(rows));
+        triggerCsvDownload(
+          tfStatic(
+            '货期跟踪-采购明细-{date}.csv',
+            'delivery-tracking-details-{date}.csv',
+            { date: effectiveToday },
+            locale,
+          ),
+          buildDeliveryTrackingDetailsCsv(rows, locale),
+        );
       }
     } catch {
-      toast.error('导出数据读取失败，请重试。');
+      toast.error(tStatic('导出数据读取失败，请重试。', 'Failed to load data for export. Please retry.'));
     } finally {
       setExporting(false);
     }
@@ -3302,7 +3809,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         customActions: [
           {
             key: 'filter-poster-style',
-            label: `筛选仅看此款 (${styleLabel})`,
+            label: tf('筛选仅看此款 ({style})', 'Filter by Style ({style})', {
+              style: translateDtDynamic(styleLabel, locale),
+            }),
             icon: Search,
             iconColor: 'text-primary',
             onSelect: () => applyQuickSearch(styleLabel),
@@ -3310,13 +3819,13 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         ],
       });
     },
-    [applyQuickSearch],
+    [applyQuickSearch, locale, tf],
   );
 
   const renderRiskBadges = useCallback(
     (r: ReturnType<typeof getGroupRiskCount>, rowCount: number, maxCount: number) =>
-      renderRiskBadgesContent(r, rowCount, maxCount, stableClearImageHover),
-    [stableClearImageHover],
+      renderRiskBadgesContent(r, rowCount, maxCount, stableClearImageHover, locale),
+    [locale, stableClearImageHover],
   );
 
   const renderColorExpandedSection = (group: DeliveryTrackingGroupItem, isNested = false) => {
@@ -3333,7 +3842,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       1,
       ...colorCards.map((cc) => cc.summary.quantities.purchase.knownSum ?? 0),
     );
-    const sizeChartEntries = buildAggregatedSizeChartEntries(filteredRows, selectedColor);
+    const sizeChartEntries = buildAggregatedSizeChartEntries(
+      filteredRows,
+      selectedColor,
+      locale,
+    );
     const maxSizePurchase = Math.max(
       1,
       ...sizeChartEntries.map((entry) => entry.summary.quantities.purchase.knownSum ?? 0),
@@ -3346,17 +3859,25 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             <span>
               <CopyableCode
                 code={group.label}
-                label="款号"
+                label={t('款号', 'Style')}
                 className="spu-code-copy-btn"
                 textClassName="mono"
                 inline
               />{' '}
-              · 颜色大图卡与尺码 SKU 明细
+              · {t('颜色大图卡与尺码 SKU 明细', 'Color Cards & Size SKU Details')}
             </span>
-            <span className="dt-badge accent">{colorCards.length} 色</span>
-            <span className="dt-badge">{group.summary.skuCount} 个 SKU</span>
+            <span className="dt-badge accent">
+              {tf('{count} 色', '{count} colors', { count: colorCards.length })}
+            </span>
+            <span className="dt-badge">
+              {tf('{count} 个 SKU', '{count} SKUs', { count: group.summary.skuCount })}
+            </span>
             {selectedColor !== 'all' && (
-              <span className="dt-badge blue">当前筛选：{selectedColor}</span>
+              <span className="dt-badge blue">
+                {tf('当前筛选：{color}', 'Color: {color}', {
+                  color: translateDtDynamic(selectedColor, locale),
+                })}
+              </span>
             )}
           </div>
           <div className="spu-v2-card-actions">
@@ -3366,7 +3887,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 className="mini-btn"
                 onClick={() => handleSelectColor(group.key, 'all')}
               >
-                显示全部颜色 ({group.rows.length})
+                {tf('显示全部颜色 ({count})', 'Show All Colors ({count})', {
+                  count: group.rows.length,
+                })}
               </button>
             )}
             {!isNested && (
@@ -3375,7 +3898,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 className="mini-btn"
                 onClick={(e) => handleToggleExpand(group.key, e.currentTarget)}
               >
-                收起款明细
+                {t('收起款明细', 'Collapse Style')}
               </button>
             )}
           </div>
@@ -3388,7 +3911,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 {colorCards.map((cc) => {
                   const isSelected = selectedColor === cc.key || selectedColor === cc.color;
                   const ccRecvNet = cc.summary.receiveProgressNet;
-                  const previewTitle = `${group.label} · ${cc.color}`;
+                  const displayColor = translateDtDynamic(cc.color, locale);
+                  const displayStyle = translateDtDynamic(group.label, locale);
+                  const previewTitle = `${displayStyle} · ${displayColor}`;
                   return (
                     <div
                       key={cc.key}
@@ -3407,11 +3932,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                       <div className="color-sub-card-top">
                         <DeliveryThumbImage
                           src={cc.imgSrc}
-                          alt={`${group.label}-${cc.color}`}
+                          alt={`${displayStyle}-${displayColor}`}
                           className="color-sub-thumb"
                           previewTitle={previewTitle}
-                          fallbackText={cc.color}
-                          fallbackTitle={`${group.label} · ${cc.color}`}
+                          fallbackText={displayColor}
+                          fallbackTitle={`${displayStyle} · ${displayColor}`}
                           eager
                           preview={thumbPreviewActions}
                         />
@@ -3421,11 +3946,16 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               className="color-swatch-dot"
                               style={{ background: cc.swatchHex }}
                             />
-                            <span>{cc.color}</span>
-                            {isSelected && <span className="dt-badge accent">已选</span>}
+                            <span>{displayColor}</span>
+                            {isSelected && (
+                              <span className="dt-badge accent">{t('已选', 'Selected')}</span>
+                            )}
                           </div>
                           <div className="color-sub-meta">
-                            {cc.skuCount} 个 SKU · {cc.rowCount} 条生产行
+                            {tf('{skus} 个 SKU · {rows} 条生产行', '{skus} SKUs · {rows} rows', {
+                              skus: cc.skuCount,
+                              rows: cc.rowCount,
+                            })}
                           </div>
                         </div>
                       </div>
@@ -3441,7 +3971,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
                       <MiniCardNetMetrics
                         summary={cc.summary}
-                        traceTitle={`${cc.color} · 净待分配与占用扣减溯源`}
+                        traceTitle={tf(
+                          '{color} · 净待分配与占用扣减溯源',
+                          '{color} · Net Awaiting & Deduction Trace',
+                          { color: displayColor },
+                        )}
                         variant="color"
                       />
                     </div>
@@ -3455,15 +3989,17 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 <table className="spu-v2-detail-table">
                   <thead>
                     <tr>
-                      <th>颜色 / 尺码 / SKU</th>
-                      <th>PR / PO / 工厂</th>
-                      <th>采购分类 / 单位</th>
-                      <th>下单 / 生产中 / 生产待分配</th>
-                      <th>收货进度</th>
-                      <th>承诺结束 / 实际结束</th>
-                      <th>交期与超阈值</th>
-                      <th>齐料 / 异常与PMC反馈</th>
-                      <th>操作</th>
+                      <th>{t('颜色 / 尺码 / SKU', 'Color / Size / SKU')}</th>
+                      <th>{t('PR / PO / 工厂', 'PR / PO / Plant')}</th>
+                      <th>{t('采购分类 / 单位', 'Category / Unit')}</th>
+                      <th>
+                        {t('下单 / 生产中 / 生产待分配', 'Ordered / In Prod / Prod Awaiting')}
+                      </th>
+                      <th>{t('收货进度', 'Recv Progress')}</th>
+                      <th>{t('承诺结束 / 实际结束', 'Promise / Actual End')}</th>
+                      <th>{t('交期与超阈值', 'Lead & Threshold')}</th>
+                      <th>{t('齐料 / 异常与PMC反馈', 'Material / Events & PMC')}</th>
+                      <th>{t('操作', 'Action')}</th>
                     </tr>
                   </thead>
                 <tbody>
@@ -3519,7 +4055,13 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                       ratio: rowRecvNet.ratio,
                       over100: rowRecvNet.over100,
                     };
-                    const rowPreviewTitle = `${row.style || group.label} · ${row.color || ''} · ${row.sku || ''}`;
+                    const displayColor = row.color
+                      ? translateDtDynamic(row.color, locale)
+                      : t('未知颜色', 'Unknown Color');
+                    const displaySize = row.size
+                      ? translateDtDynamic(row.size, locale)
+                      : t('未知尺码', 'Unknown Size');
+                    const rowPreviewTitle = `${translateDtDynamic(row.style || group.label, locale)} · ${row.color ? translateDtDynamic(row.color, locale) : ''} · ${row.sku || ''}`;
 
                     const skuKey = row.sku ? String(row.sku).trim() : '';
                     const sameSkuRows = skuKey ? skuPoRowsMap.get(skuKey) : undefined;
@@ -3528,10 +4070,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     const distinctPos = [...new Set(poRows.map((r) => r.po).filter(Boolean))];
                     const poTooltip =
                       distinctPos.length > 0
-                        ? `该 SKU 共有 ${poCount} 条采购源行 (PO)：${distinctPos.join('、')}，点击查看详情`
-                        : `该 SKU 共有 ${poCount} 条采购源行，点击查看详情`;
-                    const eventText = row.eventText ? row.eventText.trim() : '';
-                    const pmcFeedback = row.pmcFeedback ? row.pmcFeedback.trim() : '';
+                        ? tf(
+                            '该 SKU 共有 {count} 条采购源行 (PO)：{pos}，点击查看详情',
+                            'SKU has {count} source PO row(s): {pos}. Click for details.',
+                            { count: poCount, pos: distinctPos.join(listSep) },
+                          )
+                        : tf(
+                            '该 SKU 共有 {count} 条采购源行，点击查看详情',
+                            'SKU has {count} source row(s). Click for details.',
+                            { count: poCount },
+                          );
+                    const eventText = row.eventText ? translateDtDynamic(row.eventText.trim(), locale) : '';
+                    const pmcFeedback = row.pmcFeedback ? translateDtDynamic(row.pmcFeedback.trim(), locale) : '';
                     const hasFollowupInfo = Boolean(eventText || pmcFeedback);
                     const materialBadgeCls =
                       row.material === '齐料'
@@ -3551,14 +4101,16 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               >
                                 <SpuCardImage
                                   src={rowColorImg}
-                                  alt={`${row.color || ''}-${row.size || ''}`}
+                                  alt={`${displayColor}-${displaySize}`}
                                   size="thumb"
                                 />
                               </div>
                             )}
                             <div>
-                              <strong className="mono">{row.color || '未知颜色'}</strong> ·{' '}
-                              <span className="mono">尺码 {row.size || '未知尺码'}</span>
+                              <strong className="mono">{displayColor}</strong> ·{' '}
+                              <span className="mono">
+                                {tf('尺码 {size}', 'Size {size}', { size: displaySize })}
+                              </span>
                               <div className="row-sub mono">
                                 {row.sku ? (
                                   <CopyableCode
@@ -3570,7 +4122,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                     iconSize={10}
                                   />
                                 ) : (
-                                  'SKU待核'
+                                  t('SKU待核', 'SKU Pending')
                                 )}
                               </div>
                             </div>
@@ -3583,29 +4135,43 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 {row.pr ? (
                                   <CopyableCode
                                     code={row.pr}
-                                    label="PR单号"
+                                    label={t('PR单号', 'PR #')}
                                     className="dt-cell-code-copyable"
                                     textClassName="mono"
-                                    title={`单击选中并复制 PR: ${row.pr}${row.po ? ` (PO: ${row.po})` : ''}`}
+                                    title={tf(
+                                      '单击选中并复制 PR: {pr}{poPart}',
+                                      'Click to copy PR: {pr}{poPart}',
+                                      {
+                                        pr: row.pr,
+                                        poPart: row.po ? ` (PO: ${row.po})` : '',
+                                      },
+                                    )}
                                     inline
                                     iconSize={10}
                                   />
                                 ) : row.po ? (
                                   <CopyableCode
                                     code={row.po}
-                                    label="PO单号"
+                                    label={t('PO单号', 'PO #')}
                                     className="dt-cell-code-copyable"
                                     textClassName="mono"
-                                    title={`单击选中并复制 PO: ${row.po}`}
+                                    title={tf('单击选中并复制 PO: {po}', 'Click to copy PO: {po}', {
+                                      po: row.po,
+                                    })}
                                     inline
                                     iconSize={10}
                                   />
                                 ) : (
-                                  <span>无PR/PO</span>
+                                  <span>{t('无PR/PO', 'No PR/PO')}</span>
                                 )}
                               </div>
                               <div className="row-sub">
-                                {row.factory}（原：{row.sourceFactory || '未填'}）
+                                {tf('{factory}（原：{raw}）', '{factory} (Raw: {raw})', {
+                                  factory: translateDtDynamic(row.factory, locale),
+                                  raw: row.sourceFactory
+                                    ? translateDtDynamic(row.sourceFactory, locale)
+                                    : t('未填', 'Blank'),
+                                })}
                               </div>
                             </div>
                             <span
@@ -3615,7 +4181,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               title={poTooltip}
                               role="button"
                               tabIndex={0}
-                              aria-label={`该 SKU 共有 ${poCount} 条采购源行 (PO)，点击查看明细`}
+                              aria-label={tf(
+                                '该 SKU 共有 {count} 条采购源行 (PO)，点击查看明细',
+                                'SKU has {count} source PO row(s). Click for details.',
+                                { count: poCount },
+                              )}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openSkuRowDrawer(row);
@@ -3628,24 +4198,30 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 }
                               }}
                             >
-                              {poCount > 0 ? `${poCount}条PO` : '无PO'}
+                              {poCount > 0
+                                ? tf('{count}条PO', '{count} PO', { count: poCount })
+                                : t('无PO', 'No PO')}
                             </span>
                           </div>
                         </td>
                         <td className="sku-category-unit-cell">
                           <div className="sku-badge-stack">
-                            <span className="dt-badge">{row.group}</span>
+                            <span className="dt-badge">{td(row.group)}</span>
                             <span className={`dt-badge ${row.unitOk ? 'good' : 'warn'}`}>
-                              {row.unit || '单位待核'}
+                              {row.unit ? td(row.unit) : t('单位待核', 'Unit Pending')}
                             </span>
                           </div>
                         </td>
                         <td className="mono sku-qty-fusion-cell">
                           <DeductionTraceTooltip
-                            title={`${row.sku || row.po || '订单明细'} · 净值与 FIFO 扣减溯源`}
+                            title={tf(
+                              '{label} · 净值与 FIFO 扣减溯源',
+                              '{label} · Net & FIFO Trace',
+                              { label: row.sku || row.po || t('订单明细', 'Order Row') },
+                            )}
                             trace={rowToDeductionSummary(row)}
                             singleTrace={row.deductionTrace}
-                            unitLabel={row.unit || '双'}
+                            unitLabel={td(row.unit || '双')}
                             receiveBreakdown={rowReceiveBreakdown}
                           >
                             <div
@@ -3654,13 +4230,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 rowToDeductionSummary(row),
                                 row.deductionTrace,
                                 rowReceiveBreakdown,
+                                locale,
                               )}
                             >
                               <div className="sku-qty-main-line">
-                                <span>{formatDeliveryTrackingInt(row.qty.purchase.value)}</span>
+                                <span>{fmtDtInt(row.qty.purchase.value, locale)}</span>
                                 <span className="sku-qty-sep">/</span>
                                 <span style={{ color: 'var(--dt-inprod)' }}>
-                                  {formatDeliveryTrackingInt(row.inProductionQty)}
+                                  {fmtDtInt(row.inProductionQty, locale)}
                                 </span>
                                 <span className="sku-qty-sep">/</span>
                                 <strong
@@ -3671,24 +4248,31 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                         : 'var(--dt-good)',
                                   }}
                                 >
-                                  {formatDeliveryTrackingInt(row.productionAwaitingQty)}
+                                  {fmtDtInt(row.productionAwaitingQty, locale)}
                                 </strong>
                               </div>
                               <div className="dt-cell-subline sku-qty-sub-line">
                                 <span>
-                                  合格待分配 {formatDeliveryTrackingInt(row.passedAwaitingQty)}
+                                  {tf('合格待分配 {val}', 'Passed Await {val}', {
+                                    val: fmtDtInt(row.passedAwaitingQty, locale),
+                                  })}
                                 </span>
                                 {row.deductedOccupiedQty > 0 && (
                                   <span className="dt-deduction-inline">
-                                    · 已扣占用 {formatDeliveryTrackingInt(row.deductedOccupiedQty)}
+                                    ·{' '}
+                                    {tf('已扣占用 {val}', 'Deducted {val}', {
+                                      val: fmtDtInt(row.deductedOccupiedQty, locale),
+                                    })}
                                   </span>
                                 )}
                                 {(row.deductionTrace?.unabsorbedOccupiedOverflow ?? 0) > 0 && (
                                   <span className="dt-deduction-badge is-warn">
-                                    溢出{' '}
-                                    {formatDeliveryTrackingInt(
-                                      row.deductionTrace?.unabsorbedOccupiedOverflow,
-                                    )}
+                                    {tf('溢出 {val}', 'Overflow {val}', {
+                                      val: fmtDtInt(
+                                        row.deductionTrace?.unabsorbedOccupiedOverflow,
+                                        locale,
+                                      ),
+                                    })}
                                   </span>
                                 )}
                               </div>
@@ -3704,7 +4288,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               inProductionRatio: rowInProdRatio,
                               prodAwaitRatio: rowProdAwaitRatio,
                               segments: rowSegments,
-                              prodAwaitLabel: '生产待分配占比',
+                              prodAwaitLabel: t('生产待分配占比', 'Prod Awaiting %'),
+                              locale,
                             })}
                           />
                         </td>
@@ -3717,23 +4302,29 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 : 'var(--dt-blue)',
                             }}
                           >
-                            {formatDeliveryTrackingReceiveProgressPct(rowRecvNet.ratio)}
+                            {fmtDtRecvPct(rowRecvNet.ratio, locale)}
                           </div>
                           <div className="dt-cell-subline dt-nowrap-text">
-                            收 {formatDeliveryTrackingInt(rowRawRecv)} + 待发{' '}
-                            {formatDeliveryTrackingInt(row.deductedOccupiedQty)}
+                            {tf('收 {rec} + 待发 {ship}', 'Rec {rec} + Ship {ship}', {
+                              rec: fmtDtInt(rowRawRecv, locale),
+                              ship: fmtDtInt(row.deductedOccupiedQty, locale),
+                            })}
                           </div>
                         </td>
                         <td className="mono sku-dates-cell">
                           <div className="dt-nowrap-text">
-                            承诺：
+                            {t('承诺：', 'Promise: ')}
                             {row.dates.promiseEnd.value ||
-                              (row.promiseEnd ? row.dates.promiseEnd.issue : '—')}
+                              (row.promiseEnd
+                                ? translateDtDynamic(row.dates.promiseEnd.issue, locale)
+                                : '—')}
                           </div>
                           <div className="row-sub dt-nowrap-text">
-                            实际：
+                            {t('实际：', 'Actual: ')}
                             {row.dates.actualEnd.value ||
-                              (row.actualEnd ? row.dates.actualEnd.issue : '进行中')}
+                              (row.actualEnd
+                                ? translateDtDynamic(row.dates.actualEnd.issue, locale)
+                                : t('进行中', 'In Progress'))}
                           </div>
                         </td>
                         <td className="sku-delivery-risk-cell">
@@ -3748,21 +4339,23 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               }`}
                             >
                               {row.flags.overdueNoActual
-                                ? '承诺已超期'
+                                ? t('承诺已超期', 'Overdue')
                                 : row.flags.lateActual
-                                  ? '延期完结'
+                                  ? t('延期完结', 'Late Finish')
                                   : row.flags.promiseAfterDemand
-                                    ? '承诺晚于需求'
-                                    : '交期正常'}
+                                    ? t('承诺晚于需求', 'Promise > Demand')
+                                    : t('交期正常', 'On Track')}
                             </span>
                             <span className={`dt-badge ${row.threshold.hit ? 'warn' : 'good'}`}>
-                              {row.threshold.hit || '阈值内'}
+                              {row.threshold.hit
+                                ? translateDtDynamic(row.threshold.hit, locale)
+                                : t('阈值内', 'Within Limit')}
                             </span>
                           </div>
                         </td>
                         <td className="sku-material-followup-cell">
                           <span className={`dt-badge ${materialBadgeCls}`}>
-                            {row.material}
+                            {td(row.material)}
                           </span>
                           {hasFollowupInfo && (
                             <Tooltip>
@@ -3771,13 +4364,24 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                   className="dt-sku-followup-trigger"
                                   data-testid="dt-sku-followup-trigger"
                                   tabIndex={0}
-                                  aria-label={`查看完整异常跟进与 PMC 反馈${eventText ? ` · 事件：${eventText}` : ''}${pmcFeedback ? ` · PMC反馈：${pmcFeedback}` : ''}`}
+                                  aria-label={tf(
+                                    '查看完整异常跟进与 PMC 反馈{ev}{pmc}',
+                                    'View full event & PMC feedback{ev}{pmc}',
+                                    {
+                                      ev: eventText ? ` · ${t('事件：', 'Event: ')}${eventText}` : '',
+                                      pmc: pmcFeedback
+                                        ? ` · ${t('PMC反馈：', 'PMC: ')}${pmcFeedback}`
+                                        : '',
+                                    },
+                                  )}
                                   onMouseEnter={() => clearImageHover()}
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   {eventText && (
                                     <div className="row-sub dt-sku-followup-line">
-                                      <span className="dt-followup-tag">事件</span>
+                                      <span className="dt-followup-tag">
+                                        {t('事件', 'Event')}
+                                      </span>
                                       <span className="dt-followup-snippet">
                                         {eventText.slice(0, 22)}
                                         {eventText.length > 22 ? '…' : ''}
@@ -3804,22 +4408,24 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="dt-factory-popover-header">
-                                  <span>异常跟进与 PMC 反馈</span>
+                                  <span>{t('异常跟进与 PMC 反馈', 'Events & PMC Feedback')}</span>
                                   <span className={`dt-badge ${materialBadgeCls}`}>
-                                    {row.material}
+                                    {td(row.material)}
                                   </span>
                                 </div>
                                 <div className="dt-followup-popover-body">
                                   {eventText && (
                                     <div className="dt-followup-popover-section">
-                                      <div className="dt-followup-popover-label">事件原文</div>
+                                      <div className="dt-followup-popover-label">
+                                        {t('事件原文', 'Event Log')}
+                                      </div>
                                       <div className="dt-followup-popover-text">{eventText}</div>
                                     </div>
                                   )}
                                   {pmcFeedback && (
                                     <div className="dt-followup-popover-section is-pmc">
                                       <div className="dt-followup-popover-label is-pmc">
-                                        PMC 反馈
+                                        {t('PMC 反馈', 'PMC Feedback')}
                                       </div>
                                       <div className="dt-followup-popover-text">{pmcFeedback}</div>
                                     </div>
@@ -3837,7 +4443,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 className="mini-btn"
                                 onClick={() => openSkuRowDrawer(row)}
                               >
-                                详情
+                                {t('详情', 'Details')}
                               </button>
                             )}
                             {onSelectSkuForDock && row.sku && (
@@ -3846,7 +4452,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 className="mini-btn"
                                 onClick={() => onSelectSkuForDock(String(row.sku))}
                               >
-                                单品面板
+                                {t('单品面板', 'SKU Dock')}
                               </button>
                             )}
                           </div>
@@ -3861,26 +4467,33 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         </div>
 
         {/* 右侧颜色与尺码进度分布微图面板（三段式语义统一 + 色码聚合） */}
-          <aside className="dt-style-expanded-right" aria-label="款内颜色与尺码进度图表">
+          <aside
+            className="dt-style-expanded-right"
+            aria-label={t('款内颜色与尺码进度图表', 'Style Color & Size Progress Charts')}
+          >
             <div className="dt-style-expanded-right-inner">
             <div className="dt-chart-card dt-color-comparison-card">
               <div className="dt-chart-card-head is-stacked">
                 <div className="dt-chart-card-title-row">
-                  <span className="dt-chart-card-title">各色生产进度对比</span>
-                  <span className="dt-chart-card-sub">顶部=下单</span>
+                  <span className="dt-chart-card-title">
+                    {t('各色生产进度对比', 'Progress by Color')}
+                  </span>
+                  <span className="dt-chart-card-sub">
+                    {t('顶部=下单', 'Top = Ordered')}
+                  </span>
                 </div>
                 <div className="dt-chart-legend">
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-blue)' }} />
-                    收货
+                    {t('收货', 'Recd')}
                   </span>
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-good)' }} />
-                    可分配
+                    {t('可分配', 'Passed')}
                   </span>
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-inprod)' }} />
-                    在产
+                    {t('在产', 'WIP')}
                   </span>
                 </div>
               </div>
@@ -3911,14 +4524,34 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   const inProdShowPct = cc.summary.netQuantities.inProductionRatio !== null
                     ? (cc.summary.netQuantities.inProductionRatio * 100).toFixed(1)
                     : '—';
+                  const displayColor = translateDtDynamic(cc.color, locale);
                   return (
                     <div
                       key={cc.key}
                       className={`dt-vbar-col ${isSelected ? 'is-active' : ''}`}
                       onClick={() => handleSelectColor(group.key, cc.key)}
-                      title={`${cc.color}：下单 ${formatDeliveryTrackingInt(pQty)} · 收货 ${recvShowPct}% · 合格待分配 ${formatDeliveryTrackingInt(passedAwaitQty)} (${passShowPct}%) · 在产 ${formatDeliveryTrackingInt(inProdQty)} (${inProdShowPct}%) · 生产待分配 ${formatDeliveryTrackingInt(prodAwaitQty)}${deductedQty > 0 ? ` · 已扣占用 ${formatDeliveryTrackingInt(deductedQty)}` : ''}`}
+                      title={tf(
+                        '{color}：下单 {pur} · 收货 {recPct}% · 合格待分配 {passQty} ({passPct}%) · 在产 {inProd} ({inProdPct}%) · 生产待分配 {prodAwait}{occ}',
+                        '{color}: Ordered {pur} · Recd {recPct}% · Passed Await {passQty} ({passPct}%) · WIP {inProd} ({inProdPct}%) · Prod Await {prodAwait}{occ}',
+                        {
+                          color: displayColor,
+                          pur: fmtDtInt(pQty, locale),
+                          recPct: recvShowPct,
+                          passQty: fmtDtInt(passedAwaitQty, locale),
+                          passPct: passShowPct,
+                          inProd: fmtDtInt(inProdQty, locale),
+                          inProdPct: inProdShowPct,
+                          prodAwait: fmtDtInt(prodAwaitQty, locale),
+                          occ:
+                            deductedQty > 0
+                              ? ` · ${tf('已扣占用 {val}', 'Deducted {val}', {
+                                  val: fmtDtInt(deductedQty, locale),
+                                })}`
+                              : '',
+                        },
+                      )}
                     >
-                      <span className="dt-vbar-val mono">{formatDeliveryTrackingInt(pQty)}</span>
+                      <span className="dt-vbar-val mono">{fmtDtInt(pQty, locale)}</span>
                       <div className="dt-vbar-track" style={{ height: `${colHeightPct}%` }}>
                         {segments.segRecvPct > 0 && (
                           <div
@@ -3939,7 +4572,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           />
                         )}
                       </div>
-                      <span className="dt-vbar-label">{cc.color}</span>
+                      <span className="dt-vbar-label">{displayColor}</span>
                     </div>
                   );
                 })}
@@ -3950,22 +4583,28 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               <div className="dt-chart-card-head is-stacked">
                 <div className="dt-chart-card-title-row">
                   <span className="dt-chart-card-title">
-                    {selectedColor === 'all' ? '尺码分布（色码聚合）' : `${selectedColor} · 尺码分布`}
+                    {selectedColor === 'all'
+                      ? t('尺码分布（色码聚合）', 'Size Distribution (By Color-Size)')
+                      : tf('{color} · 尺码分布', '{color} · Size Distribution', {
+                          color: translateDtDynamic(selectedColor, locale),
+                        })}
                   </span>
-                  <span className="dt-chart-card-sub mono">待分配/下单</span>
+                  <span className="dt-chart-card-sub mono">
+                    {t('待分配/下单', 'Await / Ord')}
+                  </span>
                 </div>
                 <div className="dt-chart-legend">
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-blue)' }} />
-                    收货
+                    {t('收货', 'Recd')}
                   </span>
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-good)' }} />
-                    可分配
+                    {t('可分配', 'Passed')}
                   </span>
                   <span>
                     <i className="dt-legend-dot" style={{ background: 'var(--dt-inprod)' }} />
-                    在产
+                    {t('在产', 'WIP')}
                   </span>
                 </div>
               </div>
@@ -3980,12 +4619,22 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   );
                   const scaleRatio =
                     pQty > 0 ? Math.max(16, Math.round((pQty / maxSizePurchase) * 100)) : 16;
-                  const trackTitle = `${entry.labelText}（${entry.rows.length} 条单）：下单 ${formatDeliveryTrackingInt(entry.summary.quantities.purchase.sum)} · 生产待分配 ${formatDeliveryTrackingInt(entry.summary.netQuantities.productionAwaiting.sum)} · ${formatPipelineTrackTitle({
+                  const trackTitle = `${tf(
+                    '{label}（{rows} 条单）：下单 {pur} · 生产待分配 {awaitQty}',
+                    '{label} ({rows} rows): Ord {pur} · Prod Await {awaitQty}',
+                    {
+                      label: entry.labelText,
+                      rows: entry.rows.length,
+                      pur: fmtDtInt(entry.summary.quantities.purchase.sum, locale),
+                      awaitQty: fmtDtInt(entry.summary.netQuantities.productionAwaiting.sum, locale),
+                    },
+                  )} · ${formatPipelineTrackTitle({
                     recvRatio: recvNet.ratio,
                     passedAwaitingRatio: entry.summary.netQuantities.passedAwaitingRatio,
                     inProductionRatio: entry.summary.netQuantities.inProductionRatio,
                     prodAwaitRatio: entry.summary.netQuantities.productionAwaitingRatio,
                     segments,
+                    locale,
                   })}`;
                   return (
                     <div
@@ -4016,8 +4665,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         </div>
                       </div>
                       <span className="dt-hbar-val mono">
-                        {formatDeliveryTrackingInt(entry.summary.netQuantities.productionAwaiting.sum)}/
-                        {formatDeliveryTrackingInt(entry.summary.quantities.purchase.sum)}
+                        {fmtDtInt(entry.summary.netQuantities.productionAwaiting.sum, locale)}/
+                        {fmtDtInt(entry.summary.quantities.purchase.sum, locale)}
                       </span>
                     </div>
                   );
@@ -4036,7 +4685,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     if (error) {
       return (
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="text-destructive" role="status">采购生产数据读取失败：{error}</span>
+          <span className="text-destructive" role="status">
+            {tf('采购生产数据读取失败：{error}', 'Failed to load tracking data: {error}', {
+              error: td(error),
+            })}
+          </span>
           {snapshotVersion && (
             <Button
               type="button"
@@ -4047,7 +4700,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 attempt: (previous?.attempt ?? 0) + 1,
               }))}
             >
-              重试
+              {t('重试', 'Retry')}
             </Button>
           )}
         </div>
@@ -4056,7 +4709,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     if (snapshotError && !snapshotVersion) {
       return (
         <span style={{ color: 'var(--dt-accent-red, #dc2626)' }}>
-          快照版本获取失败: {snapshotError}
+          {tf('快照版本获取失败: {err}', 'Snapshot error: {err}', {
+            err: td(snapshotError),
+          })}
         </span>
       );
     }
@@ -4064,7 +4719,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       return pipelineLoadingMessage;
     }
     if (liveRows && liveRows.length === 0) {
-      return '当前快照下暂无表 5B 采购生产明细数据。';
+      return t(
+        '当前快照下暂无表 5B 采购生产明细数据。',
+        'No Table 5B purchase tracking rows in current snapshot.',
+      );
     }
     return emptyFilterText;
   };
@@ -4087,7 +4745,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
   const renderBatchFooter = () => {
     if (!hasMoreGroups) return null;
-    if (remoteQueryEnabled && remote.error) return renderEmptyContent('读取分组失败');
+    if (remoteQueryEnabled && remote.error) return renderEmptyContent(t('读取分组失败', 'Failed to load groups'));
     if (isAutoLoadingRemote || !remoteQueryEnabled || totalGroupCount <= AUTO_LOAD_REMOTE_GROUP_CAP) {
       return null;
     }
@@ -4096,7 +4754,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     return (
       <div className="dt-batch-footer" data-testid="dt-batch-footer">
         <span>
-          已展示前 {visibleGroups.length} / {totalGroupCount} 组
+          {tf('已展示前 {shown} / {total} 组', 'Showing {shown} / {total} groups', {
+            shown: visibleGroups.length,
+            total: totalGroupCount,
+          })}
         </span>
         <div className="dt-batch-actions">
           <button
@@ -4111,14 +4772,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               )
             }
           >
-            加载更多 ({nextCount})
+            {tf('加载更多 ({count})', 'Load More ({count})', { count: nextCount })}
           </button>
           <button
             type="button"
             className="mini-btn"
             onClick={() => setVisibleGroupLimit(totalGroupCount)}
           >
-            显示全部 ({totalGroupCount})
+            {tf('显示全部 ({count})', 'Show All ({count})', { count: totalGroupCount })}
           </button>
         </div>
       </div>
@@ -4136,9 +4797,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       <div className="spu-expanded-detail-section" role="status">
         {error ? (
           <button type="button" className="mini-btn" onClick={() => setDetailsRetry((value) => value + 1)}>
-            明细读取失败，点击重试
+            {t('明细读取失败，点击重试', 'Failed to load details, click to retry')}
           </button>
-        ) : '正在读取分组明细…'}
+        ) : (
+          t('正在读取分组明细…', 'Loading group details…')
+        )}
       </div>
     );
   };
@@ -4150,13 +4813,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       }
       return (
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--dt-ink-2)' }}>
-          {renderEmptyContent('当前筛选下无匹配鞋款，请点击顶部「重置」恢复全量范围。')}
+          {renderEmptyContent(
+            t(
+              '当前筛选下无匹配鞋款，请点击顶部「重置」恢复全量范围。',
+              'No matching styles found. Click "Reset Filters" at the top to restore.',
+            ),
+          )}
         </div>
       );
     }
 
     return (
-      <div className="spu-v2-grid" role="list" aria-label="货期看板卡列表">
+      <div className="spu-v2-grid" role="list" aria-label={t('货期看板卡列表', 'Delivery Style Cards')}>
         {groups.map((g, cardIndex) => {
           const baseGroup = baseHeaders.get(g.key) ?? g;
           const isOpen = expandedSet.has(g.key);
@@ -4207,7 +4875,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         <div
           className={`sub-style-cards-grid ${layoutMode === 'rail' ? 'is-rail' : 'is-grid'}`}
           role="list"
-          aria-label="包含鞋款卡片列表"
+          aria-label={t('包含鞋款卡片列表', 'Style Cards List')}
         >
           {styles.map((sg, idx) => {
             const isSelected = sg.key === activeStyleKey;
@@ -4223,6 +4891,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             const sSummary = sg.summary;
             const sRisk = getGroupRiskCount(sg.rows);
             const sRecvNet = sSummary.receiveProgressNet;
+            const displaySubStyle = translateDtDynamic(sg.label, locale);
+            const subCatLabel = sCategories[0] ? td(sCategories[0]) : t('常规', 'Regular');
 
             let statusTone = 'status-info';
             if (sRisk.overdue > 0 || sRisk.quality > 0) {
@@ -4251,33 +4921,41 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   }
                 }}
                 data-sub-style-card={sg.key}
-                title={`点击选中该款（${sg.label}），在下方直接联动查看颜色与尺码明细；右键展开快捷操作菜单`}
+                title={tf(
+                  '点击选中该款（{style}），在下方直接联动查看颜色与尺码明细；右键展开快捷操作菜单',
+                  'Click to view colors & sizes for {style} below; right-click for actions',
+                  { style: displaySubStyle },
+                )}
               >
                 <div className="mini-style-card-header">
                   <DeliveryThumbImage
                     src={sImg}
-                    alt={sg.label}
+                    alt={displaySubStyle}
                     className="mini-style-thumb"
-                    previewTitle={`${sg.label} · ${sCategories[0] || '常规'}`}
-                    fallbackText="无图"
-                    fallbackTitle={`${sg.label} · 暂无商品图`}
+                    previewTitle={`${displaySubStyle} · ${subCatLabel}`}
+                    fallbackText={t('无图', 'No Img')}
+                    fallbackTitle={`${displaySubStyle} · ${t('暂无商品图', 'No Image')}`}
                     eager={idx < 8}
                     rootMargin="600px 0px"
                     preview={thumbPreviewActions}
                   />
                   <div className="mini-style-info">
                     <div className="mini-style-title-row">
-                      <div className="mini-style-title mono" title={sg.label}>
-                        {sg.label}
+                      <div className="mini-style-title mono" title={displaySubStyle}>
+                        {displaySubStyle}
                       </div>
                       <div className="mini-style-title-badges">
-                        {isSelected && <span className="dt-badge accent">展开中</span>}
+                        {isSelected && (
+                          <span className="dt-badge accent">{t('展开中', 'Open')}</span>
+                        )}
                         {renderRiskBadges(sRisk, sg.summary.rowCount, 1)}
                       </div>
                     </div>
                     <div className="mini-style-meta">
-                      <span className="dt-badge">{sCategories[0] || '常规'}</span>
-                      <span className="dt-badge">{sColors.length} 色</span>
+                      <span className="dt-badge">{subCatLabel}</span>
+                      <span className="dt-badge">
+                        {tf('{count} 色', '{count} colors', { count: sColors.length })}
+                      </span>
                       <span className="dt-badge">{sSummary.skuCount} SKU</span>
                     </div>
                   </div>
@@ -4295,7 +4973,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
                 <MiniCardNetMetrics
                   summary={sSummary}
-                  traceTitle={`${sg.label} · 生产待分配与占用扣减溯源`}
+                  traceTitle={tf(
+                    '{style} · 生产待分配与占用扣减溯源',
+                    '{style} · Prod Awaiting & Deduction Trace',
+                    { style: displaySubStyle },
+                  )}
                   variant="mini"
                 />
               </div>
@@ -4311,16 +4993,23 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     styleLayout: 'rail' | 'grid',
     styleCount: number,
   ) => (
-    <div className="sub-style-layout-toggle" role="group" aria-label="款式卡片展示模式">
+    <div
+      className="sub-style-layout-toggle"
+      role="group"
+      aria-label={t('款式卡片展示模式', 'Style Card Layout Mode')}
+    >
       <button
         type="button"
         className={`layout-pill-btn ${styleLayout === 'rail' ? 'is-active' : ''}`}
         onClick={() =>
           setSubStyleLayoutMap((prev) => ({ ...prev, [parentKey]: 'rail' }))
         }
-        title="单行横向导轨，下方明细紧跟其后无需大距离滚动"
+        title={t(
+          '单行横向导轨，下方明细紧跟其后无需大距离滚动',
+          'Single horizontal rail keeping details immediately visible below',
+        )}
       >
-        单行导轨（推荐）
+        {t('单行导轨（推荐）', 'Single Rail (Rec)')}
       </button>
       <button
         type="button"
@@ -4328,9 +5017,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         onClick={() =>
           setSubStyleLayoutMap((prev) => ({ ...prev, [parentKey]: 'grid' }))
         }
-        title="多行网格平铺展示全部款式"
+        title={t('多行网格平铺展示全部款式', 'Multi-row grid showing all styles')}
       >
-        网格平铺 ({styleCount}款)
+        {tf('网格平铺 ({count}款)', 'Grid ({count})', { count: styleCount })}
       </button>
     </div>
   );
@@ -4349,12 +5038,24 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       <div className="spu-expanded-detail-section dt-pr-expanded-section" data-pr-expanded={g.key}>
         <div className="expanded-section-header">
           <div className="expanded-section-title">
-            <span>{g.label} · 全量明细</span>
-            <span className="dt-badge accent">{stylesInPr.length} 个鞋款</span>
-            <span className="dt-badge">{baseGroup.rows.length} 条记录</span>
+            <span>
+              {tf('{label} · 全量明细', '{label} · Full Details', {
+                label: translateDtDynamic(g.label, locale),
+              })}
+            </span>
+            <span className="dt-badge accent">
+              {tf('{count} 个鞋款', '{count} styles', { count: stylesInPr.length })}
+            </span>
+            <span className="dt-badge">
+              {tf('{count} 条记录', '{count} rows', { count: baseGroup.rows.length })}
+            </span>
             {baseGroup.rows.length !== g.summary.rowCount && (
               <span className="dt-badge blue">
-                全量展开（已穿透筛选，当前风险匹配 {g.summary.rowCount} 条）
+                {tf(
+                  '全量展开（已穿透筛选，当前风险匹配 {count} 条）',
+                  'Full Expand ({count} matching current topic/risk filter)',
+                  { count: g.summary.rowCount },
+                )}
               </span>
             )}
           </div>
@@ -4366,7 +5067,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className="mini-btn"
               onClick={(e) => handleToggleExpand(g.key, e.currentTarget)}
             >
-              收起明细
+              {t('收起明细', 'Collapse')}
             </button>
           </div>
         </div>
@@ -4381,7 +5082,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             )}
           </>
         ) : (
-          <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>该 PR 下无鞋款记录</div>
+          <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>
+            {t('该 PR 下无鞋款记录', 'No styles under this PR')}
+          </div>
         )}
       </div>
     );
@@ -4411,18 +5114,35 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       >
         <div className="expanded-section-header">
           <div className="expanded-section-title">
-            <span>{g.label} · 全量明细</span>
-            <span className="dt-badge accent">
-              {stylesInFactory.length} 款 · {prsInFactory.length} PR
+            <span>
+              {tf('{label} · 全量明细', '{label} · Full Details', {
+                label: translateDtDynamic(g.label, locale),
+              })}
             </span>
-            <span className="dt-badge">{baseGroup.rows.length} 条记录</span>
+            <span className="dt-badge accent">
+              {tf('{styles} 款 · {prs} PR', '{styles} styles · {prs} PRs', {
+                styles: stylesInFactory.length,
+                prs: prsInFactory.length,
+              })}
+            </span>
+            <span className="dt-badge">
+              {tf('{count} 条记录', '{count} rows', { count: baseGroup.rows.length })}
+            </span>
             {baseGroup.rows.length !== g.summary.rowCount && (
               <span className="dt-badge blue">
-                全量展开（已穿透筛选，当前风险匹配 {g.summary.rowCount} 条）
+                {tf(
+                  '全量展开（已穿透筛选，当前风险匹配 {count} 条）',
+                  'Full Expand ({count} matching current topic/risk filter)',
+                  { count: g.summary.rowCount },
+                )}
               </span>
             )}
           </div>
-          <div className="factory-submode-tabs" role="tablist" aria-label="工厂展开模式切换">
+          <div
+            className="factory-submode-tabs"
+            role="tablist"
+            aria-label={t('工厂展开模式切换', 'Plant Expand View Mode')}
+          >
             <button
               type="button"
               role="tab"
@@ -4430,7 +5150,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className={`mini-btn ${subMode === 'style' ? 'is-active' : ''}`}
               onClick={() => handleToggleFactorySubMode(g.key, 'style')}
             >
-              按款卡片聚合 ({stylesInFactory.length}款)
+              {tf('按款卡片聚合 ({count}款)', 'By Style ({count})', {
+                count: stylesInFactory.length,
+              })}
             </button>
             <button
               type="button"
@@ -4439,7 +5161,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className={`mini-btn ${subMode === 'pr' ? 'is-active' : ''}`}
               onClick={() => handleToggleFactorySubMode(g.key, 'pr')}
             >
-              按 PR 订单查看 ({prsInFactory.length}张)
+              {tf('按 PR 订单查看 ({count}张)', 'By PR Order ({count})', {
+                count: prsInFactory.length,
+              })}
             </button>
           </div>
           <div className="spu-v2-card-actions">
@@ -4451,7 +5175,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className="mini-btn"
               onClick={(e) => handleToggleExpand(g.key, e.currentTarget)}
             >
-              收起明细
+              {t('收起明细', 'Collapse')}
             </button>
           </div>
         </div>
@@ -4467,12 +5191,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               )}
             </>
           ) : (
-            <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>该工厂下暂无鞋款记录</div>
+            <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>
+              {t('该工厂下暂无鞋款记录', 'No styles under this plant')}
+            </div>
           )
         ) : prsInFactory.length > 0 ? (
           <>
             <div className="sub-pr-rail-container">
-              <div className="sub-pr-cards-grid is-rail" role="list" aria-label="工厂PR订单列表">
+              <div
+                className="sub-pr-cards-grid is-rail"
+                role="list"
+                aria-label={t('工厂PR订单列表', 'Plant PR Orders')}
+              >
                 {prsInFactory.map((pg) => {
                   const isSelected = pg.key === activePrGroup?.key;
                   const pgSummary = pg.summary;
@@ -4481,10 +5211,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
                   const poText =
                     allPos.length === 0
-                      ? '无PO'
+                      ? t('无PO', 'No PO')
                       : allPos.length <= 2
-                        ? `PO: ${allPos.join('、')}`
-                        : `PO: ${allPos.slice(0, 2).join('、')} 等共 ${allPos.length} 张 PO`;
+                        ? `PO: ${allPos.join(listSep)}`
+                        : tf(
+                            'PO: {first} 等共 {total} 张 PO',
+                            'PO: {first} + {total} POs',
+                            { first: allPos.slice(0, 2).join(listSep), total: allPos.length },
+                          );
 
                   const pgRecvNet = pgSummary.receiveProgressNet;
 
@@ -4505,14 +5239,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         }
                       }}
                       data-sub-pr-card={pg.key}
-                      title={`点击查看 PR（${pg.label}）包含鞋款`}
+                      title={tf('点击查看 PR（{pr}）包含鞋款', 'Click to view styles in PR {pr}', {
+                        pr: pg.label,
+                      })}
                     >
                       <div className="mini-pr-header">
                         <div className="mono mini-pr-code" title={pg.label}>
-                          {pg.label}
+                          {translateDtDynamic(pg.label, locale)}
                         </div>
                         <div className="mini-style-title-badges">
-                          {isSelected && <span className="dt-badge accent">选中单</span>}
+                          {isSelected && (
+                            <span className="dt-badge accent">{t('选中单', 'Selected')}</span>
+                          )}
                           {renderRiskBadges(getGroupRiskCount(pg.rows), pg.summary.rowCount, 1)}
                         </div>
                       </div>
@@ -4520,11 +5258,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         className="mini-pr-sub"
                         title={
                           allPos.length > 2
-                            ? `关联 PO 全量清单（共 ${allPos.length} 张）：\n${allPos.join('\n')}`
+                            ? `${tf('关联 PO 全量清单（共 {count} 张）：', 'Linked POs ({count}):', {
+                                count: allPos.length,
+                              })}\n${allPos.join('\n')}`
                             : undefined
                         }
                       >
-                        {poText} · {pgStyles.length} 款 · {pgSummary.skuCount} SKU
+                        {poText} · {tf('{count} 款', '{count} styles', { count: pgStyles.length })} ·{' '}
+                        {pgSummary.skuCount} SKU
                       </div>
 
                       {/* 单行分段全链路进度条 */}
@@ -4539,7 +5280,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
                       <MiniCardNetMetrics
                         summary={pgSummary}
-                        traceTitle={`${pg.label} · 生产待分配与占用扣减溯源`}
+                        traceTitle={tf(
+                          '{pr} · 生产待分配与占用扣减溯源',
+                          '{pr} · Prod Awaiting & Deduction Trace',
+                          { pr: pg.label },
+                        )}
                         variant="mini"
                       />
                     </div>
@@ -4554,7 +5299,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             )}
           </>
         ) : (
-          <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>该工厂下暂无 PR 订单记录</div>
+          <div style={{ padding: 16, color: 'var(--dt-ink-2)' }}>
+            {t('该工厂下暂无 PR 订单记录', 'No PR orders under this plant')}
+          </div>
         )}
       </div>
     );
@@ -4565,7 +5312,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     kind: DeliveryTrackingViewKey,
   ) => {
     const titleLabel =
-      kind === 'factory' ? '归并工厂（含原厂名）' : kind === 'pr' ? 'PR / PO 分组' : '鞋款';
+      kind === 'factory'
+        ? t('归并工厂（含原厂名）', 'Merged Plant (w/ Raw Name)')
+        : kind === 'pr'
+          ? t('PR / PO 分组', 'PR / PO Group')
+          : t('鞋款', 'Style');
 
     return (
       <div className="table-wrap">
@@ -4573,14 +5324,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           <thead>
             <tr>
               <th className="dt-col-primary">{titleLabel}</th>
-              <th className="dt-col-scale">分类 / 规模</th>
-              <th className="dt-col-purchase">下单总数</th>
-              <th className="dt-col-passed">生产中</th>
-              <th className="dt-col-received">收货进度</th>
-              <th className="dt-col-balance">生产待分配 / 状态</th>
-              <th className="dt-col-risk">日期风险与交期</th>
-              <th className="dt-col-material">齐料 / 异常事件</th>
-              <th className="dt-col-actions">操作</th>
+              <th className="dt-col-scale">{t('分类 / 规模', 'Category / Scale')}</th>
+              <th className="dt-col-purchase">{t('下单总数', 'Ordered Qty')}</th>
+              <th className="dt-col-passed">{t('生产中', 'In Production')}</th>
+              <th className="dt-col-received">{t('收货进度', 'Recv Progress')}</th>
+              <th className="dt-col-balance">{t('生产待分配 / 状态', 'Prod Awaiting / Status')}</th>
+              <th className="dt-col-risk">{t('日期风险与交期', 'Date Risk & Lead')}</th>
+              <th className="dt-col-material">{t('齐料 / 异常事件', 'Material / Events')}</th>
+              <th className="dt-col-actions">{t('操作', 'Action')}</th>
             </tr>
           </thead>
           <tbody>
@@ -4589,14 +5340,19 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 <td colSpan={9} style={{ textAlign: 'center', padding: 20 }}>
                   {isLoadingPipeline
                     ? renderLoadingSkeleton()
-                    : renderEmptyContent('当前筛选下无匹配记录，可点击顶部「重置」恢复全量范围。')}
+                    : renderEmptyContent(
+                        t(
+                          '当前筛选下无匹配记录，可点击顶部「重置」恢复全量范围。',
+                          'No matching records found. Click "Reset Filters" above to restore.',
+                        ),
+                      )}
                 </td>
               </tr>
             ) : (
               groups.map((g, rowIndex) => {
                 const metrics =
                   tableRowMetricsMap.get(g.key) ??
-                  computeGroupRowMetrics(g, kind, styleImages);
+                  computeGroupRowMetrics(g, kind, styleImages, locale);
                 const s = metrics.s;
                 const isOpen = expandedSet.has(g.key);
                 const rowRecvBreakdown: DeductionReceiveBreakdown = {
@@ -4606,6 +5362,16 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   ratio: metrics.rowRecvNet.ratio,
                   over100: metrics.rowRecvNet.over100,
                 };
+                const displayGroupLabel = translateDtDynamic(g.label, locale);
+                const displaySourceFactories = metrics.sourceFactories.map((f) =>
+                  translateDtDynamic(f, locale),
+                );
+                const displayRawFactories = metrics.factories.map((f) =>
+                  translateDtDynamic(f, locale),
+                );
+                const displayTableColors = g.tableColors.map((c) =>
+                  translateDtDynamic(c, locale),
+                );
 
                 return (
                   <Fragment key={g.key}>
@@ -4621,214 +5387,111 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                       >
                         <div className="dt-row-title-with-thumb">
                           {metrics.rowStyleImg && (
-                            <div
-                              className="dt-row-style-thumb"
-                              {...buildImagePreviewHandlers(metrics.rowStyleImg, g.label, true)}
-                            >
-                              <SpuCardImage
-                                src={metrics.rowStyleImg}
-                                alt={g.label}
-                                size="thumb"
-                                eager={rowIndex < 6}
-                                rootMargin="600px 0px"
-                              />
-                            </div>
-                          )}
-                          <div>
-                            <div className="row-title mono">
-                              {kind === 'style' ? (
-                                <CopyableCode
-                                  code={g.label}
-                                  label="款号"
-                                  className="spu-code-copy-btn"
-                                  textClassName="mono"
-                                  inline
+                              <div
+                                className="dt-row-style-thumb"
+                                {...buildImagePreviewHandlers(metrics.rowStyleImg, displayGroupLabel, true)}
+                              >
+                                <SpuCardImage
+                                  src={metrics.rowStyleImg}
+                                  alt={displayGroupLabel}
+                                  size="thumb"
+                                  eager={rowIndex < 6}
+                                  rootMargin="600px 0px"
                                 />
-                              ) : kind === 'pr' ? (
-                                <CopyableCode
-                                  code={g.label}
-                                  label="PR单号"
-                                  className="dt-cell-code-copyable"
-                                  textClassName="mono"
-                                  inline
-                                />
-                              ) : (
-                                g.label
-                              )}
-                            </div>
-                            <div
-                              className="row-sub dt-ellipsis-sub"
-                              title={
-                                kind === 'factory'
-                                  ? `原厂名：${metrics.sourceFactories.join('、')}`
-                                  : kind === 'pr'
-                                    ? `工厂：${metrics.factories.join('、') || '未知工厂'} · PO：${metrics.allPos.join('、') || '无PO'}`
-                                    : `工厂：${metrics.factories.join('、') || '未知工厂'} · 颜色：${g.tableColors.join('、')}`
-                              }
-                            >
-                              {kind === 'factory' ? (
-                                `原厂名：${metrics.sourceFactories.join('、')}`
-                              ) : kind === 'pr' ? (
-                                <span>工厂：{metrics.factorySummaryText}</span>
-                              ) : (
-                                `工厂：${metrics.factorySummaryText} · 颜色：${g.tableColors.join('、')}`
-                              )}
+                              </div>
+                            )}
+                            <div>
+                              <div className="row-title mono">
+                                {kind === 'style' ? (
+                                  <CopyableCode
+                                    code={g.label}
+                                    label={t('款号', 'Style')}
+                                    className="spu-code-copy-btn"
+                                    textClassName="mono"
+                                    inline
+                                  />
+                                ) : kind === 'pr' ? (
+                                  <CopyableCode
+                                    code={g.label}
+                                    label={t('PR单号', 'PR #')}
+                                    className="dt-cell-code-copyable"
+                                    textClassName="mono"
+                                    inline
+                                  />
+                                ) : (
+                                  displayGroupLabel
+                                )}
+                              </div>
+                              <div
+                                className="row-sub dt-ellipsis-sub"
+                                title={
+                                  kind === 'factory'
+                                    ? tf('原厂名：{names}', 'Raw Names: {names}', {
+                                        names: displaySourceFactories.join(listSep),
+                                      })
+                                    : kind === 'pr'
+                                      ? tf('工厂：{factories} · PO：{pos}', 'Plant: {factories} · PO: {pos}', {
+                                          factories:
+                                            displayRawFactories.join(listSep) ||
+                                            t('未知工厂', 'Unknown Plant'),
+                                          pos: metrics.allPos.join(listSep) || t('无PO', 'No PO'),
+                                        })
+                                      : tf('工厂：{factories} · 颜色：{colors}', 'Plant: {factories} · Colors: {colors}', {
+                                          factories:
+                                            displayRawFactories.join(listSep) ||
+                                            t('未知工厂', 'Unknown Plant'),
+                                          colors: displayTableColors.join(listSep),
+                                        })
+                                }
+                              >
+                                {kind === 'factory' ? (
+                                  tf('原厂名：{names}', 'Raw: {names}', {
+                                    names: displaySourceFactories.join(listSep),
+                                  })
+                                ) : kind === 'pr' ? (
+                                  <span>
+                                    {t('工厂：', 'Plant: ')}
+                                    {metrics.factorySummaryText}
+                                  </span>
+                                ) : (
+                                  `${t('工厂：', 'Plant: ')}${metrics.factorySummaryText} · ${t('颜色：', 'Colors: ')}${displayTableColors.join(listSep)}`
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        {kind === 'pr' && (
-                          <div className="pr-context">
-                            <Tooltip delayDuration={280} disableHoverableContent>
-                              <TooltipTrigger asChild>
-                                <span
-                                  className="dt-badge dt-factory-more is-clickable"
-                                  data-testid="dt-factory-count"
-                                  data-title={`全部工厂采购与待分配进度（共 ${metrics.prFactoryDist.length} 家）：${metrics.prFactoryDist.map((f) => f.label).join('、')}`}
-                                  aria-label={`全部工厂采购与待分配进度（共 ${metrics.prFactoryDist.length} 家）：${metrics.prFactoryDist.map((f) => f.label).join('、')}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onMouseEnter={() => clearImageHover()}
-                                >
-                                  工厂 {metrics.prFactoryDist.length}
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent
-                                side="top"
-                                align="start"
-                                sideOffset={6}
-                                showArrow={false}
-                                className="delivery-tracking-page dt-factory-popover"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="dt-factory-popover-header">
-                                  <span>全部工厂采购与待分配进度</span>
-                                  <span className="dt-factory-popover-count">
-                                    共 {metrics.prFactoryDist.length} 家
-                                  </span>
-                                </div>
-                                <div className="dt-factory-popover-list">
-                                  {metrics.prFactoryDist.map((f) => {
-                                    const pSum = f.summary.quantities.purchase.sum ?? 0;
-                                    const prodAwaitSum =
-                                      f.summary.netQuantities.productionAwaiting.sum ?? 0;
-                                    const deductedSum =
-                                      f.summary.netQuantities.deductedOccupiedKnownSum;
-                                    const awaitPct =
-                                      pSum > 0
-                                        ? Math.max(
-                                            0,
-                                            Math.min(100, Math.round((prodAwaitSum / pSum) * 100)),
-                                          )
-                                        : 0;
-                                    return (
-                                      <div key={f.key} className="dt-factory-popover-item">
-                                        <div className="dt-factory-item-top">
-                                          <span className="dt-factory-name">{f.label}</span>
-                                          <span className="dt-factory-nums mono">
-                                            采 {formatDeliveryTrackingInt(pSum)} / 待分配{' '}
-                                            {formatDeliveryTrackingInt(prodAwaitSum)}
-                                            {deductedSum > 0
-                                              ? ` (扣${formatDeliveryTrackingInt(deductedSum)})`
-                                              : ''}
-                                            <span
-                                              className="dt-factory-pct"
-                                              style={{ color: 'var(--dt-blue)' }}
-                                            >
-                                              {awaitPct}%
-                                            </span>
-                                          </span>
-                                        </div>
-                                        <div className="dt-inline-track">
-                                          <div
-                                            className="dt-inline-bar recv-bar"
-                                            style={{ width: `${awaitPct}%` }}
-                                          />
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                            <Tooltip delayDuration={280} disableHoverableContent>
-                              <TooltipTrigger asChild>
-                                <span
-                                  className="dt-badge dt-factory-more is-clickable"
-                                  data-testid="dt-po-count"
-                                  data-title={`全部 PO（共 ${metrics.poDist.length} 张）`}
-                                  aria-label={`全部 PO 采购明细（共 ${metrics.poDist.length} 张）`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onMouseEnter={() => clearImageHover()}
-                                >
-                                  PO {metrics.poDist.length}
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent
-                                side="top"
-                                align="start"
-                                sideOffset={6}
-                                showArrow={false}
-                                className="delivery-tracking-page dt-factory-popover dt-po-dist-popover"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="dt-factory-popover-header">
-                                  <span>全部 PO 采购明细</span>
-                                  <span className="dt-factory-popover-count">
-                                    共 {metrics.poDist.length} 张
-                                  </span>
-                                </div>
-                                <div className="dt-factory-popover-list">
-                                  {metrics.poDist.map((p) => (
-                                    <div key={p.po} className="dt-factory-popover-item">
-                                      <div className="dt-factory-item-top">
-                                        <span className="dt-factory-name mono">{p.po}</span>
-                                        <span className="dt-factory-nums mono">
-                                          采 {formatDeliveryTrackingInt(p.purchase)} · {p.rows} 行
-                                        </span>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                            {metrics.prStatusDist.slice(0, 2).map(([st, cnt]) => (
-                              <Tooltip key={st}>
+                          {kind === 'pr' && (
+                            <div className="pr-context">
+                              <Tooltip delayDuration={280} disableHoverableContent>
                                 <TooltipTrigger asChild>
                                   <span
-                                    className="dt-badge blue dt-status-badge"
-                                    data-testid="dt-status-badge"
-                                    aria-label={`${st} ${cnt} · 全部生产状态（共 ${metrics.prStatusDist.length} 项）`}
-                                    onMouseEnter={() => clearImageHover()}
-                                  >
-                                    {st} {cnt}
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent
-                                  side="top"
-                                  align="start"
-                                  sideOffset={6}
-                                  showArrow={false}
-                                  className="delivery-tracking-page dt-factory-popover"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <PrStatusDistPopoverContent
-                                    statusDist={metrics.prStatusDist}
-                                    totalRows={metrics.prStatusTotalRows}
-                                  />
-                                </TooltipContent>
-                              </Tooltip>
-                            ))}
-                            {metrics.prStatusDist.length > 2 && (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <span
-                                    className="dt-badge blue is-clickable"
-                                    data-testid="dt-status-more"
-                                    title={`全部生产状态（共 ${metrics.prStatusDist.length} 项）`}
-                                    aria-label={`全部生产状态（共 ${metrics.prStatusDist.length} 项）`}
+                                    className="dt-badge dt-factory-more is-clickable"
+                                    data-testid="dt-factory-count"
+                                    data-title={tf(
+                                      '全部工厂采购与待分配进度（共 {count} 家）：{names}',
+                                      'All Plant Order & Awaiting Progress ({count}): {names}',
+                                      {
+                                        count: metrics.prFactoryDist.length,
+                                        names: metrics.prFactoryDist
+                                          .map((f) => translateDtDynamic(f.label, locale))
+                                          .join(listSep),
+                                      },
+                                    )}
+                                    aria-label={tf(
+                                      '全部工厂采购与待分配进度（共 {count} 家）：{names}',
+                                      'All Plant Order & Awaiting Progress ({count}): {names}',
+                                      {
+                                        count: metrics.prFactoryDist.length,
+                                        names: metrics.prFactoryDist
+                                          .map((f) => translateDtDynamic(f.label, locale))
+                                          .join(listSep),
+                                      },
+                                    )}
                                     onClick={(e) => e.stopPropagation()}
                                     onMouseEnter={() => clearImageHover()}
                                   >
-                                    +{metrics.prStatusDist.length - 2} 状态
+                                    {tf('工厂 {count}', 'Plants {count}', {
+                                      count: metrics.prFactoryDist.length,
+                                    })}
                                   </span>
                                 </TooltipTrigger>
                                 <TooltipContent
@@ -4839,328 +5502,593 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                   className="delivery-tracking-page dt-factory-popover"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <PrStatusDistPopoverContent
-                                    statusDist={metrics.prStatusDist}
-                                    totalRows={metrics.prStatusTotalRows}
-                                  />
+                                  <div className="dt-factory-popover-header">
+                                    <span>
+                                      {t(
+                                        '全部工厂采购与待分配进度',
+                                        'Plant Order & Awaiting Progress',
+                                      )}
+                                    </span>
+                                    <span className="dt-factory-popover-count">
+                                      {tf('共 {count} 家', '{count} plants', {
+                                        count: metrics.prFactoryDist.length,
+                                      })}
+                                    </span>
+                                  </div>
+                                  <div className="dt-factory-popover-list">
+                                    {metrics.prFactoryDist.map((f) => {
+                                      const pSum = f.summary.quantities.purchase.sum ?? 0;
+                                      const prodAwaitSum =
+                                        f.summary.netQuantities.productionAwaiting.sum ?? 0;
+                                      const deductedSum =
+                                        f.summary.netQuantities.deductedOccupiedKnownSum;
+                                      const awaitPct =
+                                        pSum > 0
+                                          ? Math.max(
+                                              0,
+                                              Math.min(100, Math.round((prodAwaitSum / pSum) * 100)),
+                                            )
+                                          : 0;
+                                      return (
+                                        <div key={f.key} className="dt-factory-popover-item">
+                                          <div className="dt-factory-item-top">
+                                            <span className="dt-factory-name">
+                                              {translateDtDynamic(f.label, locale)}
+                                            </span>
+                                            <span className="dt-factory-nums mono">
+                                              {tf('采 {pur} / 待分配 {awaitQty}', 'Ord {pur} / Await {awaitQty}', {
+                                                pur: fmtDtInt(pSum, locale),
+                                                awaitQty: fmtDtInt(prodAwaitSum, locale),
+                                              })}
+                                              {deductedSum > 0
+                                                ? tf(' (扣{val})', ' (Ded {val})', {
+                                                    val: fmtDtInt(deductedSum, locale),
+                                                  })
+                                                : ''}
+                                              <span
+                                                className="dt-factory-pct"
+                                                style={{ color: 'var(--dt-blue)' }}
+                                              >
+                                                {awaitPct}%
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div className="dt-inline-track">
+                                            <div
+                                              className="dt-inline-bar recv-bar"
+                                              style={{ width: `${awaitPct}%` }}
+                                            />
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
                                 </TooltipContent>
                               </Tooltip>
+                              <Tooltip delayDuration={280} disableHoverableContent>
+                                <TooltipTrigger asChild>
+                                  <span
+                                    className="dt-badge dt-factory-more is-clickable"
+                                    data-testid="dt-po-count"
+                                    data-title={tf('全部 PO（共 {count} 张）', 'All POs ({count})', {
+                                      count: metrics.poDist.length,
+                                    })}
+                                    aria-label={tf(
+                                      '全部 PO 采购明细（共 {count} 张）',
+                                      'All PO Details ({count})',
+                                      { count: metrics.poDist.length },
+                                    )}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onMouseEnter={() => clearImageHover()}
+                                  >
+                                    PO {metrics.poDist.length}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                  side="top"
+                                  align="start"
+                                  sideOffset={6}
+                                  showArrow={false}
+                                  className="delivery-tracking-page dt-factory-popover dt-po-dist-popover"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div className="dt-factory-popover-header">
+                                    <span>{t('全部 PO 采购明细', 'All PO Purchase Details')}</span>
+                                    <span className="dt-factory-popover-count">
+                                      {tf('共 {count} 张', '{count} POs', {
+                                        count: metrics.poDist.length,
+                                      })}
+                                    </span>
+                                  </div>
+                                  <div className="dt-factory-popover-list">
+                                    {metrics.poDist.map((p) => (
+                                      <div key={p.po} className="dt-factory-popover-item">
+                                        <div className="dt-factory-item-top">
+                                          <span className="dt-factory-name mono">{p.po}</span>
+                                          <span className="dt-factory-nums mono">
+                                            {tf('采 {pur} · {rows} 行', 'Ord {pur} · {rows} rows', {
+                                              pur: fmtDtInt(p.purchase, locale),
+                                              rows: p.rows,
+                                            })}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
+                              {metrics.prStatusDist.slice(0, 2).map(([st, cnt]) => {
+                                const stLabel = translateDtDynamic(st, locale);
+                                return (
+                                  <Tooltip key={st}>
+                                    <TooltipTrigger asChild>
+                                      <span
+                                        className="dt-badge blue dt-status-badge"
+                                        data-testid="dt-status-badge"
+                                        aria-label={tf(
+                                          '{st} {cnt} · 全部生产状态（共 {count} 项）',
+                                          '{st} {cnt} · All production statuses ({count})',
+                                          { st: stLabel, cnt, count: metrics.prStatusDist.length },
+                                        )}
+                                        onMouseEnter={() => clearImageHover()}
+                                      >
+                                        {stLabel} {cnt}
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      align="start"
+                                      sideOffset={6}
+                                      showArrow={false}
+                                      className="delivery-tracking-page dt-factory-popover"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <PrStatusDistPopoverContent
+                                        statusDist={metrics.prStatusDist}
+                                        totalRows={metrics.prStatusTotalRows}
+                                      />
+                                    </TooltipContent>
+                                  </Tooltip>
+                                );
+                              })}
+                              {metrics.prStatusDist.length > 2 && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span
+                                      className="dt-badge blue is-clickable"
+                                      data-testid="dt-status-more"
+                                      title={tf(
+                                        '全部生产状态（共 {count} 项）',
+                                        'All production statuses ({count})',
+                                        { count: metrics.prStatusDist.length },
+                                      )}
+                                      aria-label={tf(
+                                        '全部生产状态（共 {count} 项）',
+                                        'All production statuses ({count})',
+                                        { count: metrics.prStatusDist.length },
+                                      )}
+                                      onClick={(e) => e.stopPropagation()}
+                                      onMouseEnter={() => clearImageHover()}
+                                    >
+                                      {tf('+{count} 状态', '+{count} status', {
+                                        count: metrics.prStatusDist.length - 2,
+                                      })}
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent
+                                    side="top"
+                                    align="start"
+                                    sideOffset={6}
+                                    showArrow={false}
+                                    className="delivery-tracking-page dt-factory-popover"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <PrStatusDistPopoverContent
+                                      statusDist={metrics.prStatusDist}
+                                      totalRows={metrics.prStatusTotalRows}
+                                    />
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="dt-col-scale">
+                          <div className="badge-stack">
+                            {metrics.categories.map((cat) => (
+                              <span key={cat} className="dt-badge">
+                                {td(cat)}
+                              </span>
+                            ))}
+                          </div>
+                          <div
+                            className="row-sub mono dt-nowrap-text"
+                            title={tf(
+                              '{prs} PR · {styles} 款 · {skus} SKU · {rows} 行',
+                              '{prs} PR · {styles} sty · {skus} SKU · {rows} rows',
+                              {
+                                prs: s.prCount,
+                                styles: s.styleCount,
+                                skus: s.skuCount,
+                                rows: s.rowCount,
+                              },
+                            )}
+                          >
+                            {tf(
+                              '{prs} PR · {styles} 款 · {skus} SKU · {rows} 行',
+                              '{prs} PR · {styles} sty · {skus} SKU · {rows} r',
+                              {
+                                prs: s.prCount,
+                                styles: s.styleCount,
+                                skus: s.skuCount,
+                                rows: s.rowCount,
+                              },
                             )}
                           </div>
-                        )}
-                      </td>
-                      <td className="dt-col-scale">
-                        <div className="badge-stack">
-                          {metrics.categories.map((cat) => (
-                            <span key={cat} className="dt-badge">
-                              {cat}
-                            </span>
-                          ))}
-                        </div>
-                        <div
-                          className="row-sub mono dt-nowrap-text"
-                          title={`${s.prCount} PR · ${s.styleCount} 款 · ${s.skuCount} SKU · ${s.rowCount} 行`}
-                        >
-                          {s.prCount} PR · {s.styleCount} 款 · {s.skuCount} SKU · {s.rowCount} 行
-                        </div>
-                        {kind === 'pr' && (
-                          <div
-                            className="row-sub mono dt-scale-order-date"
-                            title={
-                              metrics.orderRange && metrics.orderRange.min
-                                ? `下单时间：${formatOrderDateRangeText(metrics.orderRange)}${
-                                    metrics.orderRange.missing > 0
-                                      ? `（${metrics.orderRange.count}/${s.rowCount} 行有日期）`
-                                      : ''
-                                  }`
-                                : '下单时间：未提供'
-                            }
+                          {kind === 'pr' && (
+                            <div
+                              className="row-sub mono dt-scale-order-date"
+                              title={
+                                metrics.orderRange && metrics.orderRange.min
+                                  ? `${tf('下单时间：{range}', 'Order Date: {range}', {
+                                      range: formatOrderDateRangeText(metrics.orderRange),
+                                    })}${
+                                      metrics.orderRange.missing > 0
+                                        ? tf('（{dated}/{total} 行有日期）', ' ({dated}/{total} rows dated)', {
+                                            dated: metrics.orderRange.count,
+                                            total: s.rowCount,
+                                          })
+                                        : ''
+                                    }`
+                                  : t('下单时间：未提供', 'Order Date: N/A')
+                              }
+                            >
+                              {t('下单', 'Ord')} {formatOrderDateRangeText(metrics.orderRange)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="mono dt-col-purchase">
+                          <strong>{fmtDtInt(s.quantities.purchase.sum, locale)}</strong>
+                          {s.quantities.purchase.sum !== null ? (
+                            s.quantities.purchase.knownSum !== null &&
+                            s.quantities.purchase.knownSum !== s.quantities.purchase.sum ? (
+                              <div className="row-sub">
+                                {tf('已知合计 {val}', 'Known {val}', {
+                                  val: fmtDtInt(s.quantities.purchase.knownSum, locale),
+                                })}
+                              </div>
+                            ) : null
+                          ) : (
+                            (s.quantities.purchase.knownSum ?? 0) > 0 ? (
+                              <div className="row-sub">
+                                {tf('已知 {val}', 'Known {val}', {
+                                  val: fmtDtInt(s.quantities.purchase.knownSum, locale),
+                                })}
+                              </div>
+                            ) : null
+                          )}
+                        </td>
+                        <td className="mono dt-col-passed">
+                          <DeductionTraceTooltip
+                            title={tf(
+                              '{label} · 生产阶段与扣前原值',
+                              '{label} · Production & Pre-Deduct Raw',
+                              { label: displayGroupLabel },
+                            )}
+                            trace={s.netQuantities.trace}
+                            rawPassRatio={s.passProgress.ratio}
+                            rawRecvRatio={s.receiveProgress.ratio}
+                            receiveBreakdown={rowRecvBreakdown}
                           >
-                            下单 {formatOrderDateRangeText(metrics.orderRange)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="mono dt-col-purchase">
-                        <strong>{formatDeliveryTrackingInt(s.quantities.purchase.sum)}</strong>
-                        {s.quantities.purchase.sum !== null ? (
-                          s.quantities.purchase.knownSum !== null &&
-                          s.quantities.purchase.knownSum !== s.quantities.purchase.sum ? (
-                            <div className="row-sub">
-                              已知合计 {formatDeliveryTrackingInt(s.quantities.purchase.knownSum)}
-                            </div>
-                          ) : null
-                        ) : (
-                          (s.quantities.purchase.knownSum ?? 0) > 0 ? (
-                            <div className="row-sub">
-                              已知 {formatDeliveryTrackingInt(s.quantities.purchase.knownSum)}
-                            </div>
-                          ) : null
-                        )}
-                      </td>
-                      <td className="mono dt-col-passed">
-                        <DeductionTraceTooltip
-                          title={`${g.label} · 生产阶段与扣前原值`}
-                          trace={s.netQuantities.trace}
-                          rawPassRatio={s.passProgress.ratio}
-                          rawRecvRatio={s.receiveProgress.ratio}
-                          receiveBreakdown={rowRecvBreakdown}
-                        >
-                          {s.netQuantities.inProduction.sum === null &&
-                          metrics.rowInProdRatio === null ? (
-                            <div
-                              className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <span className="row-sub mono">待核</span>
-                            </div>
-                          ) : (
-                            <div
-                              className="dt-cell-chart-box dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <div className="dt-cell-chart-head">
-                                <strong>{formatDeliveryTrackingInt(s.netQuantities.inProduction.sum)}</strong>
-                                <span
-                                  className="dt-cell-chart-pct"
-                                  style={{
-                                    color:
-                                      metrics.rowCompletionRatio === null
-                                        ? 'var(--dt-null)'
-                                        : 'var(--dt-good)',
-                                  }}
-                                >
-                                  完成 {formatDeliveryTrackingPct(metrics.rowCompletionRatio)}
-                                </span>
-                              </div>
-                              <span
-                                className="dt-cell-subline dt-cell-subline-spacer mono"
-                                aria-hidden="true"
+                            {s.netQuantities.inProduction.sum === null &&
+                            metrics.rowInProdRatio === null ? (
+                              <div
+                                className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
+                                )}
                               >
-                                &nbsp;
-                              </span>
-                              <NetProgressBar
-                                variant="inline"
-                                tone="good"
-                                ratio={metrics.rowCompletionRatio}
-                              />
-                            </div>
-                          )}
-                        </DeductionTraceTooltip>
-                      </td>
-                      <td className="mono dt-col-received">
-                        <DeductionTraceTooltip
-                          title={`${g.label} · 收货进度 =（收货数 + 待发货数）/ 下单数`}
-                          trace={s.netQuantities.trace}
-                          rawPassRatio={s.passProgress.ratio}
-                          rawRecvRatio={s.receiveProgress.ratio}
-                          receiveBreakdown={rowRecvBreakdown}
-                        >
-                          {metrics.rowRecvNet.ratio === null &&
-                          metrics.rowRecvNet.receivedKnownSum === 0 &&
-                          metrics.rowRecvNet.allocatedToShipKnownSum === 0 ? (
-                            <div
-                              className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <span className="row-sub mono">待核</span>
-                            </div>
-                          ) : (
-                            <div
-                              className="dt-cell-chart-box dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <div className="dt-cell-chart-head">
-                                <strong
-                                  style={{
-                                    color: metrics.rowRecvNet.over100
-                                      ? 'var(--dt-warn)'
-                                      : 'var(--dt-blue)',
-                                  }}
-                                >
-                                  {formatDeliveryTrackingReceiveProgressPct(metrics.rowRecvNet.ratio)}
-                                </strong>
-                                <span
-                                  className="dt-cell-chart-pct"
-                                  style={{
-                                    color: metrics.rowRecvNet.over100
-                                      ? 'var(--dt-warn)'
-                                      : 'var(--dt-ink-2)',
-                                  }}
-                                >
-                                  {metrics.rowRecvNet.over100 ? '超100%' : '收+待发'}
-                                </span>
+                                <span className="row-sub mono">{t('待核', 'Pending')}</span>
                               </div>
-                              <span className="dt-cell-subline mono">
-                                收 {formatDeliveryTrackingInt(metrics.rowRecvNet.receivedKnownSum)} +
-                                待发{' '}
-                                {formatDeliveryTrackingInt(
-                                  metrics.rowRecvNet.allocatedToShipKnownSum,
+                            ) : (
+                              <div
+                                className="dt-cell-chart-box dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
                                 )}
-                              </span>
-                              <NetProgressBar
-                                variant="inline"
-                                tone="blue"
-                                ratio={metrics.rowRecvNet.ratio}
-                                over100={metrics.rowRecvNet.over100}
-                              />
-                            </div>
-                          )}
-                        </DeductionTraceTooltip>
-                      </td>
-                      <td className="mono dt-col-balance">
-                        <DeductionTraceTooltip
-                          title={`${g.label} · 生产待分配与顺延明细`}
-                          trace={s.netQuantities.trace}
-                          rawPassRatio={s.passProgress.ratio}
-                          rawRecvRatio={s.receiveProgress.ratio}
-                          receiveBreakdown={rowRecvBreakdown}
-                        >
-                          {s.netQuantities.productionAwaiting.sum === null ? (
-                            <div
-                              className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <span className="row-sub mono dt-nowrap-text">
-                                待核 · {g.allReceived ? '全部收货' : '生产待分配'}
-                              </span>
-                            </div>
-                          ) : (
-                            <div
-                              className="dt-cell-chart-box dt-deduction-trigger"
-                              data-deduction-summary={formatDeductionSummaryTooltipText(
-                                s.netQuantities.trace,
-                                null,
-                                rowRecvBreakdown,
-                              )}
-                            >
-                              <div className="dt-cell-chart-head">
-                                <span className="dt-cell-head-cluster">
-                                  <strong>{formatDeliveryTrackingInt(s.netQuantities.productionAwaiting.sum)}</strong>
-                                  <span className="dt-status-inline">
-                                    {g.allReceived
-                                      ? '全部收货'
-                                      : '生产待分配'}
-                                  </span>
-                                </span>
-                                <span className="dt-cell-chart-pct" style={{ color: 'var(--dt-warn)' }}>
-                                  待分配 {formatDeliveryTrackingPct(metrics.rowProdAwaitRatio)}
-                                </span>
-                              </div>
-                              <span className="dt-cell-subline mono">
-                                其中合格待分配{' '}
-                                {formatDeliveryTrackingInt(s.netQuantities.passedAwaiting.sum)}
-                                {s.netQuantities.deductedOccupiedKnownSum > 0 && (
-                                  <span className="dt-deduction-inline">
-                                    · 已扣占用{' '}
-                                    {formatDeliveryTrackingInt(
-                                      s.netQuantities.deductedOccupiedKnownSum,
-                                    )}
-                                  </span>
-                                )}
-                              </span>
-                              <div className="dt-inline-track dt-awaiting-stacked-track">
-                                <div
-                                  className="dt-inline-bar transit-bar"
-                                  style={{
-                                    width: `${Math.max(
-                                      metrics.rowProdAwaitBarPct,
-                                      metrics.rowPassedAwaitBarPct,
-                                    )}%`,
-                                  }}
-                                />
-                                {metrics.rowPassedAwaitBarPct > 0 && (
-                                  <div
-                                    className="dt-inline-bar pass-bar dt-awaiting-passed-overlay"
+                              >
+                                <div className="dt-cell-chart-head">
+                                  <strong>
+                                    {fmtDtInt(s.netQuantities.inProduction.sum, locale)}
+                                  </strong>
+                                  <span
+                                    className="dt-cell-chart-pct"
                                     style={{
-                                      width: `${Math.min(
-                                        Math.max(
-                                          metrics.rowProdAwaitBarPct,
-                                          metrics.rowPassedAwaitBarPct,
+                                      color:
+                                        metrics.rowCompletionRatio === null
+                                          ? 'var(--dt-null)'
+                                          : 'var(--dt-good)',
+                                    }}
+                                  >
+                                    {tf('完成 {pct}', 'Done {pct}', {
+                                      pct: fmtDtPct(metrics.rowCompletionRatio, locale),
+                                    })}
+                                  </span>
+                                </div>
+                                <span
+                                  className="dt-cell-subline dt-cell-subline-spacer mono"
+                                  aria-hidden="true"
+                                >
+                                  &nbsp;
+                                </span>
+                                <NetProgressBar
+                                  variant="inline"
+                                  tone="good"
+                                  ratio={metrics.rowCompletionRatio}
+                                />
+                              </div>
+                            )}
+                          </DeductionTraceTooltip>
+                        </td>
+                        <td className="mono dt-col-received">
+                          <DeductionTraceTooltip
+                            title={tf(
+                              '{label} · 收货进度 =（收货数 + 待发货数）/ 下单数',
+                              '{label} · Recv Progress = (Recd + To-Ship) / Ordered',
+                              { label: displayGroupLabel },
+                            )}
+                            trace={s.netQuantities.trace}
+                            rawPassRatio={s.passProgress.ratio}
+                            rawRecvRatio={s.receiveProgress.ratio}
+                            receiveBreakdown={rowRecvBreakdown}
+                          >
+                            {metrics.rowRecvNet.ratio === null &&
+                            metrics.rowRecvNet.receivedKnownSum === 0 &&
+                            metrics.rowRecvNet.allocatedToShipKnownSum === 0 ? (
+                              <div
+                                className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
+                                )}
+                              >
+                                <span className="row-sub mono">{t('待核', 'Pending')}</span>
+                              </div>
+                            ) : (
+                              <div
+                                className="dt-cell-chart-box dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
+                                )}
+                              >
+                                <div className="dt-cell-chart-head">
+                                  <strong
+                                    style={{
+                                      color: metrics.rowRecvNet.over100
+                                        ? 'var(--dt-warn)'
+                                        : 'var(--dt-blue)',
+                                    }}
+                                  >
+                                    {fmtDtRecvPct(metrics.rowRecvNet.ratio, locale)}
+                                  </strong>
+                                  <span
+                                    className="dt-cell-chart-pct"
+                                    style={{
+                                      color: metrics.rowRecvNet.over100
+                                        ? 'var(--dt-warn)'
+                                        : 'var(--dt-ink-2)',
+                                    }}
+                                  >
+                                    {metrics.rowRecvNet.over100
+                                      ? t('超100%', '>100%')
+                                      : t('收+待发', 'Rec+Shp')}
+                                  </span>
+                                </div>
+                                <span className="dt-cell-subline mono">
+                                  {tf('收 {rec} + 待发 {ship}', 'Rec {rec} + Shp {ship}', {
+                                    rec: fmtDtInt(metrics.rowRecvNet.receivedKnownSum, locale),
+                                    ship: fmtDtInt(metrics.rowRecvNet.allocatedToShipKnownSum, locale),
+                                  })}
+                                </span>
+                                <NetProgressBar
+                                  variant="inline"
+                                  tone="blue"
+                                  ratio={metrics.rowRecvNet.ratio}
+                                  over100={metrics.rowRecvNet.over100}
+                                />
+                              </div>
+                            )}
+                          </DeductionTraceTooltip>
+                        </td>
+                        <td className="mono dt-col-balance">
+                          <DeductionTraceTooltip
+                            title={tf(
+                              '{label} · 生产待分配与顺延明细',
+                              '{label} · Prod Awaiting & FIFO Trace',
+                              { label: displayGroupLabel },
+                            )}
+                            trace={s.netQuantities.trace}
+                            rawPassRatio={s.passProgress.ratio}
+                            rawRecvRatio={s.receiveProgress.ratio}
+                            receiveBreakdown={rowRecvBreakdown}
+                          >
+                            {s.netQuantities.productionAwaiting.sum === null ? (
+                              <div
+                                className="dt-cell-chart-box dt-cell-empty dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
+                                )}
+                              >
+                                <span className="row-sub mono dt-nowrap-text">
+                                  {t('待核', 'Pending')} ·{' '}
+                                  {g.allReceived
+                                    ? td('全部收货')
+                                    : t('生产待分配', 'Prod Awaiting')}
+                                </span>
+                              </div>
+                            ) : (
+                              <div
+                                className="dt-cell-chart-box dt-deduction-trigger"
+                                data-deduction-summary={formatDeductionSummaryTooltipText(
+                                  s.netQuantities.trace,
+                                  null,
+                                  rowRecvBreakdown,
+                                  locale,
+                                )}
+                              >
+                                <div className="dt-cell-chart-head">
+                                  <span className="dt-cell-head-cluster">
+                                    <strong>
+                                      {fmtDtInt(s.netQuantities.productionAwaiting.sum, locale)}
+                                    </strong>
+                                    <span className="dt-status-inline">
+                                      {g.allReceived
+                                        ? td('全部收货')
+                                        : t('生产待分配', 'Prod Awaiting')}
+                                    </span>
+                                  </span>
+                                  <span className="dt-cell-chart-pct" style={{ color: 'var(--dt-warn)' }}>
+                                    {tf('待分配 {pct}', 'Await {pct}', {
+                                      pct: fmtDtPct(metrics.rowProdAwaitRatio, locale),
+                                    })}
+                                  </span>
+                                </div>
+                                <span className="dt-cell-subline mono">
+                                  {tf('其中合格待分配 {val}', 'Passed Await {val}', {
+                                    val: fmtDtInt(s.netQuantities.passedAwaiting.sum, locale),
+                                  })}
+                                  {s.netQuantities.deductedOccupiedKnownSum > 0 && (
+                                    <span className="dt-deduction-inline">
+                                      ·{' '}
+                                      {tf('已扣占用 {val}', 'Ded {val}', {
+                                        val: fmtDtInt(
+                                          s.netQuantities.deductedOccupiedKnownSum,
+                                          locale,
                                         ),
+                                      })}
+                                    </span>
+                                  )}
+                                </span>
+                                <div className="dt-inline-track dt-awaiting-stacked-track">
+                                  <div
+                                    className="dt-inline-bar transit-bar"
+                                    style={{
+                                      width: `${Math.max(
+                                        metrics.rowProdAwaitBarPct,
                                         metrics.rowPassedAwaitBarPct,
                                       )}%`,
                                     }}
                                   />
-                                )}
+                                  {metrics.rowPassedAwaitBarPct > 0 && (
+                                    <div
+                                      className="dt-inline-bar pass-bar dt-awaiting-passed-overlay"
+                                      style={{
+                                        width: `${Math.min(
+                                          Math.max(
+                                            metrics.rowProdAwaitBarPct,
+                                            metrics.rowPassedAwaitBarPct,
+                                          ),
+                                          metrics.rowPassedAwaitBarPct,
+                                        )}%`,
+                                      }}
+                                    />
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          )}
-                        </DeductionTraceTooltip>
-                      </td>
-                      <td className="dt-col-risk">
-                        {renderRiskBadges(g.risk, s.rowCount, 2)}
-                        <div
-                          className="row-sub mono dt-nowrap-text"
-                          title={`预估最高 ${formatDayValue(metrics.maxPromiseLeadDays)} · 实际最高 ${formatDayValue(metrics.maxActualLeadDays)}`}
-                        >
-                          {metrics.maxPromiseLeadDays === null && metrics.maxActualLeadDays === null ? (
-                            '—'
-                          ) : metrics.maxActualLeadDays === null ? (
-                            `预估最高 ${formatDayValue(metrics.maxPromiseLeadDays)}`
-                          ) : (
-                            `预估最高 ${formatDayValue(metrics.maxPromiseLeadDays)} · 实际最高 ${formatDayValue(metrics.maxActualLeadDays)}`
-                          )}
-                        </div>
-                      </td>
-                      <td className="dt-col-material">
-                        <div className="dt-cell-chart-box">
-                          <div className="dt-cell-chart-head">
-                            <span className="dt-badge" style={{ padding: '1px 5px', fontSize: 10 }}>
-                              {metrics.mat.rate === null
-                                ? '齐料率 —'
-                                : `齐料率 ${formatDeliveryTrackingPct(metrics.mat.rate)}`}
-                            </span>
-                            <span className="row-sub mono" style={{ margin: 0, fontSize: 10.5 }}>
-                              缺料 {metrics.mat.short}
-                            </span>
-                          </div>
-                          <span className="dt-cell-subline mono">
-                            事件 {metrics.evt.withEvent}/{s.rowCount}
-                          </span>
-                          <div className="dt-inline-track">
-                            <div
-                              className="dt-inline-bar mat-bar"
-                              style={{
-                                width: `${metrics.mat.rate === null ? 0 : metrics.rowMatPct}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="dt-col-actions">
-                        <div className="dt-table-actions">
-                          <button
-                            type="button"
-                            className="mini-btn expand-trigger-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleExpand(g.key, e.currentTarget);
-                            }}
+                            )}
+                          </DeductionTraceTooltip>
+                        </td>
+                        <td className="dt-col-risk">
+                          {renderRiskBadges(g.risk, s.rowCount, 2)}
+                          <div
+                            className="row-sub mono dt-nowrap-text"
+                            title={tf(
+                              '预估最高 {promise} · 实际最高 {actual}',
+                              'Max Promise {promise} · Max Actual {actual}',
+                              {
+                                promise: formatDayValue(metrics.maxPromiseLeadDays, locale),
+                                actual: formatDayValue(metrics.maxActualLeadDays, locale),
+                              },
+                            )}
                           >
-                            {isOpen ? '收起' : '展开'}
-                          </button>
-                        </div>
-                      </td>
+                            {metrics.maxPromiseLeadDays === null && metrics.maxActualLeadDays === null ? (
+                              '—'
+                            ) : metrics.maxActualLeadDays === null ? (
+                              tf('预估最高 {promise}', 'Max Prom {promise}', {
+                                promise: formatDayValue(metrics.maxPromiseLeadDays, locale),
+                              })
+                            ) : (
+                              tf(
+                                '预估最高 {promise} · 实际最高 {actual}',
+                                'Prom {promise} · Act {actual}',
+                                {
+                                  promise: formatDayValue(metrics.maxPromiseLeadDays, locale),
+                                  actual: formatDayValue(metrics.maxActualLeadDays, locale),
+                                },
+                              )
+                            )}
+                          </div>
+                        </td>
+                        <td className="dt-col-material">
+                          <div className="dt-cell-chart-box">
+                            <div className="dt-cell-chart-head">
+                              <span className="dt-badge" style={{ padding: '1px 5px', fontSize: 10 }}>
+                                {metrics.mat.rate === null
+                                  ? t('齐料率 —', 'Mat Rate —')
+                                  : tf('齐料率 {pct}', 'Mat {pct}', {
+                                      pct: fmtDtPct(metrics.mat.rate, locale),
+                                    })}
+                              </span>
+                              <span className="row-sub mono" style={{ margin: 0, fontSize: 10.5 }}>
+                                {tf('缺料 {count}', 'Short {count}', {
+                                  count: metrics.mat.short,
+                                })}
+                              </span>
+                            </div>
+                            <span className="dt-cell-subline mono">
+                              {tf('事件 {events}/{total}', 'Events {events}/{total}', {
+                                events: metrics.evt.withEvent,
+                                total: s.rowCount,
+                              })}
+                            </span>
+                            <div className="dt-inline-track">
+                              <div
+                                className="dt-inline-bar mat-bar"
+                                style={{
+                                  width: `${metrics.mat.rate === null ? 0 : metrics.rowMatPct}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="dt-col-actions">
+                          <div className="dt-table-actions">
+                            <button
+                              type="button"
+                              className="mini-btn expand-trigger-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleExpand(g.key, e.currentTarget);
+                              }}
+                            >
+                              {isOpen ? t('收起', 'Collapse') : t('展开', 'Expand')}
+                            </button>
+                          </div>
+                        </td>
                     </tr>
                     {isOpen && (
                       <tr>
@@ -5199,9 +6127,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         <div className="topic-panel" role="status">
           {remoteTopic?.error ? (
             <button type="button" className="mini-btn" onClick={() => setDetailsRetry((value) => value + 1)}>
-              专题数据读取失败，点击重试
+              {t('专题数据读取失败，点击重试', 'Failed to load topic data, click to retry')}
             </button>
-          ) : '正在读取专题数据…'}
+          ) : (
+            t('正在读取专题数据…', 'Loading topic data…')
+          )}
         </div>
       );
     }
@@ -5223,46 +6153,59 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         unionSummary.netQuantities.passedAwaiting.knownSum;
       const unionDeductedOccupied = unionSummary.netQuantities.deductedOccupiedKnownSum;
       return (
-        <section className="topic-panel" aria-label="日期风险概览">
+        <section className="topic-panel" aria-label={t('日期风险概览', 'Date Risk Overview')}>
           <div className="split-grid">
             <div className="mini-card">
-              <h3>实际结束晚于承诺</h3>
+              <h3>{t('实际结束晚于承诺', 'Actual End Later Than Promise')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {risks.lateActual.rowCount} 行
+                {tf('{count} 行', '{count} rows', { count: risks.lateActual.rowCount })}
               </div>
               <div className="row-sub">
-                最早承诺节点：{risks.lateActual.earliest || '—'}
+                {tf('最早承诺节点：{date}', 'Earliest Promise: {date}', {
+                  date: risks.lateActual.earliest || '—',
+                })}
               </div>
             </div>
             <div className="mini-card">
-              <h3>过承诺日未填实际</h3>
+              <h3>{t('过承诺日未填实际', 'Past Promise w/ No Actual End')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {risks.overdueNoActual.rowCount} 行
+                {tf('{count} 行', '{count} rows', { count: risks.overdueNoActual.rowCount })}
               </div>
               <div className="row-sub">
-                最早风险节点：{risks.overdueNoActual.earliest || '—'}
+                {tf('最早风险节点：{date}', 'Earliest Risk: {date}', {
+                  date: risks.overdueNoActual.earliest || '—',
+                })}
               </div>
             </div>
             <div className="mini-card">
-              <h3>命中明细去重总量（不放大为整单）</h3>
+              <h3>
+                {t('命中明细去重总量（不放大为整单）', 'Matched Rows Total (Deduplicated)')}
+              </h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingInt(unionPurchase)} 双
+                {fmtDtInt(unionPurchase, locale)} {td('双')}
               </div>
               <div className="row-sub">
                 <DeductionTraceTooltip
-                  title="日期风险命中 · 占用扣减明细"
+                  title={t('日期风险命中 · 占用扣减明细', 'Date Risk Hits · Deduction Trace')}
                   trace={unionSummary.netQuantities.trace}
                 >
                   <span
                     className="dt-deduction-trigger"
                     data-deduction-summary={formatDeductionSummaryTooltipText(
                       unionSummary.netQuantities.trace,
+                      undefined,
+                      undefined,
+                      locale,
                     )}
                   >
-                    生产待分配：{formatDeliveryTrackingInt(unionProductionAwaiting)} 双 · 合格待分配：
-                    {formatDeliveryTrackingInt(unionPassedAwaiting)} 双
+                    {tf('生产待分配：{prod} 双 · 合格待分配：{pass} 双', 'Prod Await: {prod} prs · Passed Await: {pass} prs', {
+                      prod: fmtDtInt(unionProductionAwaiting, locale),
+                      pass: fmtDtInt(unionPassedAwaiting, locale),
+                    })}
                     {unionDeductedOccupied > 0
-                      ? ` · 已扣占用 ${formatDeliveryTrackingInt(unionDeductedOccupied)}`
+                      ? ` · ${tf('已扣占用 {val}', 'Deducted {val}', {
+                          val: fmtDtInt(unionDeductedOccupied, locale),
+                        })}`
                       : ''}
                   </span>
                 </DeductionTraceTooltip>
@@ -5283,41 +6226,57 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         hitNetSummary.netQuantities.productionAwaiting.knownSum;
       const hitDeductedOccupied = hitNetSummary.netQuantities.deductedOccupiedKnownSum;
       return (
-        <section className="topic-panel" aria-label="承诺晚于需求分析">
+        <section className="topic-panel" aria-label={t('承诺晚于需求分析', 'Promise Later Than Demand')}>
           <div className="split-grid">
             <div className="mini-card">
-              <h3>命中 / 有效可比行数</h3>
+              <h3>{t('命中 / 有效可比行数', 'Matched / Comparable Rows')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {cmp.num} / {cmp.den} 行
+                {tf('{num} / {den} 行', '{num} / {den} rows', {
+                  num: cmp.num,
+                  den: cmp.den,
+                })}
               </div>
-              <div className="row-sub">当前筛选范围可比鞋类明细</div>
+              <div className="row-sub">
+                {t('当前筛选范围可比鞋类明细', 'Comparable footwear rows in current scope')}
+              </div>
             </div>
             <div className="mini-card">
-              <h3>承诺晚于需求比例</h3>
+              <h3>{t('承诺晚于需求比例', 'Promise > Demand Rate')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingPct(cmp.ratio)}
+                {fmtDtPct(cmp.ratio, locale)}
               </div>
-              <div className="row-sub">不可比 / 缺日期：{cmp.incomparable} 行</div>
+              <div className="row-sub">
+                {tf('不可比 / 缺日期：{count} 行', 'Incomparable / Missing Date: {count} rows', {
+                  count: cmp.incomparable,
+                })}
+              </div>
             </div>
             <div className="mini-card">
-              <h3>命中明细采购数</h3>
+              <h3>{t('命中明细采购数', 'Matched Ordered Qty')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingInt(hitPurchase)} 双
+                {fmtDtInt(hitPurchase, locale)} {td('双')}
               </div>
               <div className="row-sub">
                 <DeductionTraceTooltip
-                  title="承诺交期风险 · 占用扣减明细"
+                  title={t('承诺交期风险 · 占用扣减明细', 'Promise Risk · Deduction Trace')}
                   trace={hitNetSummary.netQuantities.trace}
                 >
                   <span
                     className="dt-deduction-trigger"
                     data-deduction-summary={formatDeductionSummaryTooltipText(
                       hitNetSummary.netQuantities.trace,
+                      undefined,
+                      undefined,
+                      locale,
                     )}
                   >
-                    生产待分配：{formatDeliveryTrackingInt(hitProductionAwaiting)} 双
+                    {tf('生产待分配：{qty} 双', 'Prod Awaiting: {qty} prs', {
+                      qty: fmtDtInt(hitProductionAwaiting, locale),
+                    })}
                     {hitDeductedOccupied > 0
-                      ? ` · 已扣占用 ${formatDeliveryTrackingInt(hitDeductedOccupied)}`
+                      ? ` · ${tf('已扣占用 {val}', 'Deducted {val}', {
+                          val: fmtDtInt(hitDeductedOccupied, locale),
+                        })}`
                       : ''}
                   </span>
                 </DeductionTraceTooltip>
@@ -5337,43 +6296,64 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         hitNetSummary.netQuantities.productionAwaiting.knownSum;
       const hitDeductedOccupied = hitNetSummary.netQuantities.deductedOccupiedKnownSum;
       return (
-        <section className="topic-panel" aria-label="货期超阈值分析">
+        <section className="topic-panel" aria-label={t('货期超阈值分析', 'Lead Threshold Analysis')}>
           <div className="split-grid">
             <div className="mini-card">
-              <h3>货期超阈值（新品 &gt;45天 · 老品/直采 &gt;40天）</h3>
+              <h3>
+                {t(
+                  '货期超阈值（新品 >45天 · 老品/直采 >40天）',
+                  'Over Lead Threshold (New >45d · Core/Direct >40d)',
+                )}
+              </h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {hit.rowCount} 行 / {hit.prCount} PR
+                {tf('{rows} 行 / {prs} PR', '{rows} rows / {prs} PRs', {
+                  rows: hit.rowCount,
+                  prs: hit.prCount,
+                })}
               </div>
-              <div className="row-sub">仅汇总实际超阈值明细，不放大为整单</div>
+              <div className="row-sub">
+                {t('仅汇总实际超阈值明细，不放大为整单', 'Aggregates only flagged rows (no PR inflation)')}
+              </div>
             </div>
             <div className="mini-card">
-              <h3>命中明细采购数</h3>
+              <h3>{t('命中明细采购数', 'Matched Ordered Qty')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingInt(hitPurchase)} 双
+                {fmtDtInt(hitPurchase, locale)} {td('双')}
               </div>
-              <div className="row-sub">承诺或实际周期严格大于阈值</div>
+              <div className="row-sub">
+                {t('承诺或实际周期严格大于阈值', 'Promise or actual lead strictly exceeds threshold')}
+              </div>
             </div>
             <div className="mini-card">
-              <h3>命中明细生产待分配</h3>
+              <h3>{t('命中明细生产待分配', 'Matched Prod Awaiting')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
                 <DeductionTraceTooltip
-                  title="交期阈值命中 · 占用扣减明细"
+                  title={t('交期阈值命中 · 占用扣减明细', 'Threshold Hits · Deduction Trace')}
                   trace={hitNetSummary.netQuantities.trace}
                 >
                   <span
                     className="dt-deduction-trigger"
                     data-deduction-summary={formatDeductionSummaryTooltipText(
                       hitNetSummary.netQuantities.trace,
+                      undefined,
+                      undefined,
+                      locale,
                     )}
                   >
-                    {formatDeliveryTrackingInt(hitProductionAwaiting)} 双
+                    {fmtDtInt(hitProductionAwaiting, locale)} {td('双')}
                     {hitDeductedOccupied > 0
-                      ? `（已扣占用 ${formatDeliveryTrackingInt(hitDeductedOccupied)}）`
+                      ? tf('（已扣占用 {val}）', ' (Ded {val})', {
+                          val: fmtDtInt(hitDeductedOccupied, locale),
+                        })
                       : ''}
                   </span>
                 </DeductionTraceTooltip>
               </div>
-              <div className="row-sub">最早风险节点：{hit.earliest || '—'}</div>
+              <div className="row-sub">
+                {tf('最早风险节点：{date}', 'Earliest Risk: {date}', {
+                  date: hit.earliest || '—',
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -5383,7 +6363,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     if (topic === 'compare') {
       const factoryGroups = groupDeliveryTrackingRows(baseScopedRows, 'factory');
       return (
-        <section className="topic-panel" aria-label="工厂交期比较">
+        <section className="topic-panel" aria-label={t('工厂交期比较', 'Plant Delivery Comparison')}>
           <div className="mini-card">
             <div
               style={{
@@ -5396,9 +6376,17 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               }}
             >
               <div>
-                <h3 style={{ margin: 0 }}>工厂交期比较（按时结束率、过承诺未填与周期中位数）</h3>
+                <h3 style={{ margin: 0 }}>
+                  {t(
+                    '工厂交期比较（按时结束率、过承诺未填与周期中位数）',
+                    'Plant Lead Comparison (On-Time Rate, Overdue Open & Median Lead Days)',
+                  )}
+                </h3>
                 <div className="row-sub">
-                  基于有效已完结鞋类明细计算按时率（分母为有效已结束行数），并列展示过承诺未填实际与周期中位数
+                  {t(
+                    '基于有效已完结鞋类明细计算按时率（分母为有效已结束行数），并列展示过承诺未填实际与周期中位数',
+                    'On-time rate based on valid completed footwear rows, alongside open overdue rows and median promise/actual lead days',
+                  )}
                 </div>
               </div>
               <button
@@ -5406,18 +6394,20 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 className="mini-btn"
                 onClick={() => setTextureMode((v) => !v)}
               >
-                {textureMode ? '关闭图表纹理' : '切换图表纹理'}
+                {textureMode
+                  ? t('关闭图表纹理', 'Hide Chart Texture')
+                  : t('切换图表纹理', 'Toggle Chart Texture')}
               </button>
             </div>
             <div className="spu-v2-detail-table-wrap">
               <table className="spu-v2-detail-table compare-table">
                 <thead>
                   <tr>
-                    <th>工厂</th>
-                    <th>按时结束占比 · 行数</th>
-                    <th>过承诺未填实际</th>
-                    <th>承诺周期中位数</th>
-                    <th>实际周期中位数</th>
+                    <th>{t('工厂', 'Plant')}</th>
+                    <th>{t('按时结束占比 · 行数', 'On-Time Rate · Rows')}</th>
+                    <th>{t('过承诺未填实际', 'Overdue (No Actual)')}</th>
+                    <th>{t('承诺周期中位数', 'Median Promise Lead')}</th>
+                    <th>{t('实际周期中位数', 'Median Actual Lead')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -5440,18 +6430,25 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     return (
                       <tr key={g.key}>
                         <td>
-                          <strong className="mono">{g.label}</strong>
+                          <strong className="mono">{translateDtDynamic(g.label, locale)}</strong>
                           <div className="row-sub">
-                            原厂名：
-                            {[...new Set(g.rows.map((r) => r.sourceFactory || r.factory))].join(
-                              '、',
-                            )}
+                            {t('原厂名：', 'Raw: ')}
+                            {[
+                              ...new Set(
+                                g.rows.map((r) =>
+                                  translateDtDynamic(r.sourceFactory || r.factory, locale),
+                                ),
+                              ),
+                            ].join(listSep)}
                           </div>
                         </td>
                         <td>
                           <div className="mono">
-                            <strong>{formatDeliveryTrackingPct(s.ratio)}</strong>（{s.num}/{s.den}{' '}
-                            行）
+                            <strong>{fmtDtPct(s.ratio, locale)}</strong>
+                            {tf('（{num}/{den} 行）', ' ({num}/{den} rows)', {
+                              num: s.num,
+                              den: s.den,
+                            })}
                           </div>
                           <div className="progress-track" style={{ marginTop: 4 }}>
                             <div
@@ -5459,26 +6456,39 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               style={{ width: `${barWidth}%` }}
                             />
                           </div>
-                          <div className="row-sub">不可比 {s.excluded} 行</div>
+                          <div className="row-sub">
+                            {tf('不可比 {count} 行', 'Incomparable {count} rows', {
+                              count: s.excluded,
+                            })}
+                          </div>
                         </td>
                         <td>
-                          <div className="mono">{s.overdueRows} 行</div>
+                          <div className="mono">
+                            {tf('{count} 行', '{count} rows', { count: s.overdueRows })}
+                          </div>
                           {s.overdueRows > 0 && (
                             <div className="row-sub">
                               <DeductionTraceTooltip
-                                title="跨工厂对比 · 生产待分配明细"
+                                title={t('跨工厂对比 · 生产待分配明细', 'Plant Compare · Prod Awaiting')}
                                 trace={overdueNetSummary.netQuantities.trace}
                               >
                                 <span
                                   className="dt-deduction-trigger"
                                   data-deduction-summary={formatDeductionSummaryTooltipText(
                                     overdueNetSummary.netQuantities.trace,
+                                    undefined,
+                                    undefined,
+                                    locale,
                                   )}
                                 >
-                                  采购 {formatDeliveryTrackingInt(overduePurchase)} 双 · 生产待分配{' '}
-                                  {formatDeliveryTrackingInt(overdueProductionAwaiting)} 双
+                                  {tf('采购 {pur} 双 · 生产待分配 {awaitQty} 双', 'Ord {pur} prs · Await {awaitQty} prs', {
+                                    pur: fmtDtInt(overduePurchase, locale),
+                                    awaitQty: fmtDtInt(overdueProductionAwaiting, locale),
+                                  })}
                                   {overdueDeductedOccupied > 0
-                                    ? ` · 已扣占用 ${formatDeliveryTrackingInt(overdueDeductedOccupied)}`
+                                    ? ` · ${tf('已扣占用 {val}', 'Ded {val}', {
+                                        val: fmtDtInt(overdueDeductedOccupied, locale),
+                                      })}`
                                     : ''}
                                 </span>
                               </DeductionTraceTooltip>
@@ -5487,18 +6497,28 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         </td>
                         <td>
                           <div className="mono">
-                            {s.promise.median === null ? '无法计算' : `${s.promise.median} 天`}
+                            {s.promise.median === null
+                              ? t('无法计算', 'N/A')
+                              : tf('{val} 天', '{val} d', { val: s.promise.median })}
                           </div>
                           <div className="row-sub">
-                            有效 {s.promise.n} 行 · 缺失/异常 {s.promise.missing}
+                            {tf('有效 {n} 行 · 缺失/异常 {miss}', 'Valid {n} · Missing/Err {miss}', {
+                              n: s.promise.n,
+                              miss: s.promise.missing,
+                            })}
                           </div>
                         </td>
                         <td>
                           <div className="mono">
-                            {s.actual.median === null ? '无法计算' : `${s.actual.median} 天`}
+                            {s.actual.median === null
+                              ? t('无法计算', 'N/A')
+                              : tf('{val} 天', '{val} d', { val: s.actual.median })}
                           </div>
                           <div className="row-sub">
-                            有效 {s.actual.n} 行 · 缺失/异常 {s.actual.missing}
+                            {tf('有效 {n} 行 · 缺失/异常 {miss}', 'Valid {n} · Missing/Err {miss}', {
+                              n: s.actual.n,
+                              miss: s.actual.missing,
+                            })}
                           </div>
                         </td>
                       </tr>
@@ -5516,24 +6536,30 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       const mat = summarizeDeliveryTrackingMaterials(scopedRows);
       const shortRows = scopedRows.filter((r) => r.material === '缺料');
       return (
-        <section className="topic-panel" aria-label="齐料情况分析">
+        <section className="topic-panel" aria-label={t('齐料情况分析', 'Material Readiness Analysis')}>
           <div className="split-grid">
             <div className="mini-card">
-              <h3>齐料率（已判断口径）</h3>
+              <h3>{t('齐料率（已判断口径）', 'Material Ready Rate (Assessed)')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingPct(mat.rate)}
+                {fmtDtPct(mat.rate, locale)}
               </div>
               <div className="row-sub">
-                齐料 {mat.ready} / 已判断（齐料+缺料）{mat.ready + mat.short} 行
+                {tf('齐料 {ready} / 已判断（齐料+缺料）{assessed} 行', 'Ready {ready} / Assessed {assessed} rows', {
+                  ready: mat.ready,
+                  assessed: mat.ready + mat.short,
+                })}
               </div>
             </div>
             <div className="mini-card">
-              <h3>判断覆盖率</h3>
+              <h3>{t('判断覆盖率', 'Assessment Coverage')}</h3>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800 }}>
-                {formatDeliveryTrackingPct(mat.coverage)}
+                {fmtDtPct(mat.coverage, locale)}
               </div>
               <div className="row-sub">
-                已判断 {mat.ready + mat.short} / 全部 {mat.total} 行
+                {tf('已判断 {assessed} / 全部 {total} 行', 'Assessed {assessed} / All {total} rows', {
+                  assessed: mat.ready + mat.short,
+                  total: mat.total,
+                })}
               </div>
             </div>
             <div className="mini-card">
@@ -5545,21 +6571,32 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   gap: 6,
                 }}
               >
-                <h3 style={{ margin: 0 }}>未判断 / 未同步</h3>
+                <h3 style={{ margin: 0 }}>{t('未判断 / 未同步', 'Undetermined / Unsynced')}</h3>
                 {shortRows.length > 0 && (
                   <button
                     type="button"
                     className="mini-btn"
-                    onClick={() => openRowsDrawer(shortRows, '明确缺料明细')}
+                    onClick={() =>
+                      openRowsDrawer(shortRows, t('明确缺料明细', 'Confirmed Material Shortage Rows'))
+                    }
                   >
-                    查看缺料明细 ({shortRows.length})
+                    {tf('查看缺料明细 ({count})', 'View Shortage ({count})', {
+                      count: shortRows.length,
+                    })}
                   </button>
                 )}
               </div>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-                {mat.undetermined} / {mat.unsynced} 行
+                {tf('{undet} / {unsync} 行', '{undet} / {unsync} rows', {
+                  undet: mat.undetermined,
+                  unsync: mat.unsynced,
+                })}
               </div>
-              <div className="row-sub">明确缺料：{mat.short} 行</div>
+              <div className="row-sub">
+                {tf('明确缺料：{count} 行', 'Confirmed Shortage: {count} rows', {
+                  count: mat.short,
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -5572,11 +6609,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         (r) => (r.eventText && r.eventText.trim()) || (r.pmcFeedback && r.pmcFeedback.trim()),
       );
       return (
-        <section className="topic-panel" aria-label="事件原始记录">
+        <section className="topic-panel" aria-label={t('事件原始记录', 'Raw Event Logs')}>
           <div className="mini-card">
             <h3>
-              异常事件与 PMC 反馈原文（覆盖 {evt.withEvent}/{evt.total} 行 ·{' '}
-              {formatDeliveryTrackingPct(evt.coverage)} · 保留完整原文不自动拆因归责）
+              {tf(
+                '异常事件与 PMC 反馈原文（覆盖 {withEvent}/{total} 行 · {pct} · 保留完整原文不自动拆因归责）',
+                'Events & PMC Feedback ({withEvent}/{total} rows · {pct} · Raw logs preserved)',
+                {
+                  withEvent: evt.withEvent,
+                  total: evt.total,
+                  pct: fmtDtPct(evt.coverage, locale),
+                },
+              )}
             </h3>
             {eventRows.map((r) => (
               <div
@@ -5591,10 +6635,12 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               >
                 <div>
                   <strong>
-                    {r.pr || r.po || '未归属明细'} · {r.factory} · {r.style || '未知款号'}
+                    {r.pr || r.po || t('未归属明细', 'Unassigned Row')} ·{' '}
+                    {translateDtDynamic(r.factory, locale)} ·{' '}
+                    {r.style ? translateDtDynamic(r.style, locale) : t('未知款号', 'Unknown Style')}
                   </strong>
-                  ：{r.eventText || '无事件原文'}
-                  {r.pmcFeedback ? ` ｜ ${r.pmcFeedback}` : ''}
+                  ：{r.eventText ? translateDtDynamic(r.eventText, locale) : t('无事件原文', 'No event note')}
+                  {r.pmcFeedback ? ` ｜ ${translateDtDynamic(r.pmcFeedback, locale)}` : ''}
                 </div>
                 {r.id && (
                   <button
@@ -5602,7 +6648,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     className="mini-btn"
                     onClick={() => openSkuRowDrawer(r)}
                   >
-                    查看源行
+                    {t('查看源行', 'View Row')}
                   </button>
                 )}
               </div>
@@ -5621,7 +6667,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         '待分类',
       ];
       return (
-        <section className="topic-panel" aria-label="采购分类分析">
+        <section className="topic-panel" aria-label={t('采购分类分析', 'Category Analysis')}>
           <div className="mini-card">
             <div
               style={{
@@ -5631,21 +6677,23 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 marginBottom: 8,
               }}
             >
-              <h3 style={{ margin: 0 }}>采购分类分析</h3>
+              <h3 style={{ margin: 0 }}>{t('采购分类分析', 'Purchase Category Analysis')}</h3>
               <span className="dt-badge accent">
-                跨分类全局唯一款数：{scopedSummary.styleCount}
+                {tf('跨分类全局唯一款数：{count}', 'Cross-Category Unique Styles: {count}', {
+                  count: scopedSummary.styleCount,
+                })}
               </span>
             </div>
             <div className="spu-v2-detail-table-wrap">
               <table className="spu-v2-detail-table">
                 <thead>
                   <tr>
-                    <th>采购分类</th>
-                    <th>唯一 PR</th>
-                    <th>组内唯一款</th>
-                    <th>唯一 SKU</th>
-                    <th>鞋类下单数（双）</th>
-                    <th>非鞋类 / 单位待核</th>
+                    <th>{t('采购分类', 'Category')}</th>
+                    <th>{t('唯一 PR', 'Unique PRs')}</th>
+                    <th>{t('组内唯一款', 'Unique Styles')}</th>
+                    <th>{t('唯一 SKU', 'Unique SKUs')}</th>
+                    <th>{t('鞋类下单数（双）', 'Footwear Ord Qty (prs)')}</th>
+                    <th>{t('非鞋类 / 单位待核', 'Non-Footwear / Unit Pending')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -5659,13 +6707,17 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     return (
                       <tr key={cat}>
                         <td>
-                          <strong>{cat}</strong>
+                          <strong>{td(cat)}</strong>
                         </td>
                         <td className="mono">{catSummary.prCount}</td>
                         <td className="mono">{catSummary.styleCount}</td>
                         <td className="mono">{catSummary.skuCount}</td>
-                        <td className="mono">{formatDeliveryTrackingInt(purchaseVal)}</td>
-                        <td className="mono">{catSummary.unitUnknownRows} 行</td>
+                        <td className="mono">{fmtDtInt(purchaseVal, locale)}</td>
+                        <td className="mono">
+                          {tf('{count} 行', '{count} rows', {
+                            count: catSummary.unitUnknownRows,
+                          })}
+                        </td>
                       </tr>
                     );
                   })}
@@ -5680,34 +6732,44 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     if (topic === 'quality') {
       const buckets = collectDeliveryTrackingQualityBuckets(baseScopedRows);
       return (
-        <section className="topic-panel" aria-label="数据待核项">
+        <section className="topic-panel" aria-label={t('数据待核项', 'Pending Audit Items')}>
           <div className="split-grid">
-            {buckets.map((b) => (
-              <div key={b.key} className="mini-card">
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <h3 style={{ margin: 0 }}>{b.label}</h3>
-                  {b.rows.length > 0 && (
-                    <button
-                      type="button"
-                      className="mini-btn"
-                      onClick={() => openRowsDrawer(b.rows, `${b.label} · 待核明细`)}
-                    >
-                      核查 ({b.rows.length})
-                    </button>
-                  )}
+            {buckets.map((b) => {
+              const bucketLabel = translateDtDynamic(b.label, locale);
+              return (
+                <div key={b.key} className="mini-card">
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <h3 style={{ margin: 0 }}>{bucketLabel}</h3>
+                    {b.rows.length > 0 && (
+                      <button
+                        type="button"
+                        className="mini-btn"
+                        onClick={() =>
+                          openRowsDrawer(
+                            b.rows,
+                            tf('{label} · 待核明细', '{label} · Pending Audit Rows', {
+                              label: bucketLabel,
+                            }),
+                          )
+                        }
+                      >
+                        {tf('核查 ({count})', 'Audit ({count})', { count: b.rows.length })}
+                      </button>
+                    )}
+                  </div>
+                  <div className="mono" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
+                    {tf('{count} 行', '{count} rows', { count: b.rows.length })}
+                  </div>
                 </div>
-                <div className="mono" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-                  {b.rows.length} 行
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       );
@@ -5739,17 +6801,25 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     if (drawerState.kind === 'qtyIssues') {
       if (remoteQueryEnabled && !remoteTopic?.data) {
         return wrapDrawerPortal(
-          <aside className="dt-drawer" aria-label="待核明细">
+          <aside className="dt-drawer" aria-label={t('待核明细', 'Pending Audit Details')}>
             <div className="drawer-head">
-              <span>{drawerState.label} · 待核明细</span>
-              <button type="button" className="mini-btn" onClick={() => setDrawerState(null)}>关闭</button>
+              <span>
+                {tf('{label} · 待核明细', '{label} · Pending Audit', {
+                  label: translateDtDynamic(drawerState.label, locale),
+                })}
+              </span>
+              <button type="button" className="mini-btn" onClick={() => setDrawerState(null)}>
+                {t('关闭', 'Close')}
+              </button>
             </div>
             <div className="drawer-body" role="status">
               {remoteTopic?.error ? (
                 <button type="button" className="mini-btn" onClick={() => setDetailsRetry((value) => value + 1)}>
-                  待核明细读取失败，点击重试
+                  {t('待核明细读取失败，点击重试', 'Failed to load audit rows, click to retry')}
                 </button>
-              ) : '正在读取待核明细…'}
+              ) : (
+                t('正在读取待核明细…', 'Loading pending audit rows…')
+              )}
             </div>
           </aside>,
         );
@@ -5758,7 +6828,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         ? scopedRows.filter((r) => r.unitOk)
         : scopedRows;
       const isReceiveProgressIssue =
-        drawerState.fieldKey === 'received' && drawerState.label === '收货进度';
+        drawerState.fieldKey === 'received' &&
+        (drawerState.isReceiveProgress === true || drawerState.label === '收货进度');
       const issueRows = targetIssueScope.filter((r) => {
         if (drawerState.fieldKey === 'passed') {
           return r.inProductionQty === null;
@@ -5793,11 +6864,15 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           if (cls.overAllocated) overAllocatedCount += 1;
         }
         issueBreakdown = [
-          missingCount > 0 ? `缺失 ${missingCount}` : null,
-          invalidCount > 0 ? `无效 ${invalidCount}` : null,
-          negativeCount > 0 ? `负数 ${negativeCount}` : null,
-          nonPositivePurchaseCount > 0 ? `非正下单 ${nonPositivePurchaseCount}` : null,
-          overAllocatedCount > 0 ? `超100% ${overAllocatedCount}` : null,
+          missingCount > 0 ? tf('缺失 {n}', 'Missing {n}', { n: missingCount }) : null,
+          invalidCount > 0 ? tf('无效 {n}', 'Invalid {n}', { n: invalidCount }) : null,
+          negativeCount > 0 ? tf('负数 {n}', 'Negative {n}', { n: negativeCount }) : null,
+          nonPositivePurchaseCount > 0
+            ? tf('非正下单 {n}', 'Ord <=0 {n}', { n: nonPositivePurchaseCount })
+            : null,
+          overAllocatedCount > 0
+            ? tf('超100% {n}', '>100% {n}', { n: overAllocatedCount })
+            : null,
         ]
           .filter(Boolean)
           .join(' · ');
@@ -5811,69 +6886,92 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 ? scopedSummary.netQuantities.productionAwaiting
                 : scopedSummary.quantities[drawerState.fieldKey];
         issueBreakdown = [
-          issueStat.missing > 0 ? `缺失 ${issueStat.missing}` : null,
-          issueStat.invalid > 0 ? `无效 ${issueStat.invalid}` : null,
-          issueStat.negative > 0 ? `负数 ${issueStat.negative}` : null,
+          issueStat.missing > 0 ? tf('缺失 {n}', 'Missing {n}', { n: issueStat.missing }) : null,
+          issueStat.invalid > 0 ? tf('无效 {n}', 'Invalid {n}', { n: issueStat.invalid }) : null,
+          issueStat.negative > 0 ? tf('负数 {n}', 'Negative {n}', { n: issueStat.negative }) : null,
         ]
           .filter(Boolean)
           .join(' · ');
       }
       const issueQtyStateText: Record<string, string> = {
-        ok: '有效',
-        missing: '缺失',
-        invalid: '无效原值',
-        negative: '负数待核',
+        ok: t('有效', 'Valid'),
+        missing: t('缺失', 'Missing'),
+        invalid: t('无效原值', 'Invalid'),
+        negative: t('负数待核', 'Negative'),
       };
+      const drawerIssueLabel = translateDtDynamic(drawerState.label, locale);
       const describeRowIssue = (r: DeliveryTrackingNormalizedRow): string => {
         if (isReceiveProgressIssue) {
           const cls = classifyDeliveryTrackingReceiveProgressIssue(r);
           const problems: string[] = [];
           if (cls.purchaseState !== 'ok') {
-            problems.push(`下单:${issueQtyStateText[cls.purchaseState] || cls.purchaseState}`);
+            problems.push(
+              `${t('下单:', 'Ord:')}${issueQtyStateText[cls.purchaseState] || cls.purchaseState}`,
+            );
           } else if (cls.nonPositivePurchase) {
-            problems.push('下单:需大于0');
+            problems.push(t('下单:需大于0', 'Ord: must be > 0'));
           }
           if (cls.receivedState !== 'ok') {
-            problems.push(`PMC收货:${issueQtyStateText[cls.receivedState] || cls.receivedState}`);
+            problems.push(
+              `${t('PMC收货:', 'PMC Recd:')}${issueQtyStateText[cls.receivedState] || cls.receivedState}`,
+            );
           }
           if (cls.overAllocated) {
             const allocVal = Number.isFinite(r.deductedOccupiedQty) ? r.deductedOccupiedQty : 0;
             problems.push(
-              `超100%(收${r.qty.received.value ?? 0}+分摊${allocVal} > 下单${r.qty.purchase.value ?? 0})`,
+              tf(
+                '超100%(收{rec}+分摊{alloc} > 下单{pur})',
+                '>100% (Rec {rec} + Alloc {alloc} > Ord {pur})',
+                {
+                  rec: r.qty.received.value ?? 0,
+                  alloc: allocVal,
+                  pur: r.qty.purchase.value ?? 0,
+                },
+              ),
             );
           }
-          return problems.length > 0 ? problems.join(' · ') : `${drawerState.label}待核`;
+          return problems.length > 0
+            ? problems.join(' · ')
+            : tf('{label}待核', '{label} Pending', { label: drawerIssueLabel });
         }
         const deps: Array<[string, string]> =
           drawerState.fieldKey === 'passed'
             ? [
-                ['下单', r.qty.purchase.state],
-                ['扣前合格', r.qty.passed.state],
+                [t('下单', 'Ord'), r.qty.purchase.state],
+                [t('扣前合格', 'Raw Passed'), r.qty.passed.state],
               ]
             : drawerState.fieldKey === 'received'
               ? [
-                  ['扣前合格', r.qty.passed.state] as [string, string],
+                  [t('扣前合格', 'Raw Passed'), r.qty.passed.state] as [string, string],
                   ...(r.qty.received.state === 'invalid' || r.qty.received.state === 'negative'
-                    ? ([['PMC收货', r.qty.received.state]] as Array<[string, string]>)
+                    ? ([[t('PMC收货', 'PMC Recd'), r.qty.received.state]] as Array<[string, string]>)
                     : []),
-                  ['扣前在途', r.qty.inTransit.state] as [string, string],
+                  [t('扣前在途', 'Raw Transit'), r.qty.inTransit.state] as [string, string],
                 ]
               : drawerState.fieldKey === 'inTransit'
-                ? [['扣前在途', r.qty.inTransit.state]]
-                : [['下单', r.qty.purchase.state]];
+                ? [[t('扣前在途', 'Raw Transit'), r.qty.inTransit.state]]
+                : [[t('下单', 'Ord'), r.qty.purchase.state]];
         const problems = deps
           .filter(([, st]) => st !== 'ok')
           .map(([name, st]) => `${name}:${issueQtyStateText[st] || st}`);
-        return problems.length > 0 ? problems.join(' · ') : `${drawerState.label}待核`;
+        return problems.length > 0
+          ? problems.join(' · ')
+          : tf('{label}待核', '{label} Pending', { label: drawerIssueLabel });
       };
       return wrapDrawerPortal(
-        <aside className="dt-drawer" aria-label="数量待核明细抽屉">
+        <aside className="dt-drawer" aria-label={t('数量待核明细抽屉', 'Quantity Audit Drawer')}>
           <div className="drawer-head">
             <div className="drawer-head-info">
-              <h2 style={{ margin: 0, fontSize: 15 }}>{drawerState.label} · 待核明细</h2>
+              <h2 style={{ margin: 0, fontSize: 15 }}>
+                {tf('{label} · 待核明细', '{label} · Pending Audit', {
+                  label: drawerIssueLabel,
+                })}
+              </h2>
               <div className="row-sub">
-                共 {issueRows.length} 条记录需要核查
-                {issueBreakdown ? `（${issueBreakdown}）` : ''}
+                {tf('共 {count} 条记录需要核查', '{count} record(s) require review', {
+                  count: issueRows.length,
+                })}
+                {issueBreakdown ? ` (${issueBreakdown})` : ''}
               </div>
             </div>
             <div className="spu-v2-card-actions drawer-actions">
@@ -5882,7 +6980,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 className="mini-btn dt-close-btn"
                 onClick={() => setDrawerState(null)}
               >
-                关闭
+                {t('关闭', 'Close')}
               </button>
             </div>
           </div>
@@ -5890,11 +6988,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             <table className="spu-v2-detail-table dt-drawer-table">
               <thead>
                 <tr>
-                  <th>源行 / PR</th>
-                  <th>工厂 / 款号</th>
-                  <th>状态</th>
-                  <th>单位</th>
-                  <th>操作</th>
+                  <th>{t('源行 / PR', 'Source Row / PR')}</th>
+                  <th>{t('工厂 / 款号', 'Plant / Style')}</th>
+                  <th>{t('状态', 'Status')}</th>
+                  <th>{t('单位', 'Unit')}</th>
+                  <th>{t('操作', 'Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -5902,14 +7000,16 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   <tr key={String(r.id)}>
                     <td className="mono">
                       <strong>{r.id}</strong>
-                      <div className="row-sub">{r.pr || r.po || '无PR'}</div>
+                      <div className="row-sub">{r.pr || r.po || t('无PR', 'No PR')}</div>
                     </td>
                     <td>
-                      <div>{r.factory}</div>
-                      <div className="row-sub mono">{r.style || '—'}</div>
+                      <div>{translateDtDynamic(r.factory, locale)}</div>
+                      <div className="row-sub mono">
+                        {r.style ? translateDtDynamic(r.style, locale) : '—'}
+                      </div>
                     </td>
                     <td className="mono">{describeRowIssue(r)}</td>
-                    <td>{r.unit || '单位待核'}</td>
+                    <td>{r.unit ? td(r.unit) : t('单位待核', 'Pending')}</td>
                     <td>
                       <button
                         type="button"
@@ -5917,12 +7017,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         onClick={() =>
                           openRowsDrawer(
                             issueRows,
-                            `${drawerState.label} · 待核源行`,
+                            tf('{label} · 待核源行', '{label} · Audit Rows', {
+                              label: drawerIssueLabel,
+                            }),
                             String(r.id),
                           )
                         }
                       >
-                        查看源行
+                        {t('查看源行', 'Inspect Row')}
                       </button>
                     </td>
                   </tr>
@@ -5936,7 +7038,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className="mini-btn dt-close-btn"
               onClick={() => setDrawerState(null)}
             >
-              关闭详情
+              {t('关闭详情', 'Close Details')}
             </button>
           </div>
         </aside>
@@ -5958,8 +7060,12 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
     const drawerTitle =
       drawerState.kind === 'rows'
-        ? drawerState.title
-        : drawerState.title || `${row.sku || row.po || row.id} · 源行与单品详情`;
+        ? translateDtDynamic(drawerState.title, locale)
+        : drawerState.title
+          ? translateDtDynamic(drawerState.title, locale)
+          : tf('{code} · 源行与单品详情', '{code} · Source Row & SKU Details', {
+              code: row.sku || row.po || row.id,
+            });
 
     const skuKey = row.sku ? String(row.sku).trim() : '';
     const tmsCtx = skuKey ? effectiveTmsBySku[skuKey] : undefined;
@@ -5986,14 +7092,21 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       null;
     const dateIssues = Object.values(row.dates).filter((d) => d.issue);
     const qtyStateText: Record<string, string> = {
-      ok: '有效',
-      missing: '缺失',
-      invalid: '无效原值',
-      negative: '负数待核',
+      ok: t('有效', 'Valid'),
+      missing: t('缺失', 'Missing'),
+      invalid: t('无效原值', 'Invalid Raw'),
+      negative: t('负数待核', 'Negative'),
     };
+    const displayRowFactory = translateDtDynamic(row.factory, locale);
+    const displayRowSourceFactory = row.sourceFactory
+      ? translateDtDynamic(row.sourceFactory, locale)
+      : '';
+    const displayRowStyle = row.style ? translateDtDynamic(row.style, locale) : '';
+    const displayRowColor = row.color ? translateDtDynamic(row.color, locale) : '';
+    const displayRowSize = row.size ? translateDtDynamic(row.size, locale) : '';
 
     return wrapDrawerPortal(
-      <aside className="dt-drawer" aria-label="源行与单品详情抽屉">
+      <aside className="dt-drawer" aria-label={t('源行与单品详情抽屉', 'Source Row & SKU Details Drawer')}>
           <div className="drawer-head">
             <div className="drawer-head-main">
               {drawerImgSrc ? (
@@ -6001,32 +7114,34 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   className="dt-drawer-thumb"
                   {...buildImagePreviewHandlers(
                     drawerImgSrc,
-                    `${row.style || ''} · ${row.color || ''}`,
+                    `${displayRowStyle} · ${displayRowColor}`,
                     true,
                   )}
                 >
                   <SpuCardImage
                     src={drawerImgSrc}
-                    alt={`${row.style || ''} ${row.color || ''}`}
+                    alt={`${displayRowStyle} ${displayRowColor}`}
                     size="thumb"
                     eager
                   />
                 </div>
               ) : (
-                <div className="dt-drawer-thumb dt-drawer-noimg">无鞋图</div>
+                <div className="dt-drawer-thumb dt-drawer-noimg">
+                  {t('无鞋图', 'No Image')}
+                </div>
               )}
               <div className="drawer-head-info">
                 <div className="badge-stack" style={{ marginBottom: 4 }}>
                   <CopyableCode
                     code={String(row.id)}
-                    label="采购源行ID"
+                    label={t('采购源行ID', 'Source Row ID')}
                     as="span"
                     className="dt-badge dt-source-row-id"
                     textClassName="mono"
                     inline
                     iconSize={10}
                   />
-                  <span className="dt-badge">{row.group}</span>
+                  <span className="dt-badge">{td(row.group)}</span>
                 </div>
                 <h2 className="dt-drawer-title">{drawerTitle}</h2>
                 <div
@@ -6040,54 +7155,60 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   }}
                 >
                   <span>
-                    {row.factory}
-                    {row.sourceFactory && row.sourceFactory !== row.factory
-                      ? `（原：${row.sourceFactory}）`
+                    {displayRowFactory}
+                    {displayRowSourceFactory && row.sourceFactory !== row.factory
+                      ? tf('（原：{raw}）', ' (Raw: {raw})', {
+                          raw: displayRowSourceFactory,
+                        })
                       : ''}
                   </span>
                   <span>·</span>
                   {row.pr ? (
                     <CopyableCode
                       code={row.pr}
-                      label="PR单号"
+                      label={t('PR单号', 'PR #')}
                       as="span"
                       className="dt-drawer-meta-code"
                       inline
                       iconSize={10}
                     />
                   ) : (
-                    <span>无PR</span>
+                    <span>{t('无PR', 'No PR')}</span>
                   )}
                   <span>/</span>
                   {row.po ? (
                     <CopyableCode
                       code={row.po}
-                      label="PO单号"
+                      label={t('PO单号', 'PO #')}
                       as="span"
                       className="dt-drawer-meta-code dt-drawer-po-copy-highlight"
                       inline
                       iconSize={10}
                     />
                   ) : (
-                    <span>无PO</span>
+                    <span>{t('无PO', 'No PO')}</span>
                   )}
                   <span>·</span>
                   {row.style ? (
                     <CopyableCode
                       code={row.style}
-                      label="款号"
+                      label={t('款号', 'Style')}
                       as="span"
                       className="dt-drawer-meta-code"
                       inline
                       iconSize={10}
                     />
                   ) : (
-                    <span>未知款号</span>
+                    <span>{t('未知款号', 'Unknown Style')}</span>
                   )}
                   <span>·</span>
-                  <span>{row.color || '未知颜色'}</span>
+                  <span>{displayRowColor || t('未知颜色', 'Unknown Color')}</span>
                   <span>·</span>
-                  <span>尺码 {row.size || '未知尺码'}</span>
+                  <span>
+                    {tf('尺码 {size}', 'Size {size}', {
+                      size: displayRowSize || t('未知尺码', 'Unknown'),
+                    })}
+                  </span>
                   <span>·</span>
                   {row.sku ? (
                     <CopyableCode
@@ -6099,7 +7220,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                       iconSize={10}
                     />
                   ) : (
-                    <span>未知SKU</span>
+                    <span>{t('未知SKU', 'Unknown SKU')}</span>
                   )}
                 </div>
               </div>
@@ -6110,9 +7231,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   type="button"
                   className="mini-btn dt-dock-btn"
                   onClick={() => onSelectSkuForDock(String(row.sku))}
-                  title="打开单品详情"
+                  title={t('打开单品详情', 'Open SKU Dock')}
                 >
-                  单品
+                  {t('单品', 'SKU')}
                 </button>
               )}
               <button
@@ -6120,7 +7241,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 className="mini-btn dt-close-btn"
                 onClick={() => setDrawerState(null)}
               >
-                关闭
+                {t('关闭', 'Close')}
               </button>
             </div>
           </div>
@@ -6166,16 +7287,22 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <strong>切换 PO / 原始采购源行</strong>
+                  <strong>{t('切换 PO / 原始采购源行', 'Switch PO / Source Row')}</strong>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="row-sub mono" style={{ fontSize: 12 }}>
-                      第 {safeCurrentIndex + 1} / {drawerRows.length} 行
+                      {tf('第 {cur} / {total} 行', 'Row {cur} / {total}', {
+                        cur: safeCurrentIndex + 1,
+                        total: drawerRows.length,
+                      })}
                     </span>
                     {drawerRows.length > 1 && (
                       <button
                         type="button"
                         className="dt-copy-all-btn"
-                        title="一键复制当前所有 PO 单号（每行一个）"
+                        title={t(
+                          '一键复制当前所有 PO 单号（每行一个）',
+                          'Copy all PO numbers (one per line)',
+                        )}
                         onClick={async (e) => {
                           e.stopPropagation();
                           const pos = [
@@ -6187,12 +7314,18 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           ];
                           const ok = await copyToClipboard(pos.join('\n'));
                           if (ok) {
-                            toast.success(`已复制全部 ${pos.length} 条 PO 单号`);
+                            toast.success(
+                              tfStatic(
+                                '已复制全部 {count} 条 PO 单号',
+                                'Copied {count} PO number(s)',
+                                { count: pos.length },
+                              ),
+                            );
                           }
                         }}
                       >
                         <Copy size={11} />
-                        <span>复制全部 PO</span>
+                        <span>{t('复制全部 PO', 'Copy All POs')}</span>
                       </button>
                     )}
                   </div>
@@ -6211,10 +7344,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     className="mini-btn"
                     disabled={!hasPrev}
                     onClick={() => handleStepRow(-1)}
-                    title="切换到上一条采购源行"
+                    title={t('切换到上一条采购源行', 'Previous source row')}
                     style={{ whiteSpace: 'nowrap', opacity: hasPrev ? 1 : 0.4 }}
                   >
-                    ← 上一行
+                    {t('← 上一行', '← Prev')}
                   </button>
                   <Select
                     value={String(row.id)}
@@ -6229,7 +7362,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   >
                     <SelectTrigger
                       size="xs"
-                      aria-label="选择原始明细行"
+                      aria-label={t('选择原始明细行', 'Select source row')}
                       className="spu-v2-select min-w-0 flex-1"
                     >
                       <SelectValue />
@@ -6248,10 +7381,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     className="mini-btn"
                     disabled={!hasNext}
                     onClick={() => handleStepRow(1)}
-                    title="切换到下一条采购源行"
+                    title={t('切换到下一条采购源行', 'Next source row')}
                     style={{ whiteSpace: 'nowrap', opacity: hasNext ? 1 : 0.4 }}
                   >
-                    下一行 →
+                    {t('下一行 →', 'Next →')}
                   </button>
                 </div>
 
@@ -6270,8 +7403,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                       onClick={() => setExpandDrawerPoBadges((prev) => !prev)}
                     >
                       {expandDrawerPoBadges
-                        ? '收起快捷标签'
-                        : '展开快捷标签'}
+                        ? t('收起快捷标签', 'Hide Pills')
+                        : t('展开快捷标签', 'Show Pills')}
                     </button>
                   </div>
                 )}
@@ -6317,20 +7450,28 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               selectRow();
                             }
                           }}
-                          title={`[${idx + 1}/${drawerRows.length}] 点击切换行；点击 PO 号可直接选中复制`}
+                          title={tf(
+                            '[{cur}/{total}] 点击切换行；点击 PO 号可直接选中复制',
+                            '[{cur}/{total}] Click to switch row; click PO code to copy',
+                            { cur: idx + 1, total: drawerRows.length },
+                          )}
                         >
                           <CopyableCode
                             code={targetCode}
-                            label="PO单号"
+                            label={t('PO单号', 'PO #')}
                             as="span"
                             className="dt-drawer-po-code-btn"
                             textClassName="mono"
                             iconSize={10}
                             showIcon={true}
                             inline
-                            title={`单击选中并复制 PO: ${targetCode}`}
+                            title={tf('单击选中并复制 PO: {po}', 'Click to copy PO: {po}', {
+                              po: targetCode,
+                            })}
                           />
-                          <span className="dt-drawer-po-factory-label">· {r.factory}</span>
+                          <span className="dt-drawer-po-factory-label">
+                            · {translateDtDynamic(r.factory, locale)}
+                          </span>
                         </div>
                       );
                     })}
@@ -6342,32 +7483,33 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
           {table5ASummary && (
             <div className="mini-card dt-pool-card" style={{ marginBottom: 10 }}>
-              <h3>SKU 级生产分配池（表5A · 四国共享汇总）</h3>
+              <h3>{t('SKU 级生产分配池（表5A · 四国共享汇总）', 'SKU Production Pool (Table 5A · 4-Site Shared)')}</h3>
               <div className="sgrid sgrid-4">
                 <div>
-                  <div className="sg-l">生产待分配</div>
+                  <div className="sg-l">{t('生产待分配', 'Prod Awaiting')}</div>
                   <div className="sg-v mono">
-                    {renderDrawerQty(table5ASummary.productionAwaiting)}
+                    {renderDrawerQty(table5ASummary.productionAwaiting, locale)}
                   </div>
                 </div>
                 <div>
-                  <div className="sg-l">生产中</div>
+                  <div className="sg-l">{t('生产中', 'In Production')}</div>
                   <div className="sg-v mono">
-                    {renderDrawerQty(table5ASummary.inProduction)}
+                    {renderDrawerQty(table5ASummary.inProduction, locale)}
                   </div>
                 </div>
                 <div>
-                  <div className="sg-l">TMS 工厂可用</div>
+                  <div className="sg-l">{t('TMS 工厂可用', 'TMS Plant Avail')}</div>
                   <div className="sg-v mono">
                     {renderDrawerQty(
                       table5ASummary.passedAwaiting ?? table5ASummary.factoryUsable,
+                      locale,
                     )}
                   </div>
                 </div>
                 <div>
-                  <div className="sg-l">工厂待发占用</div>
+                  <div className="sg-l">{t('工厂待发占用', 'Plant Occupied')}</div>
                   <div className="sg-v mono">
-                    {renderDrawerQty(table5ASummary.factoryOccupied)}
+                    {renderDrawerQty(table5ASummary.factoryOccupied, locale)}
                   </div>
                 </div>
               </div>
@@ -6379,47 +7521,53 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             const rowSummaryTrace = rowToDeductionSummary(row);
             return (
               <div className="mini-card dt-net-card" style={{ marginBottom: 10 }}>
-                <h3>本单净值与占用顺延明细</h3>
+                <h3>{t('本单净值与占用顺延明细', 'Order Net Quantities & FIFO Deduction')}</h3>
                 <div className="sgrid sgrid-4" style={{ marginBottom: 8 }}>
                   <div>
-                    <div className="sg-l">生产待分配</div>
+                    <div className="sg-l">{t('生产待分配', 'Prod Awaiting')}</div>
                     <div className="sg-v mono">
-                      {renderDrawerQty(row.productionAwaitingQty)}
+                      {renderDrawerQty(row.productionAwaitingQty, locale)}
                     </div>
                   </div>
                   <div>
-                    <div className="sg-l">生产中</div>
+                    <div className="sg-l">{t('生产中', 'In Production')}</div>
                     <div className="sg-v mono">
-                      {renderDrawerQty(row.inProductionQty)}
+                      {renderDrawerQty(row.inProductionQty, locale)}
                     </div>
                   </div>
                   <div>
-                    <div className="sg-l">合格待分配</div>
+                    <div className="sg-l">{t('合格待分配', 'Passed Awaiting')}</div>
                     <div className="sg-v mono">
-                      {renderDrawerQty(row.passedAwaitingQty)}
+                      {renderDrawerQty(row.passedAwaitingQty, locale)}
                     </div>
                   </div>
                   <div>
-                    <div className="sg-l">本单已扣占用</div>
+                    <div className="sg-l">{t('本单已扣占用', 'Order Deducted')}</div>
                     <div className="sg-v mono">
-                      {renderDrawerQty(row.deductedOccupiedQty)}
+                      {renderDrawerQty(row.deductedOccupiedQty, locale)}
                     </div>
                   </div>
                 </div>
                 {rowTrace && (
                   <div className="dt-deduction-section">
                     <div className="dt-deduction-kv">
-                      <span>FIFO 顺位</span>
+                      <span>{t('FIFO 顺位', 'FIFO Rank')}</span>
                       <span className="mono">
-                        {rowTrace.fifoRank !== null ? `#${rowTrace.fifoRank}（按下单日期排序）` : '未参与扣减'}
+                        {rowTrace.fifoRank !== null
+                          ? tf('#{rank}（按下单日期排序）', '#{rank} (by order date)', {
+                              rank: rowTrace.fifoRank,
+                            })
+                          : t('未参与扣减', 'Excluded')}
                       </span>
                     </div>
                     <div className="dt-deduction-kv">
-                      <span>表5A 占用</span>
-                      <span className="mono">{renderDrawerQty(rowTrace.skuOccupiedTotal)}</span>
+                      <span>{t('表5A 占用', 'Table 5A Occupied')}</span>
+                      <span className="mono">
+                        {renderDrawerQty(rowTrace.skuOccupiedTotal, locale)}
+                      </span>
                     </div>
                     <div className="dt-deduction-kv">
-                      <span>他单先扣后余量</span>
+                      <span>{t('他单先扣后余量', 'Remaining After Prior')}</span>
                       <span className="mono">
                         {renderDrawerQty(
                           rowTrace.skuOccupiedTotal === null
@@ -6428,15 +7576,19 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                                 0,
                                 rowTrace.skuOccupiedTotal - rowTrace.priorInTransitAbsorbed,
                               ),
+                          locale,
                         )}
                       </span>
                     </div>
                     <div className="dt-deduction-kv">
-                      <span>其他订单先扣</span>
+                      <span>{t('其他订单先扣', 'Prior Orders Deducted')}</span>
                       <span className="mono">
                         {rowTrace.priorOrdersSummary.length > 0
-                          ? `${rowTrace.priorOrdersSummary.length} 笔（合计 ${formatDeliveryTrackingInt(rowTrace.priorInTransitAbsorbed)}）`
-                          : '无'}
+                          ? tf('{count} 笔（合计 {sum}）', '{count} orders (total {sum})', {
+                              count: rowTrace.priorOrdersSummary.length,
+                              sum: fmtDtInt(rowTrace.priorInTransitAbsorbed, locale),
+                            })
+                          : t('无', 'None')}
                       </span>
                     </div>
                     {rowTrace.priorOrdersSummary.length > 0 && (
@@ -6447,11 +7599,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                             className="dt-deduction-kv"
                           >
                             <span>
-                              {p.purchaseOrderNo || p.demandOrderNo || '无单号'}
+                              {p.purchaseOrderNo || p.demandOrderNo || t('无单号', 'No Order #')}
                               {p.orderDate ? ` (${p.orderDate})` : ''}
                             </span>
                             <span className="mono">
-                              {formatPurchasePoolPriorOrderPhases(p, formatDeliveryTrackingInt)}
+                              {translateDtDynamic(
+                                formatPurchasePoolPriorOrderPhases(p, formatDeliveryTrackingInt),
+                                locale,
+                              )}
                             </span>
                           </div>
                         ))}
@@ -6459,20 +7614,30 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     )}
                     {rowTrace.unabsorbedOccupiedOverflow > 0 && (
                       <div className="dt-deduction-warn">
-                        未消化占用余量 {formatDeliveryTrackingInt(rowTrace.unabsorbedOccupiedOverflow)}（超出活跃在途池，已按 0 截断）
+                        {tf(
+                          '未消化占用余量 {val}（超出活跃在途池，已按 0 截断）',
+                          'Unabsorbed overflow {val} (exceeds active transit pool; floored at 0)',
+                          { val: fmtDtInt(rowTrace.unabsorbedOccupiedOverflow, locale) },
+                        )}
                       </div>
                     )}
                     {rowSummaryTrace.hasTmsDiff && (
                       <div className="dt-deduction-note">
-                        可比 SKU 差额（TMS 减 PMC，按全量采购单）：{' '}
+                        {t(
+                          '可比 SKU 差额（TMS 减 PMC，按全量采购单）：',
+                          'Comparable SKU Variance (TMS - PMC across all POs): ',
+                        )}
                         {rowSummaryTrace.tmsCrossSystemDiff && rowSummaryTrace.tmsCrossSystemDiff > 0
                           ? '+'
                           : ''}
-                        {formatDeliveryTrackingInt(rowSummaryTrace.tmsCrossSystemDiff)}
+                        {fmtDtInt(rowSummaryTrace.tmsCrossSystemDiff, locale)}
                       </div>
                     )}
                     {!rowTrace.isEligible && rowTrace.ineligibleReason && (
-                      <div className="dt-deduction-note">未扣减说明：{rowTrace.ineligibleReason}</div>
+                      <div className="dt-deduction-note">
+                        {t('未扣减说明：', 'Exclusion Reason: ')}
+                        {translateDtDynamic(rowTrace.ineligibleReason, locale)}
+                      </div>
                     )}
                   </div>
                 )}
@@ -6481,31 +7646,37 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           })()}
 
           <div className="mini-card dt-evidence-card" style={{ marginBottom: 10 }}>
-            <h3>扣减前 PMC 原始字段核对（表5B 源行）</h3>
+            <h3>{t('扣减前 PMC 原始字段核对（表5B 源行）', 'Pre-Deduction PMC Raw Fields (Table 5B)')}</h3>
             {!row.unitOk && (
               <div className="quote-box" style={{ marginBottom: 8 }}>
-                ! 非鞋类或单位待核（当前单位：{row.unit || '未提供'}），不混入鞋类“双”汇总。
+                {tf(
+                  '! 非鞋类或单位待核（当前单位：{unit}），不混入鞋类“双”汇总。',
+                  '! Non-footwear or unverified unit (current: {unit}); excluded from pair totals.',
+                  { unit: row.unit ? td(row.unit) : t('未提供', 'N/A') },
+                )}
               </div>
             )}
             <div className="spu-v2-detail-table-wrap dt-drawer-table-wrap">
               <table className="spu-v2-detail-table dt-drawer-table is-pmc-raw">
                 <thead>
                   <tr>
-                    <th>扣减前 PMC 字段</th>
+                    <th>{t('扣减前 PMC 字段', 'Pre-Deduction Field')}</th>
                     <th>
-                      原始数量
-                      {row.unitOk && row.unit ? `（${row.unit}）` : '（单位待核）'}
+                      {t('原始数量', 'Raw Qty')}
+                      {row.unitOk && row.unit
+                        ? ` (${td(row.unit)})`
+                        : ` (${t('单位待核', 'Unit Pending')})`}
                     </th>
-                    <th>校验状态</th>
+                    <th>{t('校验状态', 'Validation')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(
                     [
-                      ['purchaseQty', '下单数', 'purchase'],
-                      ['passedQty', '扣减前 PMC 合格数', 'passed'],
-                      ['receivedQty', 'PMC 收货数', 'received'],
-                      ['inTransitQty', '扣减前在途数', 'inTransit'],
+                      ['purchaseQty', t('下单数', 'Ordered Qty'), 'purchase'],
+                      ['passedQty', t('扣减前 PMC 合格数', 'Raw PMC Passed'), 'passed'],
+                      ['receivedQty', t('PMC 收货数', 'PMC Received'), 'received'],
+                      ['inTransitQty', t('扣减前在途数', 'Raw In-Transit'), 'inTransit'],
                     ] as const
                   ).map(([rawField, label, qtyKey]) => (
                     <tr key={qtyKey}>
@@ -6514,9 +7685,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                         {row[rawField] === null ||
                         row[rawField] === undefined ||
                         row[rawField] === '' ? (
-                          <span className="dt-qty is-unknown">未提供</span>
+                          <span className="dt-qty is-unknown">{t('未提供', 'N/A')}</span>
                         ) : (
-                          String(row[rawField])
+                          translateDtDynamic(String(row[rawField]), locale)
                         )}
                       </td>
                       <td>
@@ -6540,7 +7711,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               >
                 <div className="sbar" style={{ margin: 0 }}>
                   <div className="sbar-h">
-                    <span>生产合格率</span>
+                    <span>{t('生产合格率', 'Prod Pass Rate')}</span>
                     <span
                       className="mono"
                       style={{
@@ -6549,7 +7720,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           passRatio === null ? 'var(--dt-null)' : 'var(--dt-good)',
                       }}
                     >
-                      {formatDeliveryTrackingPct(passRatio)}
+                      {fmtDtPct(passRatio, locale)}
                     </span>
                   </div>
                   <div className="sbar-t">
@@ -6562,7 +7733,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
                 <div className="sbar" style={{ margin: 0 }}>
                   <div className="sbar-h">
-                    <span>收货完成率</span>
+                    <span>{t('收货完成率', 'Receiving Rate')}</span>
                     <span
                       className="mono"
                       style={{
@@ -6571,7 +7742,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           recvRatio === null ? 'var(--dt-null)' : 'var(--dt-blue)',
                       }}
                     >
-                      {formatDeliveryTrackingPct(recvRatio)}
+                      {fmtDtPct(recvRatio, locale)}
                     </span>
                   </div>
                   <div className="sbar-t">
@@ -6593,157 +7764,181 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 }}
               >
                 <span>
-                  收货状态：<strong>{row.receiveStatus}</strong>
+                  {t('收货状态：', 'Receiving Status: ')}
+                  <strong>{td(row.receiveStatus)}</strong>
                 </span>
-                <span>采购类型：{row.purchaseTypeRaw || '常规加工单'}</span>
+                <span>
+                  {t('采购类型：', 'Order Type: ')}
+                  {row.purchaseTypeRaw
+                    ? translateDtDynamic(row.purchaseTypeRaw, locale)
+                    : t('常规加工单', 'Standard OEM Order')}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="mini-card dt-evidence-card" style={{ marginBottom: 10 }}>
-            <h3>六个交期节点与阈值判断</h3>
+            <h3>{t('六个交期节点与阈值判断', '6 Lead Milestones & Threshold Check')}</h3>
             <div className="sgrid">
               <div>
-                <div className="sg-l">下单日</div>
-                <div className="sg-v mono">{row.orderDate || '未提供'}</div>
+                <div className="sg-l">{t('下单日', 'Order Date')}</div>
+                <div className="sg-v mono">{row.orderDate || t('未提供', 'N/A')}</div>
               </div>
               <div>
-                <div className="sg-l">需求日</div>
-                <div className="sg-v mono">{row.demandDate || '未提供'}</div>
+                <div className="sg-l">{t('需求日', 'Demand Date')}</div>
+                <div className="sg-v mono">{row.demandDate || t('未提供', 'N/A')}</div>
               </div>
               <div>
-                <div className="sg-l">承诺开始</div>
-                <div className="sg-v mono">{row.promiseStart || '未提供'}</div>
+                <div className="sg-l">{t('承诺开始', 'Promise Start')}</div>
+                <div className="sg-v mono">{row.promiseStart || t('未提供', 'N/A')}</div>
               </div>
               <div>
-                <div className="sg-l">承诺结束</div>
-                <div className="sg-v mono">{row.promiseEnd || '未提供'}</div>
+                <div className="sg-l">{t('承诺结束', 'Promise End')}</div>
+                <div className="sg-v mono">{row.promiseEnd || t('未提供', 'N/A')}</div>
               </div>
               <div>
-                <div className="sg-l">实际开始</div>
-                <div className="sg-v mono">{row.actualStart || '未提供'}</div>
+                <div className="sg-l">{t('实际开始', 'Actual Start')}</div>
+                <div className="sg-v mono">{row.actualStart || t('未提供', 'N/A')}</div>
               </div>
               <div>
-                <div className="sg-l">实际结束</div>
-                <div className="sg-v mono">{row.actualEnd || '未提供'}</div>
+                <div className="sg-l">{t('实际结束', 'Actual End')}</div>
+                <div className="sg-v mono">{row.actualEnd || t('未提供', 'N/A')}</div>
               </div>
             </div>
             <div className="row-sub" style={{ marginTop: 8 }}>
-              承诺周期：
+              {t('承诺周期：', 'Promise Lead: ')}
               {row.threshold.promiseDays === null
-                ? '无法计算'
-                : `${row.threshold.promiseDays} 天`}{' '}
-              · 实际周期：
+                ? t('无法计算', 'N/A')
+                : tf('{val} 天', '{val} d', { val: row.threshold.promiseDays })}{' '}
+              · {t('实际周期：', 'Actual Lead: ')}
               {row.threshold.actualDays === null
-                ? '无法计算'
-                : `${row.threshold.actualDays} 天`}{' '}
+                ? t('无法计算', 'N/A')
+                : tf('{val} 天', '{val} d', { val: row.threshold.actualDays })}{' '}
               ·{' '}
               {row.threshold.limit === null
-                ? '无默认阈值'
-                : `阈值 ${row.threshold.limit} 天`}
-              （
+                ? t('无默认阈值', 'No Default Limit')
+                : tf('阈值 {val} 天', 'Limit {val} d', { val: row.threshold.limit })}
+              {' ('}
               <strong>
-                {row.threshold.hit ||
-                  (row.threshold.incomplete ? '周期不完整' : '阈值内')}
+                {row.threshold.hit
+                  ? translateDtDynamic(row.threshold.hit, locale)
+                  : row.threshold.incomplete
+                    ? t('周期不完整', 'Incomplete Cycle')
+                    : t('阈值内', 'Within Limit')}
               </strong>
-              ）
+              {')'}
             </div>
             {dateIssues.length > 0 && (
               <div className="row-sub" style={{ marginTop: 4 }}>
-                日期校验：{dateIssues.map((d) => d.issue).join('；')}
+                {t('日期校验：', 'Date Check: ')}
+                {dateIssues
+                  .map((d) => translateDtDynamic(d.issue, locale))
+                  .join(isEn ? '; ' : '；')}
               </div>
             )}
           </div>
 
           <div className="mini-card dt-evidence-card" style={{ marginBottom: 10 }}>
-            <h3>PMC 状态核对、冲突说明与反馈原文</h3>
+            <h3>{t('PMC 状态核对、冲突说明与反馈原文', 'PMC Status Audit, Conflicts & Notes')}</h3>
             <div className="sgrid sgrid-4">
               <div>
-                <div className="sg-l">生产状态原文</div>
-                <div className="sg-v mono">{row.prodStatusRaw || '未提供'}</div>
-              </div>
-              <div>
-                <div className="sg-l">PMC 超期字段</div>
-                <div className="sg-v mono">{row.pmcOverdueRaw || '未提供'}</div>
-              </div>
-              <div>
-                <div className="sg-l">齐料状态</div>
+                <div className="sg-l">{t('生产状态原文', 'Raw Prod Status')}</div>
                 <div className="sg-v mono">
-                  {row.materialRaw ?? '未提供'} → {row.material}
+                  {row.prodStatusRaw ? translateDtDynamic(row.prodStatusRaw, locale) : t('未提供', 'N/A')}
                 </div>
               </div>
               <div>
-                <div className="sg-l">状态冲突核对</div>
+                <div className="sg-l">{t('PMC 超期字段', 'PMC Overdue Flag')}</div>
                 <div className="sg-v mono">
-                  {row.conflicts.length > 0 ? row.conflicts.join('；') : '正常'}
+                  {row.pmcOverdueRaw ? translateDtDynamic(row.pmcOverdueRaw, locale) : t('未提供', 'N/A')}
+                </div>
+              </div>
+              <div>
+                <div className="sg-l">{t('齐料状态', 'Material Status')}</div>
+                <div className="sg-v mono">
+                  {row.materialRaw ? translateDtDynamic(row.materialRaw, locale) : t('未提供', 'N/A')} →{' '}
+                  {td(row.material)}
+                </div>
+              </div>
+              <div>
+                <div className="sg-l">{t('状态冲突核对', 'Conflict Check')}</div>
+                <div className="sg-v mono">
+                  {row.conflicts.length > 0
+                    ? row.conflicts.map((c) => translateDtDynamic(c, locale)).join(isEn ? '; ' : '；')
+                    : t('正常', 'OK')}
                 </div>
               </div>
             </div>
             {row.eventText && row.eventText.trim() && (
               <div className="quote-box" style={{ marginTop: 8 }}>
-                <strong>事件原文：</strong>
-                {row.eventText}
+                <strong>{t('事件原文：', 'Event Log: ')}</strong>
+                {translateDtDynamic(row.eventText, locale)}
               </div>
             )}
             {row.pmcFeedback && row.pmcFeedback.trim() && (
               <div className="quote-box" style={{ marginTop: 6 }}>
-                <strong>PMC 反馈：</strong>
-                {row.pmcFeedback}
+                <strong>{t('PMC 反馈：', 'PMC Feedback: ')}</strong>
+                {translateDtDynamic(row.pmcFeedback, locale)}
               </div>
             )}
           </div>
 
           <div className="mini-card dt-evidence-card">
-            <h3>TMS 物流上下文</h3>
+            <h3>{t('TMS 物流上下文', 'TMS Logistics Context')}</h3>
             {effectiveTmsStatus === 'unavailable' ? (
               <div className="quote-box" role="status" style={{ marginTop: 8 }}>
-                ! TMS 物流源暂不可用，待发货数量未更新。
+                {t(
+                  '! TMS 物流源暂不可用，待发货数量未更新。',
+                  '! TMS feed temporarily unavailable; to-ship quantities not updated.',
+                )}
               </div>
             ) : !tmsCtx ? (
               <div className="row-sub" style={{ marginTop: 8 }}>
-                暂无 TMS 物流与工厂库存记录
+                {t('暂无 TMS 物流与工厂库存记录', 'No TMS logistics or plant inventory records')}
               </div>
             ) : (
               <>
                 <div className="row-sub mono" style={{ marginTop: 8 }}>
-                  待发货数量：
+                  {t('待发货数量：', 'To-Ship Qty: ')}
                   <strong>
                     {tmsCtx.toShippedQty !== null
-                      ? `${formatDeliveryTrackingInt(tmsCtx.toShippedQty)} 双`
-                      : '未提供'}
+                      ? `${fmtDtInt(tmsCtx.toShippedQty, locale)} ${td('双')}`
+                      : t('未提供', 'N/A')}
                   </strong>
                 </div>
                 <div className="spu-v2-detail-table-wrap" style={{ marginTop: 8 }}>
                   <table className="spu-v2-detail-table">
                     <thead>
                       <tr>
-                        <th>TMS 仓库 / 原始工厂名</th>
-                        <th>可用库存</th>
-                        <th>占用库存</th>
-                        <th>归并映射状态</th>
+                        <th>{t('TMS 仓库 / 原始工厂名', 'TMS Warehouse / Raw Plant')}</th>
+                        <th>{t('可用库存', 'Available Stock')}</th>
+                        <th>{t('占用库存', 'Occupied Stock')}</th>
+                        <th>{t('归并映射状态', 'Plant Mapping')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {tmsCtx.factoryStock.map((fs) => (
                         <tr key={fs.tmsFactoryRaw}>
-                          <td>{fs.tmsFactoryRaw}</td>
+                          <td>{translateDtDynamic(fs.tmsFactoryRaw, locale)}</td>
                           <td className="mono">
                             {fs.available !== null
-                              ? formatDeliveryTrackingInt(fs.available)
-                              : '未提供'}
+                              ? fmtDtInt(fs.available, locale)
+                              : t('未提供', 'N/A')}
                           </td>
                           <td className="mono">
                             {fs.occupied !== null
-                              ? formatDeliveryTrackingInt(fs.occupied)
-                              : '未提供'}
+                              ? fmtDtInt(fs.occupied, locale)
+                              : t('未提供', 'N/A')}
                           </td>
                           <td>
                             <span
                               className={`dt-badge ${fs.matchedFactory ? 'good' : 'warn'}`}
                             >
                               {fs.matchedFactory
-                                ? `已匹配：${fs.matchedFactory}`
-                                : '未匹配（保留原名）'}
+                                ? tf('已匹配：{name}', 'Matched: {name}', {
+                                    name: translateDtDynamic(fs.matchedFactory, locale),
+                                  })
+                                : t('未匹配（保留原名）', 'Unmatched (Raw Name Kept)')}
                             </span>
                           </td>
                         </tr>
@@ -6760,7 +7955,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className="mini-btn dt-close-btn"
               onClick={() => setDrawerState(null)}
             >
-              关闭详情
+              {t('关闭详情', 'Close Details')}
             </button>
           </div>
         </aside>
@@ -6799,90 +7994,112 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
     tooltipTitle?: string;
     showDeductionTooltip?: boolean;
   }> = [
-    { key: 'purchase', label: '下单总数量', stat: scopedSummary.quantities.purchase },
+    { key: 'purchase', label: t('下单总数量', 'Total Ordered'), stat: scopedSummary.quantities.purchase },
     {
       key: 'passed',
-      label: '生产中',
+      label: t('生产中', 'In Production'),
       stat: scopedSummary.netQuantities.inProduction,
-      progressLabel: '生产完成度',
+      progressLabel: t('生产完成度', 'Prod Completion'),
       progressRatio: kpiCompletionRatio,
       progressTone: 'good',
       rawPassRatio: scopedSummary.passProgress.ratio,
       rawRecvRatio: scopedSummary.receiveProgress.ratio,
-      tooltipTitle: '生产中 · 扣减前 PMC 口径核对',
+      tooltipTitle: t('生产中 · 扣减前 PMC 口径核对', 'In Production · Pre-Deduct PMC Check'),
       showDeductionTooltip: true,
     },
     {
       key: 'inTransit',
-      label: '生产待分配',
+      label: t('生产待分配', 'Prod Awaiting'),
       stat: scopedSummary.netQuantities.productionAwaiting,
-      progressLabel: '待分配占比',
+      progressLabel: t('待分配占比', 'Awaiting Ratio'),
       progressRatio: scopedSummary.netQuantities.productionAwaitingRatio,
       progressTone: 'warn',
       progressOverlayRatio: scopedSummary.netQuantities.passedAwaitingRatio,
       progressOverlayTone: 'good',
       rawPassRatio: scopedSummary.passProgress.ratio,
       rawRecvRatio: scopedSummary.receiveProgress.ratio,
-      tooltipTitle: '生产待分配 · SKU 级 FIFO 占用扣减与顺延明细',
+      tooltipTitle: t(
+        '生产待分配 · SKU 级 FIFO 占用扣减与顺延明细',
+        'Prod Awaiting · SKU-Level FIFO Deduction Trace',
+      ),
       showDeductionTooltip: true,
     },
     {
       key: 'received',
-      label: '收货进度',
+      label: t('收货进度', 'Receiving Progress'),
       stat: scopedSummary.quantities.received,
       isPercentValue: true,
       issueCountOverride: scopedRecvNet.problemIds.length,
       progressParts: [
-        `收货 ${formatDeliveryTrackingInt(scopedRecvNet.receivedKnownSum)}`,
-        `+ 待发货 ${formatDeliveryTrackingInt(scopedRecvNet.allocatedToShipKnownSum)}`,
+        tf('收货 {val}', 'Recd {val}', {
+          val: fmtDtInt(scopedRecvNet.receivedKnownSum, locale),
+        }),
+        tf('+ 待发货 {val}', '+ To-Ship {val}', {
+          val: fmtDtInt(scopedRecvNet.allocatedToShipKnownSum, locale),
+        }),
       ],
       progressRightText:
         scopedSummary.quantities.purchase.sum === null
-          ? '下单 待核'
-          : `下单 ${formatDeliveryTrackingInt(scopedSummary.quantities.purchase.sum)}`,
+          ? t('下单 待核', 'Ord Pending')
+          : tf('下单 {val}', 'Ord {val}', {
+              val: fmtDtInt(scopedSummary.quantities.purchase.sum, locale),
+            }),
       progressRatio: scopedRecvNet.ratio,
       progressTone: 'blue',
       over100: scopedRecvNet.over100,
       rawPassRatio: scopedSummary.passProgress.ratio,
       rawRecvRatio: scopedSummary.receiveProgress.ratio,
-      tooltipTitle: '收货进度 =（收货数 + 待发货数）/ 下单数',
+      tooltipTitle: t(
+        '收货进度 =（收货数 + 待发货数）/ 下单数',
+        'Receiving Progress = (Recd + To-Ship) / Ordered',
+      ),
       showDeductionTooltip: true,
     },
   ];
 
   const topics: Array<{ key: NonNullable<DeliveryTrackingFilters['topic']>; label: string }> = [
-    { key: 'all', label: `全部（${topicCounts.all}）` },
+    { key: 'all', label: tf('全部（{count}）', 'All ({count})', { count: topicCounts.all }) },
     {
       key: 'dateRisk',
-      label: `日期风险（${topicCounts.dateRisk}）`,
+      label: tf('日期风险（{count}）', 'Date Risk ({count})', { count: topicCounts.dateRisk }),
     },
     {
       key: 'promise',
-      label: `承诺晚于需求（${topicCounts.promise}）`,
+      label: tf('承诺晚于需求（{count}）', 'Promise > Demand ({count})', {
+        count: topicCounts.promise,
+      }),
     },
     {
       key: 'threshold',
-      label: `货期超阈值（${topicCounts.threshold}）`,
+      label: tf('货期超阈值（{count}）', 'Over Threshold ({count})', {
+        count: topicCounts.threshold,
+      }),
     },
     {
       key: 'compare',
-      label: `工厂交期比较（${topicCounts.compare}）`,
+      label: tf('工厂交期比较（{count}）', 'Plant Comparison ({count})', {
+        count: topicCounts.compare,
+      }),
     },
     {
       key: 'material',
-      label: `齐料情况（缺 ${topicCounts.material}）`,
+      label: tf('齐料情况（缺 {count}）', 'Materials (Short {count})', {
+        count: topicCounts.material,
+      }),
     },
     {
       key: 'events',
-      label: `事件记录（${topicCounts.events}）`,
+      label: tf('事件记录（{count}）', 'Event Logs ({count})', { count: topicCounts.events }),
     },
     {
       key: 'categories',
-      label: `采购分类（5类）`,
+      label: t('采购分类（5类）', 'Categories (5)'),
     },
     {
       key: 'quality',
-      label: `数据待核（${topicCounts.quality}）`,
+      label: tf('数据待核（{count}）', 'Pending Audit ({count})', {
+        count: topicCounts.quality,
+      }),
     },
   ];
 
@@ -6902,7 +8119,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
         {/* 4 张 PMC 核心数量 KPI 统计条（置于顶端，滚动时优先滚走） */}
         <section
           className={`kpi-grid is-compact${isRefreshingScope ? ' is-refreshing' : ''}`}
-          aria-label="四个核心数量汇总"
+          aria-label={t('四个核心数量汇总', 'Core Quantity KPIs')}
         >
           <div className="kpi-cards-container">
             {kpiCards.map((item) => {
@@ -6936,13 +8153,21 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               const sumFullyMissing = sumMissing && (item.stat.knownSum ?? 0) === 0;
               const knownSumTitle =
                 item.key === 'purchase' && sumMissing
-                  ? `已知合计 ${formatDeliveryTrackingInt(item.stat.knownSum)}，另有 ${issueCount} 项待核`
+                  ? tf(
+                      '已知合计 {known}，另有 {issues} 项待核',
+                      'Known total {known}; {issues} pending audit',
+                      {
+                        known: fmtDtInt(item.stat.knownSum, locale),
+                        issues: issueCount,
+                      },
+                    )
                   : undefined;
               const tooltipText = item.showDeductionTooltip
                 ? formatDeductionSummaryTooltipText(
                     scopedSummary.netQuantities.trace,
                     null,
                     scopedRecvBreakdown,
+                    locale,
                   )
                 : undefined;
               const valueNode = item.isPercentValue ? (
@@ -6951,7 +8176,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   data-deduction-summary={tooltipText}
                   style={{ color: over100 ? 'var(--dt-warn)' : undefined }}
                 >
-                  {formatDeliveryTrackingReceiveProgressPct(ratio)}
+                  {fmtDtRecvPct(ratio, locale)}
                 </div>
               ) : (
                 <div
@@ -6960,7 +8185,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   title={knownSumTitle}
                 >
                   {item.key === 'purchase' && sumFullyMissing ? (
-                    <span className="kpi-known-text">待核</span>
+                    <span className="kpi-known-text">{t('待核', 'Pending')}</span>
                   ) : (
                     <>
                       {item.key === 'purchase' && sumMissing && (
@@ -6968,9 +8193,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           ≥
                         </span>
                       )}
-                      {formatDeliveryTrackingInt(displaySum)}
+                      {fmtDtInt(displaySum, locale)}
                       <span className="unit-suffix">
-                        {scopedSummary.aggregatedUnit || '双'}
+                        {td(scopedSummary.aggregatedUnit || '双')}
                       </span>
                     </>
                   )}
@@ -6995,10 +8220,11 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                             kind: 'qtyIssues',
                             fieldKey: item.key,
                             label: item.label,
+                            isReceiveProgress: item.isPercentValue === true,
                           })
                         }
                       >
-                        {issueCount} 项待核
+                        {tf('{count} 项待核', '{count} pending', { count: issueCount })}
                       </button>
                     )}
                   </div>
@@ -7006,7 +8232,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                     <DeductionTraceTooltip
                       title={item.tooltipTitle ?? item.label}
                       trace={scopedSummary.netQuantities.trace}
-                      unitLabel={scopedSummary.aggregatedUnit || '双'}
+                      unitLabel={td(scopedSummary.aggregatedUnit || '双')}
                       rawPassRatio={item.rawPassRatio}
                       rawRecvRatio={item.rawRecvRatio}
                       receiveBreakdown={scopedRecvBreakdown}
@@ -7035,7 +8261,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           <span>{item.progressLabel}</span>
                         )}
                         <strong className="mono">
-                          {item.progressRightText ?? formatDeliveryTrackingPct(ratio)}
+                          {item.progressRightText ?? fmtDtPct(ratio, locale)}
                         </strong>
                       </div>
                     </div>
@@ -7043,10 +8269,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   {item.key === 'inTransit' && (
                     <div className="kpi-deduction-row">
                       <span className="dt-deduction-badge">
-                        其中合格待分配{' '}
-                        {formatDeliveryTrackingInt(
-                          scopedSummary.netQuantities.passedAwaiting.sum,
-                        )}
+                        {tf('其中合格待分配 {val}', 'Passed Await {val}', {
+                          val: fmtDtInt(scopedSummary.netQuantities.passedAwaiting.sum, locale),
+                        })}
                       </span>
                       {(scopedSummary.netQuantities.deductedOccupiedKnownSum > 0 ||
                         scopedSummary.netQuantities.trace.hasOverflow) && (
@@ -7054,7 +8279,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                           <DeductionTraceTooltip
                             title={item.tooltipTitle ?? item.label}
                             trace={scopedSummary.netQuantities.trace}
-                            unitLabel={scopedSummary.aggregatedUnit || '双'}
+                            unitLabel={td(scopedSummary.aggregatedUnit || '双')}
                             rawPassRatio={item.rawPassRatio}
                             rawRecvRatio={item.rawRecvRatio}
                             receiveBreakdown={scopedRecvBreakdown}
@@ -7063,18 +8288,22 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                               className="dt-deduction-badge dt-deduction-trigger"
                               data-deduction-summary={tooltipText}
                             >
-                              已扣占用{' '}
-                              {formatDeliveryTrackingInt(
-                                scopedSummary.netQuantities.deductedOccupiedKnownSum,
-                              )}
+                              {tf('已扣占用 {val}', 'Deducted {val}', {
+                                val: fmtDtInt(
+                                  scopedSummary.netQuantities.deductedOccupiedKnownSum,
+                                  locale,
+                                ),
+                              })}
                             </span>
                           </DeductionTraceTooltip>
                           {scopedSummary.netQuantities.trace.hasOverflow && (
                             <span className="dt-deduction-badge is-warn">
-                              溢出{' '}
-                              {formatDeliveryTrackingInt(
-                                scopedSummary.netQuantities.trace.unabsorbedOccupiedOverflow,
-                              )}
+                              {tf('溢出 {val}', 'Overflow {val}', {
+                                val: fmtDtInt(
+                                  scopedSummary.netQuantities.trace.unabsorbedOccupiedOverflow,
+                                  locale,
+                                ),
+                              })}
                             </span>
                           )}
                         </>
@@ -7091,7 +8320,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       <section
         ref={consoleRef}
         className={`spu-v2-sticky-bar dt-console ${isScrolled ? 'is-sticky' : ''} ${mobileFilterOpen ? 'is-mobile-filters-open' : ''}`}
-        aria-label="顶部固定搜索与筛选栏"
+        aria-label={t('顶部固定搜索与筛选栏', 'Sticky Search & Filter Bar')}
       >
         <div className="dt-filter-main-bar">
           <div className="dt-filter-left-tools">
@@ -7099,8 +8328,14 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               <Search className="dt-search-icon" aria-hidden="true" />
               <input
                 type="text"
-                aria-label="搜索 PR、PO、工厂、款号、颜色或 SKU"
-                placeholder="搜索 PR / PO / 工厂 / 款号 / 颜色 / SKU..."
+                aria-label={t(
+                  '搜索 PR、PO、工厂、款号、颜色或 SKU',
+                  'Search PR, PO, Plant, Style, Color, or SKU',
+                )}
+                placeholder={t(
+                  '搜索 PR / PO / 工厂 / 款号 / 颜色 / SKU...',
+                  'Search PR / PO / Plant / Style / Color / SKU...',
+                )}
                 value={searchDraft}
                 className="dt-search-input"
                 onCompositionStart={() => {
@@ -7122,8 +8357,8 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 <button
                   type="button"
                   className="dt-search-clear"
-                  aria-label="清空搜索"
-                  title="清空搜索"
+                  aria-label={t('清空搜索', 'Clear search')}
+                  title={t('清空搜索', 'Clear search')}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -7143,7 +8378,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
             <div
               className="period-switch dt-period-tabs"
               role="tablist"
-              aria-label="订单范围"
+              aria-label={t('订单范围', 'Order Scope')}
               data-testid="dt-period-tabs"
             >
               {periodOptions.map((opt) => {
@@ -7183,10 +8418,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               className={`dt-mobile-filter-toggle ${mobileFilterOpen ? 'is-active' : ''} ${mobileSecondaryFilterCount > 0 ? 'has-filters' : ''}`}
               onClick={() => setMobileFilterOpen((prev) => !prev)}
               aria-expanded={mobileFilterOpen}
-              aria-label="筛选条件"
+              aria-label={t('筛选条件', 'Filters')}
             >
               <Filter size={12} aria-hidden="true" />
-              <span>筛选</span>
+              <span>{t('筛选', 'Filter')}</span>
               {mobileSecondaryFilterCount > 0 && (
                 <span className="dt-mobile-filter-badge mono">{mobileSecondaryFilterCount}</span>
               )}
@@ -7212,16 +8447,16 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
 
             <div className="dt-filter-secondary-group">
               <SimpleSelectFilterPopover
-                label="工厂:"
-                title="工厂筛选"
+                label={t('工厂:', 'Plant:')}
+                title={t('工厂筛选', 'Plant Filter')}
                 value={viewState.filters.factory}
                 options={factoryPopoverOptions}
                 onChange={(val) => handleSetFilter('factory', val)}
               />
 
               <SimpleSelectFilterPopover
-                label="分类:"
-                title="分类筛选"
+                label={t('分类:', 'Category:')}
+                title={t('分类筛选', 'Category Filter')}
                 value={viewState.filters.group}
                 options={categoryPopoverOptions}
                 onChange={(val) =>
@@ -7236,7 +8471,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   onClick={handleResetFilters}
                 >
                   <RotateCcw size={12} aria-hidden="true" />
-                  <span>重置筛选</span>
+                  <span>{t('重置筛选', 'Reset')}</span>
                   {activeFilterCount > 0 && (
                     <span className="dt-count-pill">{activeFilterCount}</span>
                   )}
@@ -7253,10 +8488,10 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
               data-active={advancedOpen || hasAdvancedActive}
               onClick={() => setAdvancedOpen((prev) => !prev)}
               aria-expanded={advancedOpen}
-              aria-label="更多筛选"
+              aria-label={t('更多筛选', 'More Filters')}
             >
               <SlidersHorizontal className="dt-tool-icon" />
-              <span>更多筛选</span>
+              <span>{t('更多筛选', 'More Filters')}</span>
               {hasAdvancedActive && <span className="dt-dot-badge" />}
               {advancedOpen ? (
                 <ChevronUp className="dt-arrow-icon" />
@@ -7273,7 +8508,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 onClick={handleResetFilters}
               >
                 <RotateCcw className="dt-tool-icon" />
-                <span>重置筛选</span>
+                <span>{t('重置筛选', 'Reset Filters')}</span>
                 {activeFilterCount > 0 && (
                   <span className="dt-count-pill">{activeFilterCount}</span>
                 )}
@@ -7287,7 +8522,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           className={`dt-advanced-panel ${advancedOpen ? 'is-open' : 'is-collapsed'}`}
         >
           <div className="dt-filter-row">
-            <span className="dt-filter-label">收货状态</span>
+            <span className="dt-filter-label">{t('收货状态', 'Receiving')}</span>
             <div className="dt-filter-chips">
               {receiptPopoverOptions.map((opt) => (
                 <FilterChipButton
@@ -7307,7 +8542,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
           </div>
 
           <div className="dt-filter-row">
-            <span className="dt-filter-label">专题聚焦</span>
+            <span className="dt-filter-label">{t('专题聚焦', 'Topics')}</span>
             <div className="dt-filter-chips">
               {topics.map((item) => (
                 <FilterChipButton
@@ -7326,19 +8561,19 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
       {/* 三视图主面板 */}
       <section
         className={`dt-card dt-view-panel${isCardGridView ? ' is-card-grid-view' : ''}${isRefreshingQuery ? ' is-refreshing' : ''}`}
-        aria-label="三视图工作台"
+        aria-label={t('三视图工作台', '3-View Workbench')}
       >
         <div className="card-head">
           <div className="card-head-left">
             <h2>
               {viewState.view === 'factory'
-                ? '工厂汇总视图'
+                ? t('工厂汇总视图', 'Plant Summary View')
                 : viewState.view === 'pr'
-                  ? 'PR 需求单视图'
-                  : '鞋款明细视图'}
+                  ? t('PR 需求单视图', 'PR Orders View')
+                  : t('鞋款明细视图', 'Style Details View')}
             </h2>
 
-            <div className="view-tabs" role="tablist" aria-label="三视图切换">
+            <div className="view-tabs" role="tablist" aria-label={t('三视图切换', 'Switch View')}>
               <button
                 type="button"
                 role="tab"
@@ -7350,7 +8585,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   )
                 }
               >
-                工厂汇总 ({viewTabCounts.factory})
+                {tf('工厂汇总 ({count})', 'Plants ({count})', {
+                  count: viewTabCounts.factory,
+                })}
               </button>
               <button
                 type="button"
@@ -7363,7 +8600,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   )
                 }
               >
-                PR 需求单 ({viewTabCounts.pr})
+                {tf('PR 需求单 ({count})', 'PR Orders ({count})', {
+                  count: viewTabCounts.pr,
+                })}
               </button>
               <button
                 type="button"
@@ -7376,7 +8615,9 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                   )
                 }
               >
-                鞋款明细 ({viewTabCounts.style})
+                {tf('鞋款明细 ({count})', 'Styles ({count})', {
+                  count: viewTabCounts.style,
+                })}
               </button>
             </div>
             {isRefreshingQuery && (
@@ -7387,45 +8628,61 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 data-testid="dt-inline-refresh-pill"
               >
                 <span className="dt-inline-refresh-dot" aria-hidden="true" />
-                {isRefreshingScope ? '筛选更新中…' : '视图切换中…'}
+                {isRefreshingScope
+                  ? t('筛选更新中…', 'Updating filter…')
+                  : t('视图切换中…', 'Switching view…')}
               </span>
             )}
           </div>
 
           <div className="card-head-right">
-            <div className="dt-summary-compact" aria-label="当前筛选规模与状态">
+            <div className="dt-summary-compact" aria-label={t('当前筛选规模与状态', 'Filtered Scope Summary')}>
               <span>
-                唯一 PR <strong>{scopedSummary.prCount}</strong>
+                {t('唯一 PR', 'PRs')} <strong>{scopedSummary.prCount}</strong>
               </span>
               <span>
-                唯一款 <strong>{scopedSummary.styleCount}</strong>
+                {t('唯一款', 'Styles')} <strong>{scopedSummary.styleCount}</strong>
               </span>
               <span>
                 SKU <strong>{scopedSummary.skuCount}</strong>
               </span>
               <span>
-                明细 <strong>{scopedSummary.rowCount}</strong>
+                {t('明细', 'Rows')} <strong>{scopedSummary.rowCount}</strong>
               </span>
               {scopedSummary.noPrRows > 0 && (
-                <span className="dt-badge warn">无PR {scopedSummary.noPrRows}</span>
+                <span className="dt-badge warn">
+                  {tf('无PR {count}', 'No PR {count}', { count: scopedSummary.noPrRows })}
+                </span>
               )}
               {scopedSummary.isSelfAggregated ? (
-                <span className="dt-badge blue" title="当前筛选范围全为非鞋部件，已自洽汇总自身数量">
-                  非鞋类自身汇总 {scopedSummary.rowCount}
+                <span
+                  className="dt-badge blue"
+                  title={t(
+                    '当前筛选范围全为非鞋部件，已自洽汇总自身数量',
+                    'Scope contains only non-footwear parts; summed using unit-native quantities',
+                  )}
+                >
+                  {tf('非鞋类自身汇总 {count}', 'Non-Footwear {count}', {
+                    count: scopedSummary.rowCount,
+                  })}
                 </span>
               ) : scopedSummary.unitUnknownRows > 0 ? (
-                <span className="dt-badge warn">非鞋/待核 {scopedSummary.unitUnknownRows}</span>
+                <span className="dt-badge warn">
+                  {tf('非鞋/待核 {count}', 'Other/Audit {count}', {
+                    count: scopedSummary.unitUnknownRows,
+                  })}
+                </span>
               ) : null}
             </div>
             <span className="dt-head-divider" aria-hidden="true" />
-            <div className="spu-v2-card-actions" aria-label="导出当前筛选数据">
+            <div className="spu-v2-card-actions" aria-label={t('导出当前筛选数据', 'Export Filtered Data')}>
               <button
                 type="button"
                 className="mini-btn"
                 disabled={exporting || (remoteQueryEnabled && !exactResolvedVersion)}
                 onClick={() => void handleExportCsv('groups')}
               >
-                导出当前分组
+                {t('导出当前分组', 'Export Groups')}
               </button>
               <button
                 type="button"
@@ -7433,7 +8690,7 @@ export const DeliveryTrackingPage: FC<DeliveryTrackingPageProps> = ({
                 disabled={exporting || (remoteQueryEnabled && !exactResolvedVersion)}
                 onClick={() => void handleExportCsv('details')}
               >
-                导出采购明细
+                {t('导出采购明细', 'Export Details')}
               </button>
             </div>
           </div>

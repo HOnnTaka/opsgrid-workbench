@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useDropzone } from 'react-dropzone';
+import { getAppZoomFactor, getZoomedViewportSize, toZoomedCssPx } from '@/lib/viewport-zoom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   CloudDownload,
@@ -51,12 +52,14 @@ import {
   createWorkflowImageResolver,
   type WorkflowCatalogImageSource,
 } from './workflow-image-lookup';
+import { useLocale, tStatic, tfStatic, tdStatic, type AppLocale } from '@/i18n';
 import {
   downloadMoldingRulesTemplate,
   extractWorkflowErrorMessage,
   formatDateTimeShort,
   listMoldingRules,
   syncMoldingRulesFromFeishu,
+  translateWorkflowDynamicText,
   updateMoldingRule,
   uploadMoldingRulesExcel,
   type MoldingRuleEntityDto,
@@ -73,19 +76,6 @@ export interface MoldingRulesDrawerProps {
   onClose: () => void;
   onRulesChanged: (total: number) => void;
 }
-
-const FACTORY_MODE_OPTIONS: readonly WorkflowFrostedSelectOption[] = [
-  { value: 'auto_single', label: '单厂优先' },
-  { value: 'split_two', label: '双厂拆单' },
-  { value: 'multi_by_size', label: '按码分厂' },
-];
-
-const FORCE_CRAFT_OPTIONS: readonly WorkflowFrostedSelectOption[] = [
-  { value: '', label: '自动' },
-  { value: '注塑', label: '注塑' },
-  { value: '冷粘', label: '冷粘' },
-  { value: '待补', label: '待补' },
-];
 
 interface RuleDraftEdit {
   mergeGroupKey: string;
@@ -105,7 +95,7 @@ interface HoveredRuleMeta {
 }
 
 interface MergeGroupVisualMeta {
-  modeLabel: '跨款并组' | '部分并组' | '全款通用' | '自定义并组' | '单色独用';
+  modeLabel: string;
   modeVariant: 'cross' | 'partial' | 'shared' | 'single';
   displayStyle: string;
   currentMemberTag: string;
@@ -118,6 +108,7 @@ interface MergeGroupVisualMeta {
 function resolveMergeGroupVisualMeta(
   rule: MoldingRuleEntityDto,
   effectiveKey: string,
+  locale: AppLocale,
 ): MergeGroupVisualMeta {
   const displayStyle = rule.displaySpu || formatDisplayStyleCode(rule.spu);
   const currentMemberTag = `${displayStyle}·${rule.color}`;
@@ -149,30 +140,58 @@ function resolveMergeGroupVisualMeta(
           : 'single';
   const modeLabel: MergeGroupVisualMeta['modeLabel'] =
     modeVariant === 'cross'
-      ? '跨款并组'
+      ? tStatic('跨款并组', 'Cross-Style', locale)
       : modeVariant === 'shared'
-        ? '全款通用'
+        ? tStatic('全款通用', 'Style-Wide', locale)
         : isCustomGroupKey
-          ? '自定义并组'
+          ? tStatic('自定义并组', 'Custom Group', locale)
           : modeVariant === 'partial'
-            ? '部分并组'
-            : '单色独用';
+            ? tStatic('部分并组', 'Partial Merge', locale)
+            : tStatic('单色独用', 'Single Color', locale);
 
   const shortLabels = members.map((member) => {
     const clean = member.trim();
     if (clean.startsWith(`${displayStyle} · `)) {
-      return clean.slice(`${displayStyle} · `.length);
+      return tdStatic(clean.slice(`${displayStyle} · `.length), locale);
     }
     if (clean.startsWith(`${displayStyle}·`)) {
-      return clean.slice(`${displayStyle}·`.length);
+      return tdStatic(clean.slice(`${displayStyle}·`.length), locale);
     }
-    return clean;
+    return tdStatic(clean, locale);
   });
 
+  const sep = locale === 'en' ? ', ' : '、';
+  const translatedSingles =
+    rule.parsedSingleColors?.map((c) => tdStatic(c, locale)) ?? [];
   const summaryText =
     modeVariant === 'single'
-      ? `单用 · ${skuCount}SKU${rule.parsedSingleColors?.length ? `（单用色：${rule.parsedSingleColors.join('、')}）` : ''}`
-      : `${modeLabel} · ${members.length}色/${skuCount}SKU：${shortLabels.join('、')}`;
+      ? tfStatic(
+          '单用 · {skuCount}SKU{suffix}',
+          'Single · {skuCount} SKU{suffix}',
+          {
+            skuCount,
+            suffix: translatedSingles.length
+              ? tfStatic(
+                  '（单用色：{colors}）',
+                  ' (Single: {colors})',
+                  { colors: translatedSingles.join(sep) },
+                  locale,
+                )
+              : '',
+          },
+          locale,
+        )
+      : tfStatic(
+          '{modeLabel} · {memberCount}色/{skuCount}SKU：{labels}',
+          '{modeLabel} · {memberCount} Colors / {skuCount} SKU: {labels}',
+          {
+            modeLabel,
+            memberCount: members.length,
+            skuCount,
+            labels: shortLabels.join(sep),
+          },
+          locale,
+        );
 
   const crossStyleLabels =
     Array.isArray(rule.parsedCrossStyles) && rule.parsedCrossStyles.length > 1
@@ -196,8 +215,9 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
 }: {
   hovered: HoveredRuleMeta;
 }) {
+  const { locale, isEn, t, tf, td } = useLocale();
   const { rule, effectiveKey, isDraftOverride, x, y } = hovered;
-  const visual = resolveMergeGroupVisualMeta(rule, effectiveKey);
+  const visual = resolveMergeGroupVisualMeta(rule, effectiveKey, locale);
   const caps = rule.factoryCaps || {};
   const hasParsedDetails = Boolean(
     rule.parsedCommonColors?.length ||
@@ -207,16 +227,20 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
 
   const cardWidth = 430;
   const estimatedHeight = 320;
+  const zoom = getAppZoomFactor();
+  const { width: vw, height: vh } = getZoomedViewportSize(zoom);
+  const zoomedX = toZoomedCssPx(x, zoom);
+  const zoomedY = toZoomedCssPx(y, zoom);
   const left =
     typeof window !== 'undefined'
-      ? Math.max(12, Math.min(x + 14, window.innerWidth - cardWidth - 12))
-      : x + 14;
+      ? Math.max(12, Math.min(zoomedX + 14, vw - cardWidth - 12))
+      : zoomedX + 14;
   const top =
     typeof window !== 'undefined'
-      ? y + estimatedHeight + 16 > window.innerHeight
-        ? Math.max(12, y - estimatedHeight - 10)
-        : Math.max(12, y + 14)
-      : y + 14;
+      ? zoomedY + estimatedHeight + 16 > vh
+        ? Math.max(12, zoomedY - estimatedHeight - 10)
+        : Math.max(12, zoomedY + 14)
+      : zoomedY + 14;
 
   return (
     <div
@@ -228,8 +252,8 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
         <div>
           <strong className="font-mono">{rule.sku}</strong>
           <div className="rw-rule-hover-sub font-mono">
-            {visual.displayStyle} · {rule.color} ·{' '}
-            {formatWorkflowSizeLabel(rule.size)}
+            {visual.displayStyle} · {td(rule.color)} ·{' '}
+            {td(formatWorkflowSizeLabel(rule.size))}
           </div>
         </div>
         <span
@@ -240,21 +264,27 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
       </div>
 
       <div className="rw-rule-hover-section">
-        <span className="rw-rule-hover-label">完整并组键</span>
+        <span className="rw-rule-hover-label">{t('完整并组键', 'Full Merge Group Key')}</span>
         <code className="rw-rule-hover-code font-mono">
           {effectiveKey || rule.parsedMergeGroupKey || 'SINGLE'}
         </code>
         {isDraftOverride && (
           <div className="rw-rule-hover-hint">
-            当前输入框尚未保存；保存后将按新并组键重算成员集合
+            {t(
+              '当前输入框尚未保存；保存后将按新并组键重算成员集合',
+              'Unsaved input; saving will recompute group members by the new key',
+            )}
           </div>
         )}
       </div>
 
       <div className="rw-rule-hover-section">
         <span className="rw-rule-hover-label">
-          同组共享模位成员（{visual.members.length} 组 / {visual.skuCount}{' '}
-          SKU）
+          {tf(
+            '同组共享模位成员（{groupCount} 组 / {skuCount} SKU）',
+            'Shared-Mold Group Members ({groupCount} groups / {skuCount} SKU)',
+            { groupCount: visual.members.length, skuCount: visual.skuCount },
+          )}
         </span>
         <div className="rw-rule-member-chips">
           {visual.members.map((member) => {
@@ -263,14 +293,17 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
               member === visual.currentMemberTag ||
               member === `${visual.displayStyle} · ${rule.color}`;
             return (
-              <span
-                key={member}
-                className={`rw-rule-member-chip font-mono${
-                  isCurrent ? ' is-current' : ''
-                }`}
-              >
-                {member}
-              </span>
+                <span
+                  key={member}
+                  className={`rw-rule-member-chip font-mono${
+                    isCurrent ? ' is-current' : ''
+                  }`}
+                >
+                  {member
+                    .split(' · ')
+                    .map((part) => td(part))
+                    .join(' · ')}
+                </span>
             );
           })}
         </div>
@@ -280,20 +313,28 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
         <div className="rw-rule-hover-parsed">
           {rule.parsedCommonColors?.length ? (
             <div>
-              <strong>通用/并组色：</strong>
-              <span>{rule.parsedCommonColors.join('、')}</span>
+              <strong>{t('通用/并组色：', 'Shared/Merged Colors: ')}</strong>
+              <span>
+                {rule.parsedCommonColors
+                  .map((c) => td(c))
+                  .join(isEn ? ', ' : '、')}
+              </span>
             </div>
           ) : null}
           {rule.parsedSingleColors?.length ? (
             <div>
-              <strong>单用配比色：</strong>
-              <span>{rule.parsedSingleColors.join('、')}</span>
+              <strong>{t('单用配比色：', 'Single-Color Mold: ')}</strong>
+              <span>
+                {rule.parsedSingleColors
+                  .map((c) => td(c))
+                  .join(isEn ? ', ' : '、')}
+              </span>
             </div>
           ) : null}
           {visual.crossStyleLabels.length > 0 ? (
             <div>
-              <strong>跨款并组：</strong>
-              <span>{visual.crossStyleLabels.join('、')}</span>
+              <strong>{t('跨款并组：', 'Cross-Style Merge: ')}</strong>
+              <span>{visual.crossStyleLabels.join(isEn ? ', ' : '、')}</span>
             </div>
           ) : null}
         </div>
@@ -301,11 +342,20 @@ const RuleMergeHoverCard = memo(function RuleMergeHoverCard({
 
       <div className="rw-rule-hover-section">
         <span className="rw-rule-hover-label">
-          云表配比规则 · 三厂模位（Apex {caps['Apex Mold Works'] ?? 0} / Meridian{' '}
-          {caps['Meridian Craft'] ?? 0} / Vanguard {caps['Vanguard Sole Lab'] ?? 0}）
+          {tf(
+            '云表配比规则 · 三厂模位（Apex {apex} / Meridian {meridian} / Vanguard {vanguard}）',
+            'Cloud Matrix Rules · Factory Caps (Apex {apex} / Meridian {meridian} / Vanguard {vanguard})',
+            {
+              apex: caps['Apex Mold Works'] ?? 0,
+              meridian: caps['Meridian Craft'] ?? 0,
+              vanguard: caps['Vanguard Sole Lab'] ?? 0,
+            },
+          )}
         </span>
         <div className="rw-rule-hover-raw">
-          {rule.ruleText || '无配比规则说明'}
+          {rule.ruleText
+            ? translateWorkflowDynamicText(rule.ruleText, locale)
+            : t('无配比规则说明', 'No molding ratio notes')}
         </div>
       </div>
     </div>
@@ -341,7 +391,27 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
   onClose,
   onRulesChanged,
 }: MoldingRulesDrawerProps) {
+  const { locale, t, tf, td } = useLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const factoryModeOptions = useMemo<readonly WorkflowFrostedSelectOption[]>(
+    () => [
+      { value: 'auto_single', label: t('单厂优先', 'Single Plant First') },
+      { value: 'split_two', label: t('双厂拆单', 'Split Two Plants') },
+      { value: 'multi_by_size', label: t('按码分厂', 'By Size / Plant') },
+    ],
+    [t],
+  );
+
+  const forceCraftOptions = useMemo<readonly WorkflowFrostedSelectOption[]>(
+    () => [
+      { value: '', label: t('自动', 'Auto') },
+      { value: '注塑', label: td('注塑') },
+      { value: '冷粘', label: td('冷粘') },
+      { value: '待补', label: td('待补') },
+    ],
+    [t, td],
+  );
   const [rules, setRules] = useState<MoldingRuleEntityDto[]>([]);
   const [total, setTotal] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -428,7 +498,10 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
         onRulesChanged(res.total);
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '加载注塑配码规则库失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('加载注塑配码规则库失败', 'Failed to load molding rules'),
+          ),
         );
       } finally {
         setLoading(false);
@@ -466,22 +539,41 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
       if (res.synced === false) {
         if (res.code === 'FEISHU_SHEET_SCOPE_PENDING') {
           setFeishuScopeMessage(
-            res.message ||
-              '云端电子表格读取权限正在审核中（FEISHU_SHEET_SCOPE_PENDING），请先使用下方「上传配码表 (.xlsx)」直接导入规则数据。',
+            res.message
+              ? tdStatic(res.message)
+              : tStatic(
+                  '云端电子表格读取权限正在审核中（FEISHU_SHEET_SCOPE_PENDING），请先使用下方「上传配码表 (.xlsx)」直接导入规则数据。',
+                  'Cloud spreadsheet read scope is pending review (FEISHU_SHEET_SCOPE_PENDING). Use "Upload Ratio Sheet (.xlsx)" below to import rules directly.',
+                ),
           );
           return;
         }
         setFeishuScopeMessage(
-          res.message ||
-            '云端同步暂未完成，建议改用「上传配码表 (.xlsx)」导入规则。',
+          res.message
+            ? tdStatic(res.message)
+            : tStatic(
+                '云端同步暂未完成，建议改用「上传配码表 (.xlsx)」导入规则。',
+                'Cloud sync could not complete; try importing via "Upload Ratio Sheet (.xlsx)".',
+              ),
         );
         return;
       }
-      toast.success(`已从云端同步 ${res.count ?? res.rules?.length ?? 0} 条注塑配码规则`);
+      toast.success(
+        tfStatic(
+          '已从云端同步 {count} 条注塑配码规则',
+          'Synced {count} injection molding rules from cloud',
+          { count: res.count ?? res.rules?.length ?? 0 },
+        ),
+      );
       setDrafts({});
       await fetchRules(search);
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '云端同步失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('云端同步失败', 'Cloud sync failed'),
+        ),
+      );
     } finally {
       setSyncingFeishu(false);
     }
@@ -500,11 +592,20 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
         const res = await uploadMoldingRulesExcel(file);
         setFeishuScopeMessage(null);
         setDrafts({});
-        toast.success(`配码规则导入成功：共 ${res.count} 条 SKU 规则`);
+        toast.success(
+          tfStatic(
+            '配码规则导入成功：共 {count} 条 SKU 规则',
+            'Molding rules imported: {count} SKU rules',
+            { count: res.count },
+          ),
+        );
         await fetchRules(search);
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '导入注塑配码规则表失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('导入注塑配码规则表失败', 'Failed to import molding rules sheet'),
+          ),
         );
       } finally {
         setUploading(false);
@@ -529,9 +630,16 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
     setDownloadingTpl(true);
     try {
       const name = await downloadMoldingRulesTemplate();
-      toast.success(`已下载模板：${name}`);
+      toast.success(
+        tfStatic('已下载模板：{name}', 'Template downloaded: {name}', { name }),
+      );
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '下载模板失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('下载模板失败', 'Failed to download template'),
+        ),
+      );
     } finally {
       setDownloadingTpl(false);
     }
@@ -566,7 +674,12 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
     const draft = getRuleDraft(rule);
     const parsedRange = parseFixedRange(draft.fixedRangeText);
     if (parsedRange === 'invalid') {
-      toast.error('固定模位范围格式需为 “最小-最大”，例如 10-10 或 10-12');
+      toast.error(
+        tStatic(
+          '固定模位范围格式需为 “最小-最大”，例如 10-10 或 10-12',
+          'Fixed mold range must use "min-max" format, e.g. 10-10 or 10-12',
+        ),
+      );
       return;
     }
     setSavingId(rule.id);
@@ -586,9 +699,20 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
         return next;
       });
       await fetchRules(search);
-      toast.success(`已保存 ${updated.sku} 配码规则覆写`);
+      toast.success(
+        tfStatic(
+          '已保存 {sku} 配码规则覆写',
+          'Saved rule override for {sku}',
+          { sku: updated.sku },
+        ),
+      );
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '保存规则修改失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('保存规则修改失败', 'Failed to save rule changes'),
+        ),
+      );
     } finally {
       setSavingId(null);
     }
@@ -680,10 +804,15 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
               <Settings2 size={16} />
             </div>
             <div>
-              <h2 id="rw-molding-rules-title">注塑配码规则库</h2>
+              <h2 id="rw-molding-rules-title">
+                {t('注塑配码规则库', 'Injection Molding Rules Library')}
+              </h2>
               <p className="font-mono">
-                共 {total} 条 SKU 规则 · 上次同步{' '}
-                {formatDateTimeShort(lastSyncedAt)}
+                {tf(
+                  '共 {total} 条 SKU 规则 · 上次同步 {time}',
+                  '{total} SKU rules · Last sync {time}',
+                  { total, time: formatDateTimeShort(lastSyncedAt) },
+                )}
               </p>
             </div>
           </div>
@@ -701,7 +830,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
               ) : (
                 <Download size={13} />
               )}
-              <span>下载模板</span>
+              <span>{t('下载模板', 'Download Template')}</span>
             </Button>
             <Button
               type="button"
@@ -715,7 +844,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
               ) : (
                 <CloudDownload size={13} />
               )}
-              <span>从云端一键同步</span>
+              <span>{t('从云端一键同步', 'Sync from Cloud')}</span>
             </Button>
             <Button
               type="button"
@@ -726,7 +855,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                 event.stopPropagation();
                 handleClose();
               }}
-              aria-label="关闭配码规则库抽屉"
+              aria-label={t('关闭配码规则库抽屉', 'Close molding rules drawer')}
             >
               <X size={16} />
             </Button>
@@ -744,7 +873,10 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                 />
                 <div>
                   <AlertTitle className="rw-alert-title">
-                    云端表格权限审核中 — 请先使用本地导入
+                    {t(
+                      '云端表格权限审核中 — 请先使用本地导入',
+                      'Cloud Sheet Permission Pending — Use Local Import',
+                    )}
                   </AlertTitle>
                   <AlertDescription>{feishuScopeMessage}</AlertDescription>
                 </div>
@@ -769,11 +901,17 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
             <div className="rw-dropzone-copy">
               <strong>
                 {uploading
-                  ? '正在清洗导入配码规则表…'
-                  : '上传配码表 (.xlsx) — 拖拽或点击选择 `补货规则-注塑配码.xlsx`'}
+                  ? t('正在清洗导入配码规则表…', 'Parsing and importing molding ratio sheet…')
+                  : t(
+                      '上传配码表 (.xlsx) — 拖拽或点击选择 `补货规则-注塑配码.xlsx`',
+                      'Upload Molding Rules (.xlsx) — Drop or click to select ratio workbook',
+                    )}
               </strong>
               <span>
-                自动兼容脏表头与「规格」拆解，保留手工编辑过的并组键/工厂模式/固定模位
+                {t(
+                  '自动兼容脏表头与「规格」拆解，保留手工编辑过的并组键/工厂模式/固定模位',
+                  'Auto-handles noisy headers & spec parsing while preserving manual merge keys, factory modes, and fixed molds',
+                )}
               </span>
             </div>
           </div>
@@ -786,22 +924,25 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                 className="rw-search-input"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="按 SKU / 款号 / 颜色 / 并组键 / 规则文案搜索..."
-                aria-label="搜索配码规则"
+                placeholder={t(
+                  '按 SKU / 款号 / 颜色 / 并组键 / 规则文案搜索...',
+                  'Search SKU / Style / Color / Merge Key / Rule text...',
+                )}
+                aria-label={t('搜索配码规则', 'Search molding rules')}
               />
               {search && (
                 <button
                   type="button"
                   className="rw-search-clear"
                   onClick={() => setSearch('')}
-                  aria-label="清空搜索"
+                  aria-label={t('清空搜索', 'Clear search')}
                 >
                   <X size={11} />
                 </button>
               )}
             </div>
             <span className="rw-count-hint font-mono">
-              命中 {rules.length} 条
+              {tf('命中 {count} 条', '{count} matched', { count: rules.length })}
             </span>
           </div>
 
@@ -822,26 +963,37 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
               </colgroup>
               <thead>
                 <tr>
-                  <th>SKU / 款号 / 色码</th>
-                  <th className="text-center">三厂模位 (汇/文/超)</th>
-                  <th>并组键 (mergeGroupKey)</th>
-                  <th>工厂模式</th>
-                  <th>强制工艺</th>
-                  <th>固定模位</th>
-                  <th className="text-center">保存</th>
+                  <th>{t('SKU / 款号 / 色码', 'SKU / Style / Color-Size')}</th>
+                  <th
+                    className="text-center"
+                    title={t(
+                      '三厂模位上限（Apex / Meridian / Vanguard）',
+                      '3-Plant Mold Caps (Apex / Meridian / Vanguard)',
+                    )}
+                  >
+                    {t('三厂模位 (汇/文/超)', 'Mold Caps (A/M/V)')}
+                  </th>
+                  <th>{t('并组键 (mergeGroupKey)', 'Merge Group Key')}</th>
+                  <th>{t('工厂模式', 'Plant Mode')}</th>
+                  <th>{t('强制工艺', 'Force Craft')}</th>
+                  <th>{t('固定模位', 'Fixed Mold')}</th>
+                  <th className="text-center">{t('保存', 'Save')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && rules.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="rw-table-empty">
-                      正在加载注塑配码规则…
+                      {t('正在加载注塑配码规则…', 'Loading injection molding rules…')}
                     </td>
                   </tr>
                 ) : rules.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="rw-table-empty">
-                      暂无配码规则，请先从云端同步或上传 `.xlsx` 配码表
+                      {t(
+                        '暂无配码规则，请先从云端同步或上传 `.xlsx` 配码表',
+                        'No molding rules yet. Sync from cloud or upload a `.xlsx` ratio workbook.',
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -872,10 +1024,11 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                       const visual = resolveMergeGroupVisualMeta(
                         rule,
                         effectiveKey,
+                        locale,
                       );
                       const displaySpu =
                         rule.displaySpu || formatDisplayStyleCode(rule.spu);
-                      const sizeLabel = formatWorkflowSizeLabel(rule.size);
+                      const sizeLabel = td(formatWorkflowSizeLabel(rule.size));
                       const imgUrl = hasImageLibrary
                         ? imageResolver.resolveImageUrl(
                             rule.sku,
@@ -883,7 +1036,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                             rule.color,
                           )
                         : '';
-                      const previewTitle = `${rule.sku} · ${displaySpu} · ${rule.color} · ${sizeLabel}`;
+                      const previewTitle = `${rule.sku} · ${displaySpu} · ${td(rule.color)} · ${sizeLabel}`;
 
                       return (
                         <tr
@@ -908,8 +1061,15 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                               customActions: [
                                 {
                                   key: 'search-same-spu',
-                                  label: `筛选同款规则 (${displaySpu})`,
-                                  desc: '在当前规则库中检索该款号全部色码',
+                                  label: tf(
+                                    '筛选同款规则 ({spu})',
+                                    'Filter Style Rules ({spu})',
+                                    { spu: displaySpu },
+                                  ),
+                                  desc: t(
+                                    '在当前规则库中检索该款号全部色码',
+                                    'Filter all colors and sizes for this style',
+                                  ),
                                   icon: Search,
                                   iconColor: 'text-primary',
                                   onSelect: () => setSearch(displaySpu),
@@ -918,7 +1078,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                                   ? [
                                       {
                                         key: 'preview-image',
-                                        label: '预览商品大图',
+                                        label: t('预览商品大图', 'Preview Product Image'),
                                         icon: Eye,
                                         iconColor: 'text-blue-500',
                                         onSelect: () =>
@@ -932,7 +1092,11 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                                   ? [
                                       {
                                         key: 'copy-merge-key',
-                                        label: `复制并组键 (${effectiveKey})`,
+                                        label: tf(
+                                          '复制并组键 ({key})',
+                                          'Copy Merge Key ({key})',
+                                          { key: effectiveKey },
+                                        ),
                                         value: effectiveKey,
                                       },
                                     ]
@@ -941,7 +1105,10 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                                   ? [
                                       {
                                         key: 'copy-rule-text',
-                                        label: '复制在线配比规则原文',
+                                        label: t(
+                                          '复制在线配比规则原文',
+                                          'Copy Raw Cloud Rule Text',
+                                        ),
                                         value: rule.ruleText,
                                       },
                                     ]
@@ -978,7 +1145,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                                   <strong>{rule.sku}</strong>
                                 </div>
                                 <div className="rw-identity-sub font-mono">
-                                  {displaySpu} · {rule.color} · {sizeLabel}
+                                  {displaySpu} · {td(rule.color)} · {sizeLabel}
                                 </div>
                               </div>
                             </div>
@@ -1033,9 +1200,13 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                           <td>
                             <WorkflowFrostedSelect
                               value={draft.factoryMode}
-                              options={FACTORY_MODE_OPTIONS}
+                              options={factoryModeOptions}
                               disabled={isReadOnly}
-                              ariaLabel={`${rule.sku} 工厂模式`}
+                              ariaLabel={tf(
+                                '{sku} 工厂模式',
+                                '{sku} Plant Mode',
+                                { sku: rule.sku },
+                              )}
                               onChange={(val) =>
                                 updateRuleDraft(rule, {
                                   factoryMode: val as MoldingFactoryStrategy,
@@ -1046,9 +1217,13 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                           <td>
                             <WorkflowFrostedSelect
                               value={draft.forceCraft}
-                              options={FORCE_CRAFT_OPTIONS}
+                              options={forceCraftOptions}
                               disabled={isReadOnly}
-                              ariaLabel={`${rule.sku} 强制工艺`}
+                              ariaLabel={tf(
+                                '{sku} 强制工艺',
+                                '{sku} Force Craft',
+                                { sku: rule.sku },
+                              )}
                               onChange={(val) =>
                                 updateRuleDraft(rule, {
                                   forceCraft: val as WorkflowCraftType | '',
@@ -1062,7 +1237,7 @@ export const MoldingRulesDrawer = memo(function MoldingRulesDrawer({
                               className="rw-inline-text font-mono"
                               value={draft.fixedRangeText}
                               disabled={isReadOnly}
-                              placeholder="如 10-10"
+                              placeholder={t('如 10-10', 'e.g. 10-10')}
                               onChange={(event) =>
                                 updateRuleDraft(rule, {
                                   fixedRangeText: event.target.value,

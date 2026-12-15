@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import type { Column, GridApi } from 'ag-grid-community';
+import { useLocale } from '@/i18n';
 
 export type WorkbookPosition = { rowIndex: number; colId: string };
 export type WorkbookSelection = { anchor: WorkbookPosition; end: WorkbookPosition };
@@ -190,6 +191,7 @@ export function useWorkbookSelection<T>(
   wrapperRef: RefObject<HTMLDivElement | null>,
   gridRef: RefObject<{ api: GridApi<T> } | null>,
 ) {
+  const { tf } = useLocale();
   const overlayRef = useRef<HTMLDivElement>(null);
   const announcementRef = useRef<HTMLSpanElement>(null);
   const selection = useRef<WorkbookSelection | null>(null);
@@ -246,8 +248,14 @@ export function useWorkbookSelection<T>(
   const announce = useCallback((columns: readonly ColumnId[]) => {
     if (!selection.current || !announcementRef.current) return;
     const range = workbookRange(columns, selection.current);
-    if (range) announcementRef.current.textContent = `已选中 ${range.bottom - range.top + 1} 行、${range.right - range.left + 1} 列`;
-  }, []);
+    if (range) {
+      announcementRef.current.textContent = tf(
+        '已选中 {rows} 行、{cols} 列',
+        'Selected {rows} rows, {cols} columns',
+        { rows: range.bottom - range.top + 1, cols: range.right - range.left + 1 },
+      );
+    }
+  }, [tf]);
 
   function extend(api: GridApi<T>, cell: WorkbookPosition, key: string) {
     const columns = api.getAllDisplayedColumns();

@@ -13,7 +13,8 @@ import type {
   MaintenanceContextMenuCopyItem,
   MaintenanceContextMenuTarget,
 } from '@/components/business-ui/MaintenanceContextMenu';
-import { num, type Item } from '../types';
+import { getActiveLocale, nfStatic, tdStatic, tfStatic, tStatic } from '@/i18n';
+import type { Item } from '../types';
 import type {
   RankingsRiskEntry,
   RankingsRowContextMenuPayload,
@@ -45,9 +46,16 @@ function isRiskEntry(
   return mode === 'risk';
 }
 
-export function formatRankingsSizeLabel(size: string): string {
+export function formatRankingsSizeLabel(size: string, locale = getActiveLocale()): string {
   const trimmed = String(size || '').trim();
   if (!trimmed) return '';
+  if (locale === 'en') {
+    if (trimmed === '均码') return 'One Size';
+    if (trimmed.endsWith('码') || /^\d/.test(trimmed)) {
+      return `Size ${trimmed.replace(/码$/, '')}`;
+    }
+    return tdStatic(trimmed);
+  }
   return `${trimmed.replace(/码$/, '')}码`;
 }
 
@@ -60,7 +68,8 @@ export function buildRankingsContextMenuTarget(
   handlers: RankingsContextMenuHandlers,
 ): MaintenanceContextMenuTarget {
   const { entry, mode, x, y, previewTitle, openImagePreview } = payload;
-  const normalizedSize = formatRankingsSizeLabel(entry.size);
+  const locale = getActiveLocale();
+  const normalizedSize = formatRankingsSizeLabel(entry.size, locale);
   const spuUpper = entry.spuCode.trim().toUpperCase();
   const isFilteringSameSpu =
     Boolean(spuUpper) &&
@@ -89,17 +98,20 @@ export function buildRankingsContextMenuTarget(
 
   const detailBadge = riskEntry
     ? riskEntry.order > 0
-      ? `建议 +${num(riskEntry.order)}`
+      ? tfStatic('建议 +{qty}', 'Order +{qty}', { qty: nfStatic(riskEntry.order) })
       : undefined
     : tiedEntry
-      ? `¥${num(Math.round(tiedEntry.tiedValue))}`
+      ? `¥${nfStatic(Math.round(tiedEntry.tiedValue))}`
       : undefined;
 
   const customActions: MaintenanceContextMenuAction[] = [
     {
       key: 'open-detail',
-      label: '查看全链决策详情',
-      desc: '打开右侧决策抽屉查看跨国对比、在途与公式推演',
+      label: tStatic('查看全链决策详情', 'View Full-Chain Decision'),
+      desc: tStatic(
+        '打开右侧决策抽屉查看跨国对比、在途与公式推演',
+        'Open side drawer for cross-site comparison, in-transit & formulas',
+      ),
       badge: detailBadge,
       icon: PanelRightOpen,
       iconColor: 'text-primary',
@@ -111,11 +123,11 @@ export function buildRankingsContextMenuTarget(
     customActions.push({
       key: 'toggle-filter-spu',
       label: isFilteringSameSpu
-        ? `取消仅看此款 (${entry.spuCode})`
-        : `筛选同款 (${entry.spuCode})`,
+        ? tfStatic('取消仅看此款 ({spu})', 'Clear Style Filter ({spu})', { spu: entry.spuCode })
+        : tfStatic('筛选同款 ({spu})', 'Filter Style ({spu})', { spu: entry.spuCode }),
       desc: isFilteringSameSpu
-        ? '清空款号搜索词，恢复查看全部款式'
-        : '在当前排行中仅查看该款号下全部颜色尺码',
+        ? tStatic('清空款号搜索词，恢复查看全部款式', 'Clear style keyword to view all styles')
+        : tStatic('在当前排行中仅查看该款号下全部颜色尺码', 'Show only colors & sizes of this style'),
       icon: isFilteringSameSpu ? RotateCcw : Search,
       iconColor: 'text-indigo-500',
       onSelect: () =>
@@ -126,14 +138,17 @@ export function buildRankingsContextMenuTarget(
   }
 
   if (hasLeafCategory) {
+    const displayCategory = tdStatic(entry.leafCategory);
     customActions.push({
       key: 'toggle-filter-category',
       label: isFilteringSameCategory
-        ? `取消品类筛选 (${entry.leafCategory})`
-        : `仅看品类 (${entry.leafCategory})`,
+        ? tfStatic('取消品类筛选 ({cat})', 'Clear Category Filter ({cat})', { cat: displayCategory })
+        : tfStatic('仅看品类 ({cat})', 'Filter Category ({cat})', { cat: displayCategory }),
       desc: isFilteringSameCategory
-        ? '恢复查看全部品类'
-        : `仅筛选「${entry.leafCategory}」品类 SKU 进行横向对比`,
+        ? tStatic('恢复查看全部品类', 'Restore all categories')
+        : tfStatic('仅筛选「{cat}」品类 SKU 进行横向对比', 'Compare only SKUs in "{cat}" category', {
+            cat: displayCategory,
+          }),
       icon: isFilteringSameCategory ? RotateCcw : Tag,
       iconColor: 'text-emerald-500',
       onSelect: () =>
@@ -144,14 +159,15 @@ export function buildRankingsContextMenuTarget(
   }
 
   if (hasValidPosition) {
+    const displayTier = tdStatic(positionTier);
     customActions.push({
       key: 'toggle-filter-position',
       label: isFilteringSamePosition
-        ? `取消定位筛选 (${positionTier})`
-        : `仅看 ${positionTier} 定位`,
+        ? tfStatic('取消定位筛选 ({tier})', 'Clear Tier Filter ({tier})', { tier: displayTier })
+        : tfStatic('仅看 {tier} 定位', 'Filter {tier} Tier', { tier: displayTier }),
       desc: isFilteringSamePosition
-        ? '恢复查看全部定位'
-        : `仅筛选「${positionTier}」定位 SKU`,
+        ? tStatic('恢复查看全部定位', 'Restore all positioning tiers')
+        : tfStatic('仅筛选「{tier}」定位 SKU', 'Filter only "{tier}" tier SKUs', { tier: displayTier }),
       icon: isFilteringSamePosition ? RotateCcw : Layers,
       iconColor: 'text-amber-500',
       onSelect: () =>
@@ -164,7 +180,7 @@ export function buildRankingsContextMenuTarget(
   if (entry.imageUrl) {
     customActions.push({
       key: 'preview-image',
-      label: '预览商品大图',
+      label: tStatic('预览商品大图', 'Preview Product Image'),
       icon: Eye,
       iconColor: 'text-blue-500',
       onSelect: () => openImagePreview(entry.imageUrl, previewTitle || entry.skuCode || entry.spuCode),
@@ -174,16 +190,17 @@ export function buildRankingsContextMenuTarget(
   if (riskEntry && riskEntry.order > 0) {
     customActions.push({
       key: 'goto-replenishment-workflow',
-      label: '前往补货下单流程',
-      desc: '进入补货下单工作流核对并确认本轮下单计划',
-      badge: `+${num(riskEntry.order)}`,
+      label: tStatic('前往补货下单流程', 'Go to Replenishment Workflow'),
+      desc: tStatic('进入补货下单工作流核对并确认本轮下单计划', 'Review & confirm this order plan in workflow'),
+      badge: `+${nfStatic(riskEntry.order)}`,
       icon: ClipboardCheck,
       iconColor: 'text-primary',
       onSelect: () => handlers.onNavigateWorkflow(),
     });
   }
 
-  const variantLabel = [entry.color || '默认色', normalizedSize]
+  const colorLabel = entry.color ? tdStatic(entry.color) : tStatic('默认色', 'Default Color');
+  const variantLabel = [colorLabel, normalizedSize]
     .filter(Boolean)
     .join('·');
   const extraCopyItems: MaintenanceContextMenuCopyItem[] = [];
@@ -191,31 +208,33 @@ export function buildRankingsContextMenuTarget(
     const riskSummary = [
       entry.skuCode || entry.spuCode,
       variantLabel,
-      `可用 ${num(riskEntry.available)}`,
-      `30d销 ${num(riskEntry.sales30d)}`,
-      `建议下单 ${num(riskEntry.order)}`,
-      riskEntry.stockoutDate ? `首断 ${riskEntry.stockoutDate}` : '',
+      tfStatic('可用 {qty}', 'Avail {qty}', { qty: nfStatic(riskEntry.available) }),
+      tfStatic('30d销 {qty}', '30D {qty}', { qty: nfStatic(riskEntry.sales30d) }),
+      tfStatic('建议下单 {qty}', 'Order {qty}', { qty: nfStatic(riskEntry.order) }),
+      riskEntry.stockoutDate
+        ? tfStatic('首断 {date}', '1st Out {date}', { date: riskEntry.stockoutDate })
+        : '',
     ]
       .filter(Boolean)
       .join(' | ');
     extraCopyItems.push({
       key: 'copy-risk-summary',
-      label: '复制补单预警摘要',
+      label: tStatic('复制补单预警摘要', 'Copy Reorder Risk Summary'),
       value: riskSummary,
     });
   } else if (tiedEntry) {
     const tiedSummary = [
       entry.skuCode || entry.spuCode,
       variantLabel,
-      `存货 ${num(tiedEntry.available)}`,
-      `30d销 ${num(tiedEntry.sales)}`,
-      `积压资金 ¥${num(Math.round(tiedEntry.tiedValue))}`,
+      tfStatic('存货 {qty}', 'Stock {qty}', { qty: nfStatic(tiedEntry.available) }),
+      tfStatic('30d销 {qty}', '30D {qty}', { qty: nfStatic(tiedEntry.sales) }),
+      tfStatic('积压资金 ¥{val}', 'Tied ¥{val}', { val: nfStatic(Math.round(tiedEntry.tiedValue)) }),
     ]
       .filter(Boolean)
       .join(' | ');
     extraCopyItems.push({
       key: 'copy-tied-summary',
-      label: '复制滞销积压摘要',
+      label: tStatic('复制滞销积压摘要', 'Copy Slow-Mover Summary'),
       value: tiedSummary,
     });
   }

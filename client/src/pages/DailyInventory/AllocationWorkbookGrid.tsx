@@ -14,6 +14,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AgGridReact } from 'ag-grid-react';
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
 import {
   ColumnAutoSizeModule,
   TextEditorModule,
@@ -25,6 +26,7 @@ import {
 } from 'ag-grid-community';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, ExternalLink } from 'lucide-react';
+import { useLocale } from '@/i18n';
 import {
   SUMMARY_ALLOCATION_COUNTRIES,
   normalizeProductPositionTier,
@@ -48,6 +50,8 @@ import {
   EDITABLE_POSITION_TIERS,
   formatAllocationRatioDisplay,
   formatAllocationRatioEditValue,
+  getColorStatusDesc,
+  getPositionTierDesc,
   planAllocationGridPaste,
   resolveColorStatusBadgeStyle,
   type AllocationPasteTarget,
@@ -362,6 +366,7 @@ const WorkbookThumb = memo(function WorkbookThumb({
   onHoverMove?: (event: ReactMouseEvent<HTMLElement>) => void;
   onHoverLeave?: () => void;
 }) {
+  const { t, tf } = useLocale();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -378,10 +383,10 @@ const WorkbookThumb = memo(function WorkbookThumb({
       onMouseEnter={(e) => onHoverEnter?.(e, src, title)}
       onMouseMove={(e) => onHoverMove?.(e)}
       onMouseLeave={() => onHoverLeave?.()}
-      aria-label={`查看 ${spu} 图片`}
+      aria-label={tf('查看 {spu} 图片', 'View {spu} image', { spu })}
     >
       {failed ? (
-        '查看'
+        t('查看', 'View')
       ) : (
         <SpuCardImage
           src={src}
@@ -430,6 +435,7 @@ export const AllocationWorkbookGrid = memo(
       },
       ref,
     ) => {
+      const { locale, t, tf, td, tc, nf, agGridLocale } = useLocale();
       const gridRef = useRef<AgGridReact<AllocationGridRow>>(null);
       const wrapperRef = useRef<HTMLDivElement>(null);
       const posPopupRef = useRef<HTMLDivElement>(null);
@@ -533,9 +539,10 @@ export const AllocationWorkbookGrid = memo(
         const el = posPopupRef.current;
         if (!el) return;
         const inset = 6;
+        const { width: vw, height: vh } = getZoomedViewportSize();
         el.style.minWidth = `${Math.min(200, Math.max(144, posPopup.width))}px`;
-        el.style.left = `${Math.max(inset, Math.min(posPopup.x, window.innerWidth - el.offsetWidth - inset))}px`;
-        el.style.top = `${Math.max(inset, Math.min(posPopup.y, window.innerHeight - el.offsetHeight - inset))}px`;
+        el.style.left = `${Math.max(inset, Math.min(posPopup.x, vw - el.offsetWidth - inset))}px`;
+        el.style.top = `${Math.max(inset, Math.min(posPopup.y, vh - el.offsetHeight - inset))}px`;
       }, [posPopup]);
 
       useEffect(() => {
@@ -582,10 +589,11 @@ export const AllocationWorkbookGrid = memo(
           targetEl?: Element | null,
         ) => {
           if (readOnly) {
-            toast.info('当前角色仅可查看，不可编辑');
+            toast.info(t('当前角色仅可查看，不可编辑', 'View-only role cannot edit'));
             return;
           }
-          const rect = (targetEl?.closest('.ag-cell') ?? targetEl)?.getBoundingClientRect();
+          const cellEl = targetEl?.closest('.ag-cell') ?? targetEl;
+          const rect = cellEl ? getZoomedBoundingClientRect(cellEl, getAppZoomFactor()) : undefined;
           setPosPopup({
             ...next,
             x: rect?.left ?? 80,
@@ -593,7 +601,7 @@ export const AllocationWorkbookGrid = memo(
             width: rect?.width ?? 136,
           });
         },
-        [readOnly],
+        [readOnly, t],
       );
 
       useImperativeHandle(ref, () => ({
@@ -723,7 +731,7 @@ export const AllocationWorkbookGrid = memo(
         const leftCols: ColDef<AllocationGridRow>[] = [
           {
             colId: 'image',
-            headerName: '图片',
+            headerName: t('图片', 'Image'),
             pinned: leftPin,
             lockPinned: !isNarrowViewport,
             initialWidth: isNarrowViewport ? 42 : 50,
@@ -750,7 +758,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: 'spu',
-            headerName: '款号',
+            headerName: t('款号', 'Style'),
             pinned: leftPin,
             lockPinned: !isNarrowViewport,
             initialWidth: getSpuColumnWidth(isNarrowViewport),
@@ -777,12 +785,17 @@ export const AllocationWorkbookGrid = memo(
                   unbalancedTitle = bad
                     .map(
                       ({ country }) =>
-                        `${country}款内未配平：${((data.summaryRow!.countryData[country].group?.totalFinalRatio || 0) * 100).toFixed(2)}%`,
+                        tf('{country}款内未配平：{pct}%', '{country} style unbalanced: {pct}%', {
+                          country: tc(country),
+                          pct: ((data.summaryRow!.countryData[country].group?.totalFinalRatio || 0) * 100).toFixed(2),
+                        }),
                     )
-                    .join('；');
+                    .join(t('；', '; '));
                 }
               } else if (mode === 'single' && data.singleRow && isSingleRowUnbalanced(data.singleRow)) {
-                unbalancedTitle = `款内未配平：${(data.singleRow.group.totalFinalRatio * 100).toFixed(2)}%`;
+                unbalancedTitle = tf('款内未配平：{pct}%', 'Style unbalanced: {pct}%', {
+                  pct: (data.singleRow.group.totalFinalRatio * 100).toFixed(2),
+                });
               }
               return (
                 <div className="flex items-center gap-1 min-w-0 w-full">
@@ -791,7 +804,7 @@ export const AllocationWorkbookGrid = memo(
                     tabIndex={-1}
                     onClick={() => callbacksRef.current.onJumpToSpuHierarchy(data.spu, data.color)}
                     className="font-mono font-bold text-xs text-primary hover:underline truncate text-left cursor-pointer"
-                    title={`${displayCode}（左键前往库销看板，右键打开操作菜单）`}
+                    title={tf('{code}（左键前往库销看板，右键打开操作菜单）', '{code} (Left-click for Inventory Board, right-click for actions)', { code: displayCode })}
                   >
                     {displayCode}
                   </button>
@@ -806,7 +819,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: 'color',
-            headerName: '颜色',
+            headerName: t('颜色', 'Color'),
             pinned: leftPin,
             lockPinned: !isNarrowViewport,
             initialWidth: isNarrowViewport ? 104 : 134,
@@ -836,9 +849,9 @@ export const AllocationWorkbookGrid = memo(
                         callbacksRef.current.onOpenSizeDrawer(mode, data.id);
                       }}
                       className="aw-size-trigger font-mono bg-muted/70 text-muted-foreground hover:bg-primary/12 hover:text-primary shrink-0"
-                      title="点击查看尺码派生比例明细"
+                      title={t('点击查看尺码派生比例明细', 'Click to view derived size breakdown')}
                     >
-                      {skuCount}码
+                      {tf('{count}码', '{count} sz', { count: skuCount })}
                     </button>
                   )}
                 </div>
@@ -847,17 +860,17 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: 'category',
-            headerName: '品类',
+            headerName: t('品类', 'Category'),
             pinned: leftPin,
             lockPinned: !isNarrowViewport,
             hide: isNarrowViewport,
             initialWidth: 112,
             minWidth: 72,
             valueGetter: ({ data }) => data?.category || '-',
-            tooltipValueGetter: ({ data }) => data?.category || '-',
+            tooltipValueGetter: ({ data }) => (data?.category ? td(data.category) : '-'),
             cellRenderer: ({ value }: ICellRendererParams<AllocationGridRow>) => (
               <span className="text-[11px] text-muted-foreground truncate w-full">
-                {String(value || '-')}
+                {value && value !== '-' ? td(String(value)) : '-'}
               </span>
             ),
           },
@@ -865,13 +878,14 @@ export const AllocationWorkbookGrid = memo(
 
         if (mode === 'summary') {
           const countryGroups: ColGroupDef<AllocationGridRow>[] = SUMMARY_ALLOCATION_COUNTRIES.map(
-            (tc) => {
-              const c = tc.country;
+            (countryItem) => {
+              const c = countryItem.country;
+              const countryDisplay = tc(c);
               const isThai = c === '泰国';
 
               const ratioCol: ColDef<AllocationGridRow> = {
                 colId: `ratio:${c}`,
-                headerName: '颜色比例',
+                headerName: t('颜色比例', 'Color Ratio'),
                 initialWidth: 88,
                 minWidth: 72,
                 editable: ({ data }) => {
@@ -914,7 +928,7 @@ export const AllocationWorkbookGrid = memo(
                   if (!text) return false;
                   const ratio = parseColorRatioInput(text);
                   if (ratio === null) {
-                    toast.error('请输入 0 到 100 之间的有效比例');
+                    toast.error(t('请输入 0 到 100 之间的有效比例', 'Enter a valid ratio between 0 and 100'));
                     return false;
                   }
                   if (ratio !== parseColorRatioInput(initialText)) {
@@ -924,12 +938,21 @@ export const AllocationWorkbookGrid = memo(
                 },
                 tooltipValueGetter: ({ data }) => {
                   const cd = data?.summaryRow?.countryData[c];
-                  if (!cd || !cd.group) return `${tc.label}: 无在售数据`;
+                  if (!cd || !cd.group) return tf('{country}: 无在售数据', '{country}: No active sales data', { country: countryDisplay });
                   const r7 = cd.hasReference7d ? `${(cd.colorRatio7d * 100).toFixed(1)}%` : '-';
                   const r30 = cd.hasReference30d ? `${(cd.colorRatio30d * 100).toFixed(1)}%` : '-';
                   const r90 = cd.hasReference90d ? `${(cd.colorRatio90d * 100).toFixed(1)}%` : '-';
-                  const tpl = cd.hitTemplate ? cd.hitTemplate.sizeSegment : '无模板';
-                  return `${tc.label} | 7/30/90d参考: ${r7}/${r30}/${r90} | 30d销量: ${cd.sales30d} | 库存: ${cd.availableStock} | 定位: ${cd.spuPosition || '-'} | 模板: ${tpl}`;
+                  const tpl = cd.hitTemplate ? cd.hitTemplate.sizeSegment : t('无模板', 'No template');
+                  return tf('{country} | 7/30/90d参考: {r7}/{r30}/{r90} | 30d销量: {sales} | 库存: {stock} | 定位: {pos} | 模板: {tpl}', '{country} | 7/30/90D Ref: {r7}/{r30}/{r90} | 30D Sales: {sales} | Stock: {stock} | Tier: {pos} | Curve: {tpl}', {
+                    country: countryDisplay,
+                    r7,
+                    r30,
+                    r90,
+                    sales: cd.sales30d,
+                    stock: cd.availableStock,
+                    pos: cd.spuPosition ? td(cd.spuPosition) : '-',
+                    tpl,
+                  });
                 },
                 cellClass: ({ data }) => {
                   const classes = ['aw-ratio-cell', 'font-mono', 'text-xs'];
@@ -951,7 +974,7 @@ export const AllocationWorkbookGrid = memo(
                 ratioCol,
                 {
                   colId: `newRatio:${c}`,
-                  headerName: '新品比例',
+                  headerName: t('新品比例', 'New Ratio'),
                   initialWidth: 78,
                   minWidth: 68,
                   cellClass: isThai ? 'aw-thai-col font-mono text-[11px]' : 'font-mono text-[11px]',
@@ -964,7 +987,7 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `ref:${c}`,
-                  headerName: '7d / 30d / 90d 参考',
+                  headerName: t('7d / 30d / 90d 参考', '7D / 30D / 90D Ref'),
                   initialWidth: 168,
                   minWidth: 148,
                   cellClass: isThai ? 'aw-thai-col' : undefined,
@@ -991,7 +1014,7 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `dev:${c}`,
-                  headerName: '比例偏差',
+                  headerName: t('比例偏差', 'Ratio Divergence'),
                   initialWidth: 228,
                   minWidth: 212,
                   cellClass: isThai ? 'aw-thai-col' : undefined,
@@ -1014,7 +1037,7 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `sales30d:${c}`,
-                  headerName: '30d销量',
+                  headerName: t('30d销量', '30D Sales'),
                   initialWidth: 78,
                   minWidth: 64,
                   cellClass: `${isThai ? 'aw-thai-col ' : ''}font-mono text-[11px] justify-end`,
@@ -1022,13 +1045,13 @@ export const AllocationWorkbookGrid = memo(
                     const cd = data?.summaryRow?.countryData[c];
                     if (!cd || !cd.group) return '-';
                     return cd.sales30d > 0 || cd.sales > 0 || cd.sales90d > 0
-                      ? cd.sales30d.toLocaleString('zh-CN')
+                      ? nf(cd.sales30d)
                       : '-';
                   },
                 },
                 {
                   colId: `stock:${c}`,
-                  headerName: '可用库存',
+                  headerName: t('可用库存', 'Avail Stock'),
                   initialWidth: 74,
                   minWidth: 64,
                   cellClass: `${isThai ? 'aw-thai-col ' : ''}font-mono text-[11px] text-muted-foreground justify-end`,
@@ -1039,7 +1062,7 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `pos:${c}`,
-                  headerName: '定位',
+                  headerName: t('定位', 'Positioning'),
                   initialWidth: 136,
                   minWidth: 120,
                   cellClass: isThai ? 'aw-thai-col' : undefined,
@@ -1080,7 +1103,7 @@ export const AllocationWorkbookGrid = memo(
                             );
                           }}
                           className="aw-pos-trigger aw-tier-trigger"
-                          title={canEditTier ? `点击修改 ${c} 款式定位` : `款式定位: ${spuTierVal}`}
+                          title={canEditTier ? tf('点击修改 {country} 款式定位', 'Click to edit {country} style tier', { country: countryDisplay }) : tf('款式定位: {tier}', 'Style tier: {tier}', { tier: td(spuTierVal) })}
                         >
                           <PositionBadge tier={spuTierVal} block />
                         </button>
@@ -1103,16 +1126,16 @@ export const AllocationWorkbookGrid = memo(
                             );
                           }}
                           className={`aw-pos-trigger ${colorStatus.toneClass}`}
-                          title={canEditColor ? `点击修改 ${c} ${data.color} 颜色定位` : `颜色定位: ${colorStatus.label}`}
+                          title={canEditColor ? tf('点击修改 {country} {color} 颜色定位', 'Click to edit {country} {color} status', { country: countryDisplay, color: data.color }) : tf('颜色定位: {status}', 'Color status: {status}', { status: td(colorStatus.label) })}
                         >
-                          <span>{colorStatus.label}</span>
+                          <span>{td(colorStatus.label)}</span>
                         </button>
                         <button
                           type="button"
                           tabIndex={-1}
                           onClick={() => callbacksRef.current.onJumpToPosition(cd.group!, data.color)}
                           className="text-muted-foreground hover:text-primary p-0.5 cursor-pointer shrink-0"
-                          title={`前往【${cd.group.spu}】${data.color}定位维护`}
+                          title={tf('前往【{spu}】{color}定位维护', 'Go to [{spu}] {color} positioning', { spu: cd.group.spu, color: data.color })}
                         >
                           <ExternalLink className="w-3 h-3" />
                         </button>
@@ -1122,7 +1145,7 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `tpl:${c}`,
-                  headerName: '命中',
+                  headerName: t('命中', 'Curve'),
                   initialWidth: 78,
                   minWidth: 64,
                   cellClass: isThai ? 'aw-thai-col' : undefined,
@@ -1137,7 +1160,7 @@ export const AllocationWorkbookGrid = memo(
                         tabIndex={-1}
                         onClick={() => callbacksRef.current.onOpenSizeCurve(data.spu, c, cd.group)}
                         className="text-primary hover:underline text-[10.5px] font-mono truncate cursor-pointer"
-                        title={`命中模板: ${cd.hitTemplate.sizeSegment}`}
+                        title={tf('命中模板: {seg}', 'Matched curve: {seg}', { seg: cd.hitTemplate.sizeSegment })}
                       >
                         {cd.hitTemplate.sizeSegment}
                       </button>
@@ -1146,9 +1169,9 @@ export const AllocationWorkbookGrid = memo(
                 },
                 {
                   colId: `act:${c}`,
-                  headerName: '操作',
-                  initialWidth: 256,
-                  minWidth: 236,
+                  headerName: t('操作', 'Actions'),
+                  initialWidth: locale === 'en' ? 272 : 256,
+                  minWidth: locale === 'en' ? 250 : 236,
                   cellClass: isThai ? 'aw-thai-col' : undefined,
                   cellRenderer: ({ data }: ICellRendererParams<AllocationGridRow>) => {
                     if (!data?.summaryRow || !data.firstCountryStyleMap[c]) return null;
@@ -1170,7 +1193,7 @@ export const AllocationWorkbookGrid = memo(
                             }
                             className="aw-action-btn text-primary hover:bg-primary/15 border border-primary/20 disabled:opacity-40"
                           >
-                            应用{period}
+                            {tf('应用{period}', 'Use {period}', { period })}
                           </button>
                         ))}
                         <button
@@ -1180,7 +1203,7 @@ export const AllocationWorkbookGrid = memo(
                           onClick={() => callbacksRef.current.onAutoBalanceSpu(targetGroup, c)}
                           className="aw-action-btn aw-action-btn--balance border border-primary/30 text-primary hover:bg-primary/15 disabled:opacity-40"
                         >
-                          配平
+                          {t('配平', 'Balance')}
                         </button>
                       </div>
                     );
@@ -1189,7 +1212,7 @@ export const AllocationWorkbookGrid = memo(
               ];
 
               return {
-                headerName: tc.label,
+                headerName: countryDisplay,
                 groupId: `country:${c}`,
                 marryChildren: true,
                 children: countryChildren,
@@ -1201,10 +1224,11 @@ export const AllocationWorkbookGrid = memo(
         }
 
         // 单国列表视图
+        const selectedCountryDisplay = tc(selectedCountry);
         const singleCols: ColDef<AllocationGridRow>[] = [
           {
             colId: `ratio:${selectedCountry}`,
-            headerName: readOnly ? '颜色比例(只读)' : '颜色比例(可编辑)',
+            headerName: readOnly ? t('颜色比例(只读)', 'Color Ratio (Read-only)') : t('颜色比例(可编辑)', 'Color Ratio (Editable)'),
             initialWidth: 102,
             minWidth: 76,
             editable: ({ data }) =>
@@ -1242,7 +1266,7 @@ export const AllocationWorkbookGrid = memo(
               if (!text) return false;
               const ratio = parseColorRatioInput(text);
               if (ratio === null) {
-                toast.error('请输入 0 到 100 之间的有效比例');
+                toast.error(t('请输入 0 到 100 之间的有效比例', 'Enter a valid ratio between 0 and 100'));
                 return false;
               }
               if (ratio !== parseColorRatioInput(initialText)) {
@@ -1266,7 +1290,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `newRatio:${selectedCountry}`,
-            headerName: '新品比例',
+            headerName: t('新品比例', 'New Ratio'),
             initialWidth: 84,
             minWidth: 68,
             cellClass: 'font-mono text-[11px] justify-end',
@@ -1277,7 +1301,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `ref:${selectedCountry}`,
-            headerName: '7d / 30d / 90d 参考',
+            headerName: t('7d / 30d / 90d 参考', '7D / 30D / 90D Ref'),
             initialWidth: 168,
             minWidth: 148,
             cellRenderer: ({ data }: ICellRendererParams<AllocationGridRow>) => {
@@ -1298,7 +1322,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `dev:${selectedCountry}`,
-            headerName: '比例偏差',
+            headerName: t('比例偏差', 'Ratio Divergence'),
             initialWidth: 228,
             minWidth: 212,
             cellRenderer: ({ data }: ICellRendererParams<AllocationGridRow>) => {
@@ -1320,16 +1344,16 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `sales30d:${selectedCountry}`,
-            headerName: '30d销量',
+            headerName: t('30d销量', '30D Sales'),
             initialWidth: 84,
             minWidth: 64,
             cellClass: 'font-mono text-[11px] justify-end',
             valueGetter: ({ data }) =>
-              data?.singleRow ? data.singleRow.colorSales30d.toLocaleString('zh-CN') : '-',
+              data?.singleRow ? nf(data.singleRow.colorSales30d) : '-',
           },
           {
             colId: `stock:${selectedCountry}`,
-            headerName: '可用库存',
+            headerName: t('可用库存', 'Avail Stock'),
             initialWidth: 78,
             minWidth: 64,
             cellClass: 'font-mono text-[11px] text-muted-foreground justify-end',
@@ -1337,7 +1361,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `pos:${selectedCountry}`,
-            headerName: '定位',
+            headerName: t('定位', 'Positioning'),
             initialWidth: 142,
             minWidth: 124,
             cellClassRules: {
@@ -1376,7 +1400,7 @@ export const AllocationWorkbookGrid = memo(
                       );
                     }}
                     className="aw-pos-trigger aw-tier-trigger"
-                    title={canEditTier ? `点击修改 ${selectedCountry} 款式定位` : `款式定位: ${spuTierVal}`}
+                    title={canEditTier ? tf('点击修改 {country} 款式定位', 'Click to edit {country} style tier', { country: selectedCountryDisplay }) : tf('款式定位: {tier}', 'Style tier: {tier}', { tier: td(spuTierVal) })}
                   >
                     <PositionBadge tier={spuTierVal} block />
                   </button>
@@ -1399,16 +1423,16 @@ export const AllocationWorkbookGrid = memo(
                       );
                     }}
                     className={`aw-pos-trigger ${colorStatus.toneClass}`}
-                    title={canEditColor ? `点击修改 ${selectedCountry} ${r.color} 颜色定位` : `颜色定位: ${colorStatus.label}`}
+                    title={canEditColor ? tf('点击修改 {country} {color} 颜色定位', 'Click to edit {country} {color} status', { country: selectedCountryDisplay, color: r.color }) : tf('颜色定位: {status}', 'Color status: {status}', { status: td(colorStatus.label) })}
                   >
-                    <span>{colorStatus.label}</span>
+                    <span>{td(colorStatus.label)}</span>
                   </button>
                   <button
                     type="button"
                     tabIndex={-1}
                     onClick={() => callbacksRef.current.onJumpToPosition(r.group, r.color)}
                     className="text-muted-foreground hover:text-primary p-0.5 cursor-pointer shrink-0"
-                    title={`前往【${r.spu}】${r.color}定位维护`}
+                    title={tf('前往【{spu}】{color}定位维护', 'Go to [{spu}] {color} positioning', { spu: r.spu, color: r.color })}
                   >
                     <ExternalLink className="w-3 h-3" />
                   </button>
@@ -1418,7 +1442,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `tpl:${selectedCountry}`,
-            headerName: '命中模板',
+            headerName: t('命中模板', 'Matched Curve'),
             initialWidth: 120,
             minWidth: 72,
             cellRenderer: ({ data }: ICellRendererParams<AllocationGridRow>) => {
@@ -1434,7 +1458,7 @@ export const AllocationWorkbookGrid = memo(
                     callbacksRef.current.onOpenSizeCurve(r.spu, selectedCountry, r.group)
                   }
                   className="text-primary hover:underline text-[10.5px] font-mono truncate cursor-pointer"
-                  title={`命中模板: ${r.hitTemplate.sizeSegment}`}
+                  title={tf('命中模板: {seg}', 'Matched curve: {seg}', { seg: r.hitTemplate.sizeSegment })}
                 >
                   {r.hitTemplate.sizeSegment}
                 </button>
@@ -1443,7 +1467,7 @@ export const AllocationWorkbookGrid = memo(
           },
           {
             colId: `act:${selectedCountry}`,
-            headerName: '款内操作',
+            headerName: t('款内操作', 'Style Actions'),
             initialWidth: 274,
             minWidth: 252,
             cellRenderer: ({ data }: ICellRendererParams<AllocationGridRow>) => {
@@ -1454,7 +1478,7 @@ export const AllocationWorkbookGrid = memo(
                 isPositionObsolete(r.group.spuPosition) ||
                 normalizeProductPositionTier(r.group.spuPosition) === '淘汰'
               ) {
-                return <span className="text-muted-foreground text-[10px]">淘汰款</span>;
+                return <span className="text-muted-foreground text-[10px]">{t('淘汰款', 'Obsolete')}</span>;
               }
               return (
                 <div className="flex items-center gap-1 whitespace-nowrap">
@@ -1473,7 +1497,7 @@ export const AllocationWorkbookGrid = memo(
                       }
                       className="aw-action-btn text-primary hover:bg-primary/15 border border-primary/20 disabled:opacity-40"
                     >
-                      应用{period}
+                      {tf('应用{period}', 'Use {period}', { period })}
                     </button>
                   ))}
                   <button
@@ -1485,7 +1509,7 @@ export const AllocationWorkbookGrid = memo(
                     }
                     className="aw-action-btn border border-primary/30 text-primary hover:bg-primary/15 disabled:opacity-40"
                   >
-                    自动配平
+                    {t('自动配平', 'Auto-Balance')}
                   </button>
                 </div>
               );
@@ -1499,10 +1523,24 @@ export const AllocationWorkbookGrid = memo(
         isNarrowViewport,
         isSingleRowObsolete,
         isSummaryCellObsolete,
+        locale,
         mode,
+        nf,
+        openPositionPopup,
         readOnly,
         selectedCountry,
+        t,
+        tc,
+        td,
+        tf,
       ]);
+
+      useEffect(() => {
+        const api = gridRef.current?.api;
+        if (!api) return;
+        api.refreshHeader?.();
+        api.refreshCells?.({ force: true });
+      }, [locale]);
 
       useEffect(() => {
         const api = gridRef.current?.api;
@@ -1631,7 +1669,7 @@ export const AllocationWorkbookGrid = memo(
               return true;
             }
           } catch (error) {
-            toast.error((error as Error).message || '粘贴比例失败');
+            toast.error((error as Error).message || t('粘贴比例失败', 'Failed to paste ratios'));
             return true;
           }
           return false;
@@ -1740,7 +1778,7 @@ export const AllocationWorkbookGrid = memo(
           ref={wrapperRef}
           className="allocation-workbook-grid"
           role="region"
-          aria-label="颜色比例工作簿表格"
+          aria-label={t('颜色比例工作簿表格', 'Color ratio workbook grid')}
           tabIndex={-1}
           onCopyCapture={handleCopy}
           onPasteCapture={handlePaste}
@@ -1753,6 +1791,7 @@ export const AllocationWorkbookGrid = memo(
             key={mode === 'summary' ? 'summary' : `single:${selectedCountry}`}
             ref={gridRef}
             theme={theme}
+            localeText={agGridLocale}
             rowData={rowData}
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
@@ -1763,8 +1802,8 @@ export const AllocationWorkbookGrid = memo(
             rowHeight={38}
             rowBuffer={6}
             loading={loading && rowData.length === 0}
-            overlayNoRowsTemplate="未找到符合条件的款色比例记录"
-            overlayLoadingTemplate="正在加载比例数据..."
+            overlayNoRowsTemplate={t('未找到符合条件的款色比例记录', 'No matching style-color ratio records found')}
+            overlayLoadingTemplate={t('正在加载比例数据...', 'Loading ratio data...')}
             stopEditingWhenCellsLoseFocus
             enterNavigatesVerticallyAfterEdit
             onCellClicked={({ api, data, column, rowIndex, node, event }) => {
@@ -1794,7 +1833,7 @@ export const AllocationWorkbookGrid = memo(
                 {posPopup.kind === 'tier' && (
                   <>
                     <div className="aw-popover-section-label">
-                      {posPopup.spu} · {posPopup.country}款式定位
+                      {posPopup.spu} · {tf('{country}款式定位', '{country} Style Tier', { country: tc(posPopup.country) })}
                     </div>
                     {EDITABLE_TIERS.map((tier) => {
                       const selected = posPopup.currentTier === tier;
@@ -1803,7 +1842,7 @@ export const AllocationWorkbookGrid = memo(
                           key={tier}
                           type="button"
                           className={selected ? 'is-selected' : ''}
-                          title={POSITION_TIER_CONFIGS[tier]?.desc}
+                          title={getPositionTierDesc(tier, locale)}
                           onClick={() => {
                             const orig =
                               posPopup.currentTier &&
@@ -1837,7 +1876,7 @@ export const AllocationWorkbookGrid = memo(
                             setPosPopup(null);
                           }}
                         >
-                          <span className="text-muted-foreground">撤销本次修改</span>
+                          <span className="text-muted-foreground">{t('撤销本次修改', 'Revert change')}</span>
                         </button>
                       </>
                     )}
@@ -1846,7 +1885,7 @@ export const AllocationWorkbookGrid = memo(
                 {posPopup.kind === 'colorStatus' && (
                   <>
                     <div className="aw-popover-section-label">
-                      {posPopup.color} · {posPopup.country}颜色定位
+                      {posPopup.color} · {tf('{country}颜色定位', '{country} Color Status', { country: tc(posPopup.country) })}
                     </div>
                     {COLOR_STATUSES.map((status) => {
                       const selected = posPopup.currentStatus === status;
@@ -1856,7 +1895,7 @@ export const AllocationWorkbookGrid = memo(
                           key={status}
                           type="button"
                           className={selected ? 'is-selected' : ''}
-                          title={COLOR_STATUS_CONFIGS[status]?.desc}
+                          title={getColorStatusDesc(status, locale)}
                           onClick={() => {
                             const orig = COLOR_STATUSES.includes(
                               posPopup.currentStatus as ColorStatus,
@@ -1874,7 +1913,7 @@ export const AllocationWorkbookGrid = memo(
                           }}
                         >
                           <span className={`aw-menu-badge ${badgeTone}`}>
-                            {COLOR_STATUS_CONFIGS[status].label}
+                            {td(COLOR_STATUS_CONFIGS[status].label)}
                           </span>
                           {selected && <Check className="w-3 h-3" />}
                         </button>
@@ -1894,7 +1933,7 @@ export const AllocationWorkbookGrid = memo(
                             setPosPopup(null);
                           }}
                         >
-                          <span className="text-muted-foreground">撤销本次修改</span>
+                          <span className="text-muted-foreground">{t('撤销本次修改', 'Revert change')}</span>
                         </button>
                       </>
                     )}

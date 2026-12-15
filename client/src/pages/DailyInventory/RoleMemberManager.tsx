@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getActiveLocale, tdStatic, tStatic, useLocale, type AppLocale } from '@/i18n';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import {
   Building2,
@@ -38,8 +39,8 @@ export type SelectedEntity = {
   sub?: string | null;
 };
 
-function initialOf(name: string) {
-  return name.replace(/[^一-龥a-zA-Z0-9]/g, '').charAt(0) || '用';
+function initialOf(name: string, locale: AppLocale = 'zh-CN') {
+  return name.replace(/[^一-龥a-zA-Z0-9]/g, '').charAt(0) || (locale === 'en' ? 'U' : '用');
 }
 
 const ROLE_DISPLAY_ORDER: Record<string, number> = {
@@ -54,10 +55,14 @@ function errorMessage(error: unknown) {
     const data = (
       error as { response?: { data?: { message?: string | string[] } } }
     ).response?.data;
-    if (Array.isArray(data?.message)) return data.message.join('；');
-    if (data?.message) return data.message;
+    if (Array.isArray(data?.message)) {
+      return data.message
+        .map((msg) => tdStatic(msg))
+        .join(getActiveLocale() === 'en' ? '; ' : '；');
+    }
+    if (data?.message) return tdStatic(data.message);
   }
-  return '角色成员操作失败，请稍后重试。';
+  return tStatic('角色成员操作失败，请稍后重试。', 'Role member operation failed. Please try again later.');
 }
 
 /**
@@ -100,6 +105,7 @@ function MemberCapsule({
     name: string,
   ) => void;
 }) {
+  const { locale, t, tf, td } = useLocale();
   const key = `${roleId}:${type}:${id}`;
   const isConfirming = confirmingKey === key;
   const isDeleting = deletingKey === key;
@@ -107,12 +113,12 @@ function MemberCapsule({
   return (
     <div
       className={`role-capsule-item role-capsule-${type} ${isConfirming ? 'is-confirming' : ''}`}
-      title={sub ? `${name} (${sub})` : name}
+      title={sub ? `${td(name)} (${td(sub)})` : td(name)}
     >
       {type === 'user' && (
         <Avatar className="role-capsule-avatar">
           {avatar && <AvatarImage src={avatar} alt={name} loading="lazy" />}
-          <AvatarFallback>{initialOf(name)}</AvatarFallback>
+          <AvatarFallback>{initialOf(name, locale)}</AvatarFallback>
         </Avatar>
       )}
 
@@ -142,8 +148,8 @@ function MemberCapsule({
         </span>
       )}
 
-      <span className="role-capsule-label">{name}</span>
-      {sub && type === 'user' && <span className="role-capsule-sub">{sub}</span>}
+      <span className="role-capsule-label">{td(name)}</span>
+      {sub && type === 'user' && <span className="role-capsule-sub">{td(sub)}</span>}
 
       {removable && !isConfirming && (
         <button
@@ -151,8 +157,8 @@ function MemberCapsule({
           className="role-capsule-remove"
           disabled={disabled || isDeleting}
           onClick={() => onRequestRemove(key)}
-          title={`从【${roleName}】移除`}
-          aria-label={`从${roleName}移除${name}`}
+          title={tf('从【{roleName}】移除', 'Remove from [{roleName}]', { roleName })}
+          aria-label={tf('从{roleName}移除{name}', 'Remove {name} from {roleName}', { roleName, name })}
         >
           {isDeleting ? (
             <LoaderCircle className="admin-spinner" size={10} />
@@ -164,13 +170,13 @@ function MemberCapsule({
 
       {removable && isConfirming && (
         <div className="role-capsule-confirm-box">
-          <span className="role-capsule-confirm-hint">确认移除?</span>
+          <span className="role-capsule-confirm-hint">{t('确认移除?', 'Remove?')}</span>
           <button
             type="button"
             className="role-capsule-confirm-btn"
             disabled={disabled || isDeleting}
             onClick={() => onConfirmRemove(roleId, roleName, type, id, name)}
-            title="确认移除"
+            title={t('确认移除', 'Confirm removal')}
           >
             {isDeleting ? (
               <LoaderCircle className="admin-spinner" size={10} />
@@ -183,7 +189,7 @@ function MemberCapsule({
             className="role-capsule-cancel-btn"
             disabled={disabled || isDeleting}
             onClick={onCancelRemove}
-            title="取消"
+            title={t('取消', 'Cancel')}
           >
             <X size={11} />
           </button>
@@ -215,6 +221,7 @@ function UnifiedSearchSection({
     selected: SelectedEntity[],
   ) => Promise<void>;
 }) {
+  const { locale, t, tf } = useLocale();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<{
@@ -295,14 +302,14 @@ function UnifiedSearchSection({
     <div className="role-unified-search-panel">
       <div className="role-unified-search-header">
         <span className="role-unified-search-title">
-          添加成员至【{roleName}】
+          {tf('添加成员至【{roleName}】', 'Add Members to [{roleName}]', { roleName })}
         </span>
         <button
           type="button"
           className="role-unified-close-btn"
           onClick={onClose}
           disabled={actionBusy}
-          title="关闭"
+          title={t('关闭', 'Close')}
         >
           <X size={14} />
         </button>
@@ -312,7 +319,7 @@ function UnifiedSearchSection({
       {selected.length > 0 && (
         <div className="role-unified-selected-bar">
           <span className="role-unified-selected-hint">
-            已选 {selected.length} 项:
+            {tf('已选 {count} 项:', '{count} selected:', { count: selected.length })}
           </span>
           <div className="role-unified-selected-tags">
             {selected.map((item) => (
@@ -337,7 +344,7 @@ function UnifiedSearchSection({
                   type="button"
                   className="role-chip-remove"
                   onClick={() => toggleSelect(item)}
-                  title="取消选中"
+                  title={t('取消选中', 'Deselect')}
                 >
                   <X size={11} />
                 </button>
@@ -354,7 +361,10 @@ function UnifiedSearchSection({
           ref={inputRef}
           type="text"
           className="role-unified-input"
-          placeholder="搜索姓名、邮箱、部门或群聊（如输入“计划”）..."
+          placeholder={t(
+            '搜索姓名、邮箱、部门或群聊（如输入“计划”）...',
+            'Search name, email, department, or group chat...',
+          )}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           disabled={actionBusy}
@@ -368,8 +378,8 @@ function UnifiedSearchSection({
               e.stopPropagation();
             }}
             onClick={() => setQuery('')}
-            aria-label="清空搜索"
-            title="清空搜索"
+            aria-label={t('清空搜索', 'Clear search')}
+            title={t('清空搜索', 'Clear search')}
           >
             <X size={12} />
           </button>
@@ -381,20 +391,20 @@ function UnifiedSearchSection({
         {searching && (
           <div className="role-unified-loading">
             <LoaderCircle className="admin-spinner" size={14} />
-            <span>正在搜索平台通讯录与群组…</span>
+            <span>{t('正在搜索平台通讯录与群组…', 'Searching directory and group chats…')}</span>
           </div>
         )}
 
         {!searching && query.trim() && totalResultsCount === 0 && (
           <div className="role-unified-empty">
-            <span>未找到包含 “{query}” 的人员、部门或群聊</span>
+            <span>{tf('未找到包含 “{query}” 的人员、部门或群聊', 'No users, departments, or chats matching "{query}"', { query })}</span>
           </div>
         )}
 
         {!searching && !query.trim() && (
           <div className="role-unified-preset-area">
             <div className="role-unified-preset-hint">
-              输入关键词同时搜索平台人员、部门或群聊；也可快捷授权应用开发者：
+              {t('输入关键词同时搜索平台人员、部门或群聊；也可快捷授权应用开发者：', 'Enter keywords to search users, departments, or group chats, or grant access to App Developers:')}
             </div>
             {!hasAppDeveloper && (
               <div
@@ -405,7 +415,7 @@ function UnifiedSearchSection({
                   toggleSelect({
                     type: 'developer',
                     id: 'app_developer',
-                    name: '当前应用开发者',
+                    name: t('当前应用开发者', 'App Developers'),
                   })
                 }
               >
@@ -414,8 +424,8 @@ function UnifiedSearchSection({
                     <Code2 size={13} />
                   </span>
                   <div className="role-item-meta">
-                    <strong>当前应用开发者</strong>
-                    <span>授权当前应用的开发者拥有该角色</span>
+                    <strong>{t('当前应用开发者', 'Current App Developers')}</strong>
+                    <span>{t('授权当前应用的开发者拥有该角色', 'Grant this role to developers of the current app')}</span>
                   </div>
                 </div>
                 <div className="role-unified-checkbox">
@@ -433,7 +443,7 @@ function UnifiedSearchSection({
               <div className="role-unified-group">
                 <div className="role-unified-group-header">
                   <span className="role-unified-group-title">
-                    <Users size={12} className="text-muted-foreground" /> 人员 ({results.users.length})
+                    <Users size={12} className="text-muted-foreground" /> {tf('人员 ({count})', 'People ({count})', { count: results.users.length })}
                   </span>
                 </div>
                 {results.users.map((u) => {
@@ -459,7 +469,7 @@ function UnifiedSearchSection({
                           {u.avatar && (
                             <AvatarImage src={u.avatar} alt={u.name} />
                           )}
-                          <AvatarFallback>{initialOf(u.name)}</AvatarFallback>
+                          <AvatarFallback>{initialOf(u.name, locale)}</AvatarFallback>
                         </Avatar>
                         <div className="role-item-meta">
                           <strong>{u.name}</strong>
@@ -480,7 +490,7 @@ function UnifiedSearchSection({
               <div className="role-unified-group">
                 <div className="role-unified-group-header">
                   <span className="role-unified-group-title">
-                    <Building2 size={12} className="text-blue-600" /> 部门 ({results.departments.length})
+                    <Building2 size={12} className="text-blue-600" /> {tf('部门 ({count})', 'Departments ({count})', { count: results.departments.length })}
                   </span>
                 </div>
                 {results.departments.map((d) => {
@@ -505,7 +515,7 @@ function UnifiedSearchSection({
                         </span>
                         <div className="role-item-meta">
                           <strong>{d.name}</strong>
-                          <span>组织部门</span>
+                          <span>{t('组织部门', 'Department')}</span>
                         </div>
                       </div>
                       <div className="role-unified-checkbox">
@@ -522,7 +532,7 @@ function UnifiedSearchSection({
               <div className="role-unified-group">
                 <div className="role-unified-group-header">
                   <span className="role-unified-group-title">
-                    <MessageSquare size={12} className="text-purple-600" /> 群聊 ({results.chats.length})
+                    <MessageSquare size={12} className="text-purple-600" /> {tf('群聊 ({count})', 'Group Chats ({count})', { count: results.chats.length })}
                   </span>
                 </div>
                 {results.chats.map((c) => {
@@ -539,7 +549,7 @@ function UnifiedSearchSection({
                           id: c.id,
                           name: c.name,
                           avatar: c.avatar,
-                          sub: c.userCount ? `${c.userCount}人` : undefined,
+                          sub: c.userCount ? tf('{count}人', '{count} members', { count: c.userCount }) : undefined,
                         })
                       }
                     >
@@ -560,8 +570,8 @@ function UnifiedSearchSection({
                           <strong>{c.name}</strong>
                           <span>
                             {c.userCount
-                              ? `群成员 ${c.userCount} 人`
-                              : '协作群聊'}
+                              ? tf('群成员 {count} 人', '{count} members', { count: c.userCount })
+                              : t('协作群聊', 'Team Chat')}
                           </span>
                         </div>
                       </div>
@@ -585,7 +595,7 @@ function UnifiedSearchSection({
           onClick={onClose}
           disabled={actionBusy}
         >
-          取消
+          {t('取消', 'Cancel')}
         </button>
         <button
           type="button"
@@ -596,12 +606,12 @@ function UnifiedSearchSection({
           {actionBusy ? (
             <>
               <LoaderCircle className="admin-spinner" size={12} />
-              <span>保存中…</span>
+              <span>{t('保存中…', 'Saving…')}</span>
             </>
           ) : (
             <>
               <Check size={12} />
-              <span>确认添加 ({selected.length})</span>
+              <span>{tf('确认添加 ({count})', 'Add ({count})', { count: selected.length })}</span>
             </>
           )}
         </button>
@@ -611,6 +621,7 @@ function UnifiedSearchSection({
 }
 
 export default function RoleMemberManager({ readOnly = false }: { readOnly?: boolean }) {
+  const { t, tf, td, tr } = useLocale();
   const [groups, setGroups] = useState<RoleMemberGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -672,12 +683,17 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
         });
 
         const parts: string[] = [];
-        if (userIds.length > 0) parts.push(`${userIds.length}位人员`);
-        if (departmentIds.length > 0) parts.push(`${departmentIds.length}个部门`);
-        if (chatIds.length > 0) parts.push(`${chatIds.length}个群组`);
-        if (isContainsAdmin) parts.push('应用开发者');
+        if (userIds.length > 0) parts.push(tf('{count}位人员', '{count} user(s)', { count: userIds.length }));
+        if (departmentIds.length > 0) parts.push(tf('{count}个部门', '{count} department(s)', { count: departmentIds.length }));
+        if (chatIds.length > 0) parts.push(tf('{count}个群组', '{count} chat(s)', { count: chatIds.length }));
+        if (isContainsAdmin) parts.push(t('应用开发者', 'App Developers'));
 
-        toast.success(`已向【${roleName}】成功添加 ${parts.join('、')}`);
+        toast.success(
+          tf('已向【{roleName}】成功添加 {summary}', 'Added {summary} to [{roleName}]', {
+            roleName,
+            summary: parts.join(t('、', ', ')),
+          }),
+        );
         setActiveAddRoleId(null);
         await load(true);
       } catch (addError) {
@@ -686,7 +702,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
         setActionBusy(false);
       }
     },
-    [load],
+    [load, t, tf],
   );
 
   const handleRemoveEntity = useCallback(
@@ -705,7 +721,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
           type,
           id,
         });
-        toast.success(`已从【${roleName}】移除 ${name}`);
+        toast.success(tf('已从【{roleName}】移除 {name}', 'Removed {name} from [{roleName}]', { roleName, name }));
         setConfirmingKey(null);
         await load(true);
       } catch (removeError) {
@@ -714,14 +730,14 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
         setDeletingKey(null);
       }
     },
-    [load],
+    [load, tf],
   );
 
   if (loading) {
     return (
       <div className="admin-loading">
         <LoaderCircle className="admin-spinner" size={20} />
-        正在读取控制台角色成员…
+        {t('正在读取控制台角色成员…', 'Loading role members…')}
       </div>
     );
   }
@@ -730,11 +746,11 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
     <div className="role-member-panel">
       <div className="role-member-toolbar">
         <div className="role-member-toolbar-text">
-          <strong>角色成员</strong>
+          <strong>{t('角色成员', 'Role Members')}</strong>
           <span>
             {readOnly
-              ? '人员、部门与群组均为平等授权实体；当前为只读查看，成员增删仅管理员可操作。'
-              : '人员、部门与群组均为平等授权实体，修改实时同步至 OpsGrid 角色与权限，无需跳转管理台。'}
+              ? t('人员、部门与群组均为平等授权实体；当前为只读查看，成员增删仅管理员可操作。', 'Users, departments, and chats are equal authorization entities (view-only; only admins can edit).')
+              : t('人员、部门与群组均为平等授权实体，修改实时同步至 OpsGrid 角色与权限，无需跳转管理台。', 'Users, departments, and chats are equal authorization entities; changes sync live to OpsGrid Roles & Permissions.')}
           </span>
         </div>
         <button
@@ -747,20 +763,20 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
             size={14}
             className={refreshing ? 'admin-spinner' : undefined}
           />
-          刷新
+          {t('刷新', 'Refresh')}
         </button>
       </div>
 
       {error && (
         <div className="admin-feedback error" role="alert">
-          <span>{error}</span>
+          <span>{td(error)}</span>
           <button
             type="button"
             className="hud-btn hud-btn-ghost"
             onClick={() => void load()}
           >
             <RefreshCw size={14} />
-            重试
+            {t('重试', 'Retry')}
           </button>
         </div>
       )}
@@ -781,20 +797,22 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
               groupChats.length +
               appDevCount;
             const isAdding = activeAddRoleId === group.roleId;
+            const displayRoleName = tr(
+              INVENTORY_ROLE_LABELS[group.roleId as InventoryRole] || group.roleName,
+            );
 
             return (
               <section className="role-member-card" key={group.roleId}>
                 <header className="role-member-card-header">
                   <div className="role-member-card-title">
                     <ShieldCheck size={14} />
-                    <strong>
-                      {INVENTORY_ROLE_LABELS[group.roleId as InventoryRole] ||
-                        group.roleName}
-                    </strong>
+                    <strong>{displayRoleName}</strong>
                   </div>
                   <div className="role-member-card-header-actions">
                     <span className="role-member-count">
-                      {group.grantedToAll ? '全员' : `${totalScopeCount} 项`}
+                      {group.grantedToAll
+                        ? t('全员', 'Everyone')
+                        : tf('{count} 项', '{count} item(s)', { count: totalScopeCount })}
                     </span>
                     {!readOnly && (
                       <button
@@ -806,22 +824,24 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                         onClick={() => {
                           setActiveAddRoleId(isAdding ? null : group.roleId);
                         }}
-                        title={`为【${group.roleName}】添加成员`}
+                        title={tf('为【{roleName}】添加成员', 'Add members to [{roleName}]', {
+                          roleName: displayRoleName,
+                        })}
                       >
                         {isAdding ? <X size={12} /> : <UserPlus size={12} />}
-                        <span>{isAdding ? '收起' : '添加'}</span>
+                        <span>{isAdding ? t('收起', 'Close') : t('添加', 'Add')}</span>
                       </button>
                     )}
                   </div>
                 </header>
 
-                <p className="role-member-desc">{group.description}</p>
+                <p className="role-member-desc">{td(group.description)}</p>
 
                 {/* 统一综合搜索与添加面板（只读模式不挂载） */}
                 {!readOnly && isAdding && (
                   <UnifiedSearchSection
                     roleId={group.roleId}
-                    roleName={group.roleName}
+                    roleName={displayRoleName}
                     hasAppDeveloper={group.hasAppDeveloper}
                     actionBusy={actionBusy}
                     onClose={() => setActiveAddRoleId(null)}
@@ -836,12 +856,12 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                     {group.grantedToAll && (
                       <div
                         className="role-capsule-item role-capsule-all"
-                        title="该角色对企业全员默认生效"
+                        title={t('该角色对企业全员默认生效', 'This role applies to all workspace members by default')}
                       >
                         <span className="role-capsule-icon-badge all">
                           <Globe size={11} />
                         </span>
-                        <span className="role-capsule-label">企业全员（只读）</span>
+                        <span className="role-capsule-label">{t('企业全员（只读）', 'All Workspace Members (Read-Only)')}</span>
                       </div>
                     )}
 
@@ -850,9 +870,9 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                       <MemberCapsule
                         type="developer"
                         id="app_developer"
-                        name="当前应用开发者"
+                        name={t('当前应用开发者', 'Current App Developers')}
                         roleId={group.roleId}
-                        roleName={group.roleName}
+                        roleName={displayRoleName}
                         removable={!readOnly}
                         confirmingKey={confirmingKey}
                         deletingKey={deletingKey}
@@ -871,7 +891,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                         id={dept.id}
                         name={dept.name}
                         roleId={group.roleId}
-                        roleName={group.roleName}
+                        roleName={displayRoleName}
                         removable={!readOnly}
                         confirmingKey={confirmingKey}
                         deletingKey={deletingKey}
@@ -891,7 +911,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                         name={chat.name}
                         avatar={chat.avatar}
                         roleId={group.roleId}
-                        roleName={group.roleName}
+                        roleName={displayRoleName}
                         removable={!readOnly}
                         confirmingKey={confirmingKey}
                         deletingKey={deletingKey}
@@ -912,7 +932,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                         avatar={member.avatar}
                         sub={member.department || member.email || undefined}
                         roleId={group.roleId}
-                        roleName={group.roleName}
+                        roleName={displayRoleName}
                         removable={!readOnly}
                         confirmingKey={confirmingKey}
                         deletingKey={deletingKey}
@@ -926,7 +946,7 @@ export default function RoleMemberManager({ readOnly = false }: { readOnly?: boo
                     {totalScopeCount === 0 && !group.grantedToAll && (
                       <div className="role-member-empty-capsule">
                         <Users size={14} />
-                        <span>{readOnly ? '暂无成员' : '暂无成员，点击右上角「+ 添加」'}</span>
+                        <span>{readOnly ? t('暂无成员', 'No members') : t('暂无成员，点击右上角「+ 添加」', 'No members yet — click "Add" above')}</span>
                       </div>
                     )}
                   </div>

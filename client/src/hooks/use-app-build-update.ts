@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { tStatic, tdStatic } from '@/i18n';
 
 const DEFAULT_CHECK_INTERVAL_MS = 5 * 60_000;
 const MIN_CHECK_THROTTLE_MS = 60_000;
@@ -14,7 +15,7 @@ export function useAppBuildReloadGuard(reason?: string) {
     const blockReload = (event: Event) => {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      toast.info(reason, { id: BUILD_RELOAD_GUARD_TOAST_ID });
+      toast.info(tdStatic(reason), { id: BUILD_RELOAD_GUARD_TOAST_ID });
     };
     const blockUnload = (event: BeforeUnloadEvent) => {
       if (event.defaultPrevented) return;
@@ -95,7 +96,7 @@ export function useAppBuildUpdate(options?: UseAppBuildUpdateOptions) {
 
   useEffect(() => {
     if (!hasBuildUpdate || dismissed) return;
-    toast.info('发现页面新版本，点击刷新即可体验最新功能。', {
+    toast.info(tStatic('发现页面新版本，点击刷新即可体验最新功能。', 'A new version is available. Refresh to get the latest updates.'), {
       id: BUILD_RELOAD_TOAST_ID,
       duration: 10000,
     });

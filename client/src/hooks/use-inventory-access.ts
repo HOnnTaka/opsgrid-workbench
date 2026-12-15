@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { tStatic } from '@/i18n';
 import type { MaintenanceDomain } from '@shared/maintenance-batch';
 import { hasInventoryRole, isMaintainerDomain, type InventoryRole } from '@shared/inventory-access';
 
@@ -79,8 +80,10 @@ export function toInventoryAccessState(
 export function describeWriteDenial(
   access: Pick<InventoryAccessState, 'loading'>,
 ): string {
-  if (access.loading) return '正在核验当前账号权限，请稍候再试。';
-  return '当前角色对本项配置仅有查看权限，无法修改。';
+  if (access.loading) {
+    return tStatic('正在核验当前账号权限，请稍候再试。', 'Verifying account permissions, please try again shortly.');
+  }
+  return tStatic('当前角色对本项配置仅有查看权限，无法修改。', 'Your current role has read-only access to this configuration.');
 }
 
 /**
@@ -89,8 +92,13 @@ export function describeWriteDenial(
 export function describeAdminAccessDenial(
   access?: Pick<InventoryAccessState, 'loading'>,
 ): string {
-  if (access?.loading) return '正在核验系统管理权限，请稍候再试。';
-  return '当前账号未登录或权限校验失败，无法访问系统管理页，请刷新后重试。';
+  if (access?.loading) {
+    return tStatic('正在核验系统管理权限，请稍候再试。', 'Verifying admin access permissions, please try again shortly.');
+  }
+  return tStatic(
+    '当前账号未登录或权限校验失败，无法访问系统管理页，请刷新后重试。',
+    'Not signed in or permission verification failed. Please refresh and try again.',
+  );
 }
 
 /**
@@ -98,8 +106,8 @@ export function describeAdminAccessDenial(
  */
 export function describeWriteAction(access: InventoryAccessState): string {
   return access.canSubmitApproval && !access.canApplyDirectly
-    ? '提交审批'
-    : '保存配置';
+    ? tStatic('提交审批', 'Submit for Approval')
+    : tStatic('保存配置', 'Save Config');
 }
 
 const WRITE_DENIAL_COOLDOWN_MS = 800;

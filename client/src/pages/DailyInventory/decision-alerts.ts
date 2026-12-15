@@ -1,3 +1,12 @@
+import {
+  getActiveLocale,
+  nfStatic,
+  tdStatic,
+  tfStatic,
+  translateCountryScope,
+  tStatic,
+  type AppLocale,
+} from '@/i18n';
 import type {
   DecisionAlertCategoryV2,
   DecisionAlertSeverityV2,
@@ -119,28 +128,55 @@ export function pickStrongerV9StatusState(
 }
 
 export function formatV9SkuStatusTooltip(decision: V9CellDecision): string {
-  if (!decision.supported) return '越南站点暂不参与四国补货测算';
-  if (!decision.ready) return '四国补货快照未就绪，请刷新快照';
+  if (!decision.supported) {
+    return tStatic(
+      '越南站点暂不参与四国补货测算',
+      'Vietnam site is excluded from 4-site replenishment calculation',
+    );
+  }
+  if (!decision.ready) {
+    return tStatic(
+      '四国补货快照未就绪，请刷新快照',
+      '4-site replenishment snapshot is not ready; please refresh',
+    );
+  }
 
   const warningTokens = [
-    decision.currentStockout ? '当前缺货' : '',
-    ...decision.warnings,
+    decision.currentStockout ? tStatic('当前缺货', 'Out of Stock') : '',
+    ...decision.warnings.map((warning) => tdStatic(warning)),
   ].filter(Boolean);
 
   const parts: string[] = [];
   if (warningTokens.length > 0) {
-    parts.push(`预警: ${warningTokens.join('、')}`);
+    parts.push(
+      tfStatic('预警: {items}', 'Alerts: {items}', {
+        items: warningTokens.join(tStatic('、', ', ')),
+      }),
+    );
   }
   if (decision.packageStatus) {
-    parts.push(`定性: ${decision.packageStatus}`);
+    parts.push(
+      tfStatic('定性: {status}', 'Status: {status}', {
+        status: tdStatic(decision.packageStatus),
+      }),
+    );
   }
   if (decision.riskStatus === 'REVIEW_REQUIRED') {
-    parts.push('配比待复核（暂停自动下单）');
+    parts.push(
+      tStatic(
+        '配比待复核（暂停自动下单）',
+        'Size ratio pending review (auto-order paused)',
+      ),
+    );
   }
   if (decision.nextOrderDate && decision.orderQuantity > 0) {
-    parts.push(`首个下单日: ${decision.nextOrderDate}`);
+    parts.push(
+      tfStatic('首个下单日: {date}', 'First order date: {date}', {
+        date: decision.nextOrderDate,
+      }),
+    );
   }
-  return parts.join(' · ') || decision.primaryStatus;
+  return parts.join(' · ') || tdStatic(decision.primaryStatus);
 }
 
 export type SpuV9StatusFilterKey =
@@ -170,6 +206,30 @@ export const SPU_V9_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   { key: 'reviewOrSpecial', label: '待复核·特殊', shortLabel: '待复核·特殊', badgeClass: 'chip-below' },
   { key: 'safe', label: '正常 (库存充足)', shortLabel: '正常', badgeClass: 'chip-safe' },
 ];
+
+const SPU_V9_STATUS_FILTER_OPTIONS_EN: Record<
+  SpuV9StatusFilterKey,
+  { label: string; shortLabel: string }
+> = {
+  all: { label: 'All Statuses', shortLabel: 'All' },
+  order: { label: 'Order Needed (> 0)', shortLabel: 'Order' },
+  stockout: { label: 'Out of Stock · SKU Out', shortLabel: 'Stockout' },
+  urgentReplenish: { label: 'Urgent Reorder', shortLabel: 'Urgent Reorder' },
+  urgentShip: { label: 'Urgent Dispatch', shortLabel: 'Urgent Ship' },
+  warnReplenish: { label: 'Reorder Alert', shortLabel: 'Reorder Alert' },
+  warnShip: { label: 'Dispatch Alert', shortLabel: 'Dispatch Alert' },
+  reviewOrSpecial: { label: 'Review · Hold', shortLabel: 'Review / Hold' },
+  safe: { label: 'Healthy (Sufficient)', shortLabel: 'Healthy' },
+};
+
+export function getSpuV9StatusFilterOptions(locale: AppLocale = getActiveLocale()) {
+  if (locale !== 'en') return SPU_V9_STATUS_FILTER_OPTIONS;
+  return SPU_V9_STATUS_FILTER_OPTIONS.map((opt) => ({
+    ...opt,
+    label: SPU_V9_STATUS_FILTER_OPTIONS_EN[opt.key].label,
+    shortLabel: SPU_V9_STATUS_FILTER_OPTIONS_EN[opt.key].shortLabel,
+  }));
+}
 
 export type SpuV9FilterMatchTarget = {
   order: number;
@@ -237,6 +297,9 @@ export function summarizeV9CountryStatus(
     }
   }
 
+  const displayLabel = translateCountryScope(label);
+  const displayPos = tdStatic(position);
+
   const resolvedState = statusState ?? {
     status: '未就绪',
     primaryStatus: '未就绪',
@@ -251,7 +314,11 @@ export function summarizeV9CountryStatus(
       shortStatus: resolvedState.status,
       statusRank: 0,
       orderQuantity: 0,
-      tooltip: `${label}：暂不参与四国补货测算`,
+      tooltip: tfStatic(
+        '{country}：暂不参与四国补货测算',
+        '{country}: Excluded from 4-site replenishment',
+        { country: displayLabel },
+      ),
     };
   }
 
@@ -260,31 +327,57 @@ export function summarizeV9CountryStatus(
       shortStatus: '未就绪',
       statusRank: 0,
       orderQuantity: 0,
-      tooltip: `${label}：四国补货快照未就绪`,
+      tooltip: tfStatic(
+        '{country}：四国补货快照未就绪',
+        '{country}: 4-site replenishment snapshot not ready',
+        { country: displayLabel },
+      ),
     };
   }
 
   const roundedOrder = Math.round((orderQuantity + Number.EPSILON) * 10000) / 10000;
   const warningParts: string[] = [];
   if (currentStockoutCount > 0) {
-    warningParts.push(`当前缺货(${currentStockoutCount}码)`);
+    warningParts.push(
+      tfStatic('当前缺货({count}码)', 'Out of Stock ({count} sizes)', {
+        count: currentStockoutCount,
+      }),
+    );
   }
   for (const warning of V9_WARNING_PRIORITY_ORDER) {
     const count = warningCounts.get(warning) ?? 0;
     if (count > 0) {
-      warningParts.push(`${warning}(${count}码)`);
+      warningParts.push(
+        tfStatic('{warn}({count}码)', '{warn} ({count} sizes)', {
+          warn: tdStatic(warning),
+          count,
+        }),
+      );
     }
   }
 
   const tooltipParts = [
-    `${label}：${resolvedState.status}`,
-    `建议下单: ${roundedOrder.toLocaleString('zh-CN')}`,
+    tfStatic('{country}：{status}', '{country}: {status}', {
+      country: displayLabel,
+      status: tdStatic(resolvedState.status),
+    }),
+    tfStatic('建议下单: {qty}', 'Suggested Order: {qty}', {
+      qty: nfStatic(roundedOrder),
+    }),
   ];
   if (warningParts.length > 0) {
-    tooltipParts.push(`命中预警: ${warningParts.join('、')}`);
+    tooltipParts.push(
+      tfStatic('命中预警: {items}', 'Alerts: {items}', {
+        items: warningParts.join(tStatic('、', ', ')),
+      }),
+    );
   }
   if (position && position !== '-') {
-    tooltipParts.push(`款定位: ${position}`);
+    tooltipParts.push(
+      tfStatic('款定位: {pos}', 'Tier: {pos}', {
+        pos: displayPos,
+      }),
+    );
   }
 
   return {

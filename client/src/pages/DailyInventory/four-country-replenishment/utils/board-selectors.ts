@@ -30,6 +30,7 @@ import {
   formatDisplayStyleCode,
   normalizeStyleLookupKey,
 } from '@shared/style-code-format';
+import { getActiveLocale, tStatic } from '@/i18n';
 import { isFourCountryWaterfallDanger } from '../../four-country-replenishment-display-status';
 import type {
   FourCountryReplenishmentColorTableRow,
@@ -309,8 +310,9 @@ function groupMetrics(
 export function sortStyleGroupRowsAsc(
   rows: readonly FourCountryReplenishmentResultRow[],
 ): FourCountryReplenishmentResultRow[] {
+  const sortLocale = getActiveLocale() === 'en' ? 'en' : 'zh-CN';
   return [...rows].sort((a, b) => {
-    const colorCmp = String(a.color ?? '').localeCompare(String(b.color ?? ''), 'zh-CN');
+    const colorCmp = String(a.color ?? '').localeCompare(String(b.color ?? ''), sortLocale);
     if (colorCmp !== 0) return colorCmp;
     const sizeCmp = compareReplenishmentSizesAsc(a.size, b.size);
     if (sizeCmp !== 0) return sizeCmp;
@@ -1277,6 +1279,9 @@ export function resolveSnapshotV10MetaSummary(snapshot: FourCountryReplenishment
     isV10DualTrack,
     filledMonthsTotal,
     latestBatchShipment: latestBatchShipment ?? null,
-    shipmentAnchorNote: '表5B出货日=预计出货日期(缺省下单日+40)',
+    shipmentAnchorNote: tStatic(
+      '表5B出货日=预计出货日期(缺省下单日+40)',
+      'T5B Ship Date = Est. Ship Date (default Order + 40d)',
+    ),
   };
 }

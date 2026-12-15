@@ -38,6 +38,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { toast } from 'sonner';
+import { tStatic, useLocale } from '@/i18n';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   type DecisionCountryName,
@@ -123,7 +124,7 @@ import type { StyleColorLocationUpdateItem } from '@shared/api.interface';
 import SkuDecisionDetail from '../../components/business-ui/SkuDecisionDetail';
 import { PositionBadge } from './SkuCountryComparisonDrawer';
 import {
-  ALLOCATION_BALANCE_LABELS, aggregateColorAllocationDiffs, buildMaintainedColorDraftKey,
+  getAllocationBalanceLabel, aggregateColorAllocationDiffs, buildMaintainedColorDraftKey,
   createMaintainedSizeCurveMatcher, getAllocationBalanceStatus,
   keepStyleRowsTogether, normalizeAllocationSize, normalizeMaintainedSizeWeights as normalizeSizeWeights,
   parseColorRatioInput, reconcileMaintainedColorGroupBalance, resolveColorRatioCellInitialText,
@@ -241,7 +242,7 @@ export function buildAllocationPositionLocationUpdates(
           color: null,
           type: 'spu',
           oldPositions: {},
-          remark: remark?.trim() || '比例维护页修改款式定位',
+          remark: remark?.trim() || tStatic('比例维护页修改款式定位', 'Update style positioning in Allocation Maintenance'),
         };
         spuGrouped.set(spuUpper, entry);
       }
@@ -259,7 +260,7 @@ export function buildAllocationPositionLocationUpdates(
           color,
           type: 'color',
           oldPositions: {},
-          remark: remark?.trim() || '比例维护页修改颜色定位',
+          remark: remark?.trim() || tStatic('比例维护页修改颜色定位', 'Update color positioning in Allocation Maintenance'),
         };
         colorGrouped.set(key, entry);
       }
@@ -337,6 +338,7 @@ const ColorRatioTableCell: React.FC<ColorRatioTableCellProps> = ({
   unconfirmed = false,
   onCommit,
 }) => {
+  const { t } = useLocale();
   const showUnconfirmedBlank = unconfirmed && !hasDraft;
   const initialText = resolveColorRatioCellInitialText(initialRatio, unconfirmed, hasDraft);
 
@@ -354,10 +356,10 @@ const ColorRatioTableCell: React.FC<ColorRatioTableCellProps> = ({
   return (
     <div className="flex items-center justify-center gap-0.5 w-full">
       <Input
-        aria-label="颜色确认比例"
+        aria-label={t('颜色确认比例', 'Confirmed color ratio')}
         inputMode="decimal"
         value={editingText ?? initialText}
-        placeholder={showUnconfirmedBlank ? '未确认' : '-'}
+        placeholder={showUnconfirmedBlank ? t('未确认', 'Unconfirmed') : '-'}
         onChange={(e) => setEditingText(e.currentTarget.value)}
         onBlur={(e) => {
           const text = e.currentTarget.value.trim();
@@ -365,7 +367,7 @@ const ColorRatioTableCell: React.FC<ColorRatioTableCellProps> = ({
           if (!text) return;
           const ratio = parseColorRatioInput(text);
           if (ratio === null) {
-            toast.error('请输入 0 到 100 之间的有效比例');
+            toast.error(t('请输入 0 到 100 之间的有效比例', 'Please enter a valid ratio between 0 and 100'));
             return;
           }
           // 等值的写法不重算草稿；未确认的空值与显式 0 始终不同。
@@ -385,7 +387,7 @@ const ColorRatioTableCell: React.FC<ColorRatioTableCellProps> = ({
       {hasDraft && (
         <span
           className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
-          title="有待提交生效的草稿修改"
+          title={t('有待提交生效的草稿修改', 'Pending draft changes to submit')}
         />
       )}
     </div>
@@ -406,6 +408,7 @@ interface ReorderAllocationConfigPageProps {
 
 export const ReorderAllocationConfigPage: React.FC<ReorderAllocationConfigPageProps> =
   memo(({ globalFilter = DEFAULT_GLOBAL_FILTER_STATE, ...props }) => {
+    const { t, tf, td } = useLocale();
     const { data, error, loading, reload, acceptSavedColors } = useAllocationMaintenanceData(props.isActive ?? true);
     const { items, countryScope = 'thai' } = props;
     const positions = data?.positions;
@@ -424,10 +427,10 @@ export const ReorderAllocationConfigPage: React.FC<ReorderAllocationConfigPagePr
     if (!data || !resolveProductStatus) {
       return error
         ? <OfflineState error={error} reload={() => reload().catch(() => undefined)} />
-        : <PageChunkLoadingState pageName="比例维护数据" />;
+        : <PageChunkLoadingState pageName={t('比例维护数据', 'Allocation Maintenance Data')} />;
     }
     return <>
-      {error && <Alert variant="destructive"><AlertDescription>维护数据刷新失败：{error}，当前保留上次成功读取的内容。</AlertDescription></Alert>}
+      {error && <Alert variant="destructive"><AlertDescription>{tf('维护数据刷新失败：{error}，当前保留上次成功读取的内容。', 'Failed to refresh maintenance data: {error}. Keeping previously loaded data.', { error: td(error) })}</AlertDescription></Alert>}
       <ReorderAllocationWorkbench
         {...props}
         items={maintenanceItems}
@@ -453,6 +456,7 @@ type ReorderAllocationWorkbenchProps = Omit<ReorderAllocationConfigPageProps, 'g
 };
 
 const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai', decisionRowsByLegacyId, isActive = true, includeDiscontinued, retainedSkusByCountry, resolveProductStatus, maintenanceData, maintenanceLoading, reloadMaintenanceData, acceptSavedColors }: ReorderAllocationWorkbenchProps) => {
+    const { locale, t, tf, td, tc: translateCountry, nf } = useLocale();
     const {
       focusedSku,
       focusToken,
@@ -518,7 +522,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       useState<DecisionCountryName>(defaultCountry);
     const savedOverrides = useMemo(() => buildMaintenanceAllocationOverrides(
       items || [], maintenanceData.curves, maintenanceData.colors, decisionRowsByLegacyId,
-    ), [items, maintenanceData.curves, maintenanceData.colors, decisionRowsByLegacyId]);
+    ), [items, maintenanceData.curves, maintenanceData.colors, decisionRowsByLegacyId, locale]);
     const newProductRatioMap = useMemo(() => {
       const map = new Map<string, number | null>();
       if (maintenanceData?.colors) {
@@ -621,13 +625,15 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         await exportReorderAllocationExcel(items || [], {
           country: isSummaryMode ? 'summary' : selectedCountry,
         });
-        toast.success(`已导出${isSummaryMode ? '多国汇总' : selectedCountry}分货比例维护表！`);
-      } catch (err: any) {
-        toast.error(`导出失败：${err?.message || '未知错误'}`);
+        const targetLabel = isSummaryMode ? t('多国汇总', 'Multi-Country Summary') : translateCountry(selectedCountry);
+        toast.success(tf('已导出{target}分货比例维护表！', 'Exported {target} allocation ratio sheet!', { target: targetLabel }));
+      } catch (err: unknown) {
+        const message = err instanceof Error && err.message ? td(err.message) : t('未知错误', 'Unknown error');
+        toast.error(tf('导出失败：{message}', 'Export failed: {message}', { message }));
       } finally {
         setIsExporting(false);
       }
-    }, [items, isSummaryMode, selectedCountry]);
+    }, [items, isSummaryMode, selectedCountry, t, tf, td, translateCountry]);
     const refreshMaintenanceData = useCallback(async (onLoaded?: (data: AllocationMaintenanceData) => void) => {
       try {
         const next = await reloadMaintenanceData();
@@ -635,10 +641,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         onLoaded?.(next);
         return true;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : '维护数据读取失败');
+        toast.error(error instanceof Error ? td(error.message) : t('维护数据读取失败', 'Failed to load maintenance data'));
         return false;
       }
-    }, [reloadMaintenanceData]);
+    }, [reloadMaintenanceData, t, td]);
 
     // 每国草稿管理
     const [countryDrafts, setCountryDraftsState] = useState<Record<string, Record<string, AllocationDraftValue>>>(() => {
@@ -723,7 +729,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         writePositionDraftSnapshot(spuDraftKey, spuTierDrafts);
         writePositionDraftSnapshot(colorDraftKey, colorStatusDrafts);
       } catch {
-        toast.error('浏览器无法保留定位草稿。请在离开页面前保存。');
+        toast.error(tStatic('浏览器无法保留定位草稿。请在离开页面前保存。', 'Browser storage cannot preserve positioning drafts. Please save before leaving.'));
       }
     }, [spuTierDrafts, colorStatusDrafts]);
 
@@ -740,7 +746,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         original: PositionTier;
       }) => {
         if (access.isReadOnly) {
-          toast.info('当前角色仅可查看，不可编辑');
+          toast.info(t('当前角色仅可查看，不可编辑', 'Current role is view-only and cannot edit'));
           return;
         }
         const spuUpper = spu.trim().toUpperCase();
@@ -756,7 +762,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           return next;
         });
       },
-      [access.isReadOnly, spuSavedTierMap],
+      [access.isReadOnly, spuSavedTierMap, t],
     );
 
     const handleRevertSpuTier = useCallback(
@@ -787,7 +793,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         original: ColorStatus;
       }) => {
         if (access.isReadOnly) {
-          toast.info('当前角色仅可查看，不可编辑');
+          toast.info(t('当前角色仅可查看，不可编辑', 'Current role is view-only and cannot edit'));
           return;
         }
         const spuUpper = spu.trim().toUpperCase();
@@ -810,7 +816,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           return next;
         });
       },
-      [access.isReadOnly, colorSavedStatusMap],
+      [access.isReadOnly, colorSavedStatusMap, t],
     );
 
     const handleRevertColorStatus = useCallback(
@@ -898,7 +904,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
     );
 
     const retainedSkus = retainedSkusByCountry?.get(selectedCountry);
-    const hiddenSkusNotice = '此操作会修改隐藏颜色或尺码，请先取消「只看保留」';
+    const hiddenSkusNotice = t(
+      '此操作会修改隐藏颜色或尺码，请先取消「只看保留」',
+      'This action affects hidden colors or sizes. Please uncheck "Retained Only" first.',
+    );
     const handleBatchRatioChange = useCallback(
       (updates: Record<string, AllocationDraftValue>) => {
         if (retainedSkus && Object.keys(updates).some((sku) => !retainedSkus.has(sku))) {
@@ -914,7 +923,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         });
         return true;
       },
-      [selectedCountry, retainedSkus],
+      [selectedCountry, retainedSkus, hiddenSkusNotice],
     );
 
     const handleSingleRatioChange = useCallback(
@@ -959,7 +968,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         });
         setSpuTierDrafts({});
         setColorStatusDrafts({});
-        toast.info('已放弃【多国汇总】未保存的全部草稿');
+        toast.info(t('已放弃【多国汇总】未保存的全部草稿', 'Discarded all unsaved drafts for [Multi-Country Summary]'));
         return;
       }
       clearCountryDrafts(selectedCountry);
@@ -970,8 +979,8 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       setColorStatusDrafts((prev) =>
         Object.fromEntries(Object.entries(prev).filter(([, item]) => item.country !== selectedCountry)),
       );
-      toast.info(`已放弃【${selectedCountry}】未保存的全部草稿`);
-    }, [isSummaryMode, selectedCountry, setCountryDrafts]);
+      toast.info(tf('已放弃【{country}】未保存的全部草稿', 'Discarded all unsaved drafts for [{country}]', { country: translateCountry(selectedCountry) }));
+    }, [isSummaryMode, selectedCountry, setCountryDrafts, t, tf, translateCountry]);
 
     const [searchParams] = useSearchParams();
     const navigationKey: string = useLocation().key;
@@ -1276,11 +1285,16 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       const hasHiddenDrafts = currentDiffs.some(({ country, sku }) =>
         retainedSkusByCountry?.get(country)?.has(sku) === false,
       );
-      return hasHiddenDrafts ? '草稿包含隐藏颜色或尺码，请取消「只看保留」后核对再提交。' : undefined;
-    }, [currentDiffs, retainedSkusByCountry]);
+      return hasHiddenDrafts
+        ? t('草稿包含隐藏颜色或尺码，请取消「只看保留」后核对再提交。', 'Drafts affect hidden colors or sizes. Uncheck "Retained Only" to review before submitting.')
+        : undefined;
+    }, [currentDiffs, retainedSkusByCountry, t]);
 
-    useAppBuildReloadGuard(isSaving ? '比例维护正在保存，请稍后再刷新。'
-      : isActive && (currentDiffs.length || positionDiffs.length) ? '比例维护有未保存的修改，请先保存或撤销。' : undefined);
+    useAppBuildReloadGuard(isSaving
+      ? t('比例维护正在保存，请稍后再刷新。', 'Allocation maintenance is saving. Please refresh later.')
+      : isActive && (currentDiffs.length || positionDiffs.length)
+        ? t('比例维护有未保存的修改，请先保存或撤销。', 'Unsaved changes exist in allocation maintenance. Please save or discard first.')
+        : undefined);
 
     const handleRevertColorDraft = useCallback(
       (item: { country: string; spu: string; color: string }) => {
@@ -1306,9 +1320,13 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           skuCodes.forEach((sku) => { delete cDrafts[sku]; });
           return { ...prev, [country]: cDrafts };
         });
-        toast.info(`已撤销 ${country} ${item.spu} ${pureColor} 的比例修改`);
+        toast.info(tf('已撤销 {country} {spu} {color} 的比例修改', 'Reverted ratio change for {country} {spu} {color}', {
+          country: translateCountry(country),
+          spu: item.spu,
+          color: pureColor === '默认色' ? t('默认色', 'Default Color') : td(pureColor),
+        }));
       },
-      [isSummaryMode, summaryCountryGroups, spuGroups, retainedSkusByCountry, countryDrafts],
+      [isSummaryMode, summaryCountryGroups, spuGroups, retainedSkusByCountry, countryDrafts, hiddenSkusNotice, t, tf, td, translateCountry],
     );
 
     const handleConfirmSave = useCallback(
@@ -1320,7 +1338,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           const draft = countryDrafts[diff.country]?.[diff.sku];
           if (draft) (submittedDrafts[diff.country] ??= {})[diff.sku] = draft;
         });
-        const targetLabel = isSummaryMode ? '多国汇总' : selectedCountry;
+        const targetLabel = isSummaryMode ? t('多国汇总', 'Multi-Country Summary') : translateCountry(selectedCountry);
         let positionsSaved = false;
         let captured: ReturnType<typeof captureSupersededPositionPageDrafts> | undefined;
         const refreshAfterSave = async () => {
@@ -1363,13 +1381,13 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
               await saveMaintenanceBatch({
                 domain: 'style-location',
                 updates: locationUpdates,
-                remark: batchRemark || '比例维护页修改款色定位',
+                remark: batchRemark || t('比例维护页修改款色定位', 'Update style/color positioning in Allocation Maintenance'),
               }, setSavingRequestId);
             } else {
               await submitInventoryConfigChange({
                 domain: 'style-location',
                 updates: locationUpdates,
-                remark: batchRemark || '运营在比例页申请调整定位',
+                remark: batchRemark || t('运营在比例页申请调整定位', 'Ops requested positioning update in Allocation Maintenance'),
               });
             }
             positionsSaved = true;
@@ -1395,7 +1413,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
               await submitInventoryConfigChange({
                 domain: 'allocation',
                 updates: await prepareColorRatioUpdates(currentColorDiffs, batchRemark),
-                remark: batchRemark || '运营调整分摊比例申请',
+                remark: batchRemark || t('运营调整分摊比例申请', 'Ops allocation ratio adjustment request'),
               });
               setCountryDrafts((prev) => clearSubmittedAllocationDrafts(prev, submittedDrafts));
             }
@@ -1407,17 +1425,21 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           if (access.canApplyDirectly) {
             toast.success(
               positionDiffs.length > 0 && currentColorDiffs.length === 0
-                ? '款色定位已保存到两端！'
-                : ALLOCATION_SAVED_MESSAGE,
+                ? t('款色定位已保存到两端！', 'Style/color positioning saved to both ends!')
+                : td(ALLOCATION_SAVED_MESSAGE),
             );
           } else {
-            toast.success(`【${targetLabel}】变更已提交审批单，待管理员复核后生效`);
+            toast.success(tf('【{target}】变更已提交审批单，待管理员复核后生效', '[{target}] changes submitted for admin approval', { target: targetLabel }));
           }
         } catch (err) {
           await refreshAfterSave();
-          const reason = (err as Error)?.message || '保存失败，请稍后重试';
+          const rawReason = (err as Error)?.message;
+          const reason = rawReason ? td(rawReason) : t('保存失败，请稍后重试', 'Save failed, please try again later');
           const message = positionsSaved
-            ? `${access.canApplyDirectly ? '定位已保存' : '定位已提交审批'}，比例保存未完成。 ${reason}`
+            ? tf('{posStatus}，比例保存未完成。 {reason}', '{posStatus}, but ratio save failed. {reason}', {
+                posStatus: access.canApplyDirectly ? t('定位已保存', 'Positioning saved') : t('定位已提交审批', 'Positioning submitted for approval'),
+                reason,
+              })
             : reason;
           setSaveError(message);
           toast.error(message);
@@ -1427,7 +1449,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           setIsSaving(false);
         }
       },
-      [currentDiffs, currentColorDiffs, positionDiffs, countryDrafts, spuTierDrafts, colorStatusDrafts, access.canApplyDirectly, isSummaryMode, selectedCountry, acceptSavedColors, setCountryDrafts, hiddenDraftsNotice, refreshMaintenanceData],
+      [currentDiffs, currentColorDiffs, positionDiffs, countryDrafts, spuTierDrafts, colorStatusDrafts, access.canApplyDirectly, isSummaryMode, selectedCountry, acceptSavedColors, setCountryDrafts, hiddenDraftsNotice, refreshMaintenanceData, t, tf, td, translateCountry],
     );
 
     const metrics = useMemo(() => {
@@ -2810,11 +2832,15 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         );
         if (!updates || !handleBatchRatioChange(updates)) return false;
         toast.success(
-          `已更新 ${group.spu} - ${colorName} 颜色比例为 ${(ratio * 100).toFixed(2)}%（待保存生效）`,
+          tf('已更新 {spu} - {color} 颜色比例为 {pct}%（待保存生效）', 'Updated color ratio for {spu} - {color} to {pct}% (pending save)', {
+            spu: group.spu,
+            color: colorName === '默认色' ? t('默认色', 'Default Color') : td(colorName),
+            pct: (ratio * 100).toFixed(2),
+          }),
         );
         return true;
       },
-      [selectedCountry, confirmedRatioMap, handleBatchRatioChange],
+      [selectedCountry, confirmedRatioMap, handleBatchRatioChange, t, tf, td],
     );
 
     const handleCountryColorRatioEdit = useCallback(
@@ -2842,11 +2868,16 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         }
         setCountryDrafts((prev) => ({ ...prev, [country]: { ...prev[country], ...updates } }));
         toast.success(
-          `已更新【${country}】${group.spu} - ${colorName} 颜色比例为 ${(ratio * 100).toFixed(2)}%（待保存生效）`,
+          tf('已更新【{country}】{spu} - {color} 颜色比例为 {pct}%（待保存生效）', 'Updated color ratio for [{country}] {spu} - {color} to {pct}% (pending save)', {
+            country: translateCountry(country),
+            spu: group.spu,
+            color: colorName === '默认色' ? t('默认色', 'Default Color') : td(colorName),
+            pct: (ratio * 100).toFixed(2),
+          }),
         );
         return true;
       },
-      [confirmedRatioMap, retainedSkusByCountry, setCountryDrafts],
+      [confirmedRatioMap, retainedSkusByCountry, setCountryDrafts, hiddenSkusNotice, t, tf, td, translateCountry],
     );
 
     const touchesHiddenSkus = (updates: Record<string, AllocationDraftValue>, country: DecisionCountryName) => {
@@ -2855,7 +2886,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
     };
 
     const stageColorTargets = (requests: Array<{ group: SpuAllocationGroup; country: DecisionCountryName; targets: Map<string, number> }>) => {
-      if (access.isReadOnly) throw new Error('当前账号无编辑权限');
+      if (access.isReadOnly) throw new Error(t('当前账号无编辑权限', 'Current account has no edit permission'));
       const updatesByCountry = new Map<DecisionCountryName, Record<string, AllocationDraftValue>>();
       requests.forEach(({ group, country, targets }) => {
         const updates = applyColorRatioTargets(group, country, targets, confirmedRatioMap);
@@ -2869,7 +2900,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         });
         return next;
       });
-      toast.success('已应用比例并配平，待保存或提交审批');
+      toast.success(t('已应用比例并配平，待保存或提交审批', 'Applied ratios and balanced, pending save or approval'));
     };
 
     const applyStyleReference = (group: SpuAllocationGroup, country: DecisionCountryName, period: '7d' | '30d' | '90d') => {
@@ -2877,11 +2908,11 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       const metrics = calculateSpuColorMetrics(colorGroups, group.totalWeightedDailySales, reviewRule.divergenceThreshold);
       const sales = colorGroups.filter((_, index) => !metrics[index].isObsolete).reduce((sum, item) =>
         sum + item.skus.reduce((total, sku) => total + (period === '7d' ? sku.sales7d || 0 : period === '30d' ? sku.sales30d || 0 : sku.sales90d || 0), 0), 0);
-      if (sales <= 0) { toast.info('该周期没有在售颜色销量，无法应用参考'); return; }
+      if (sales <= 0) { toast.info(t('该周期没有在售颜色销量，无法应用参考', 'No active color sales in this period to apply as reference')); return; }
       try {
         stageColorTargets([{ group, country, targets: new Map(metrics.filter((metric) => !metric.isObsolete)
           .map((metric) => [metric.colorName, period === '7d' ? metric.colorRatio7d : period === '30d' ? metric.colorRatio30d : metric.colorRatio90d])) }]);
-      } catch (error) { toast.error((error as Error).message); }
+      } catch (error) { toast.error(td((error as Error).message)); }
     };
 
     const jumpToPosition = (group: SpuAllocationGroup, color?: string) => {
@@ -2913,9 +2944,9 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           });
           return { ...prev, [country]: cDrafts };
         });
-        toast.success(`已为【${country}】${group.spu} 自动配平至 100.00%`);
+        toast.success(tf('已为【{country}】{spu} 自动配平至 100.00%', 'Auto-balanced [{country}] {spu} to 100.00%', { country: translateCountry(country), spu: group.spu }));
       },
-      [confirmedRatioMap, retainedSkusByCountry, setCountryDrafts],
+      [confirmedRatioMap, retainedSkusByCountry, setCountryDrafts, hiddenSkusNotice, tf, translateCountry],
     );
 
     const openAllocationContextMenu = ({
@@ -2945,7 +2976,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       const customActions: MaintenanceContextMenuAction[] = [
         {
           key: 'only-spu',
-          label: `筛选仅看此款 (${spu})`,
+          label: tf('筛选仅看此款 ({spu})', 'Filter to this style only ({spu})', { spu }),
           icon: Search,
           iconColor: 'text-primary',
           onSelect: () => {
@@ -2956,32 +2987,40 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
         },
       ];
       if (!access.isReadOnly && targetGroup && !targetGroup.isAllObsolete) {
-        const prefix = isSummaryMode ? `${targetCountry}整款` : '整款';
+        const countryLabel = translateCountry(targetCountry);
         customActions.push(
           {
             key: 'apply-30d',
-            label: `${prefix}应用 30d 参考`,
+            label: isSummaryMode
+              ? tf('{country}整款应用 30d 参考', 'Apply 30D Ref to {country} Style', { country: countryLabel })
+              : t('整款应用 30d 参考', 'Apply 30D Ref to Style'),
             icon: Sparkles,
             iconColor: 'text-primary',
             onSelect: () => applyStyleReference(targetGroup, targetCountry, '30d'),
           },
           {
             key: 'apply-7d',
-            label: `${prefix}应用 7d 参考`,
+            label: isSummaryMode
+              ? tf('{country}整款应用 7d 参考', 'Apply 7D Ref to {country} Style', { country: countryLabel })
+              : t('整款应用 7d 参考', 'Apply 7D Ref to Style'),
             icon: Sparkles,
             iconColor: 'text-blue-500',
             onSelect: () => applyStyleReference(targetGroup, targetCountry, '7d'),
           },
           {
             key: 'apply-90d',
-            label: `${prefix}应用 90d 参考`,
+            label: isSummaryMode
+              ? tf('{country}整款应用 90d 参考', 'Apply 90D Ref to {country} Style', { country: countryLabel })
+              : t('整款应用 90d 参考', 'Apply 90D Ref to Style'),
             icon: Sparkles,
             iconColor: 'text-emerald-500',
             onSelect: () => applyStyleReference(targetGroup, targetCountry, '90d'),
           },
           {
             key: 'auto-balance',
-            label: `${prefix}自动配平至 100%`,
+            label: isSummaryMode
+              ? tf('{country}整款自动配平至 100%', 'Auto-balance {country} Style to 100%', { country: countryLabel })
+              : t('整款自动配平至 100%', 'Auto-balance Style to 100%'),
             icon: Percent,
             iconColor: 'text-amber-600',
             disabled: targetGroup.isBalanced,
@@ -2992,7 +3031,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       if (rowKey && (isSummaryMode || viewMode === 'table')) {
         customActions.push({
           key: 'toggle-sizes',
-          label: '查看尺码派生明细',
+          label: t('查看尺码派生明细', 'View Size Allocation Breakdown'),
           icon: ChevronRight,
           iconColor: 'text-muted-foreground',
           onSelect: () =>
@@ -3004,7 +3043,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
       }
       customActions.push({
         key: 'open-curves',
-        label: '查看尺码模板库',
+        label: t('查看尺码模板库', 'View Size Curve Templates'),
         icon: Layers,
         iconColor: 'text-indigo-500',
         onSelect: () => {
@@ -3159,7 +3198,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                 if (summaryContainerRef.current) summaryContainerRef.current.scrollTop = 0;
               }
             }}
-            searchPlaceholder="搜索款号 / SKC / SKU / 颜色..."
+            searchPlaceholder={t('搜索款号 / SKC / SKU / 颜色...', 'Search Style / SKC / SKU / Color...')}
             filters={
               <>
                 <AllocationStatusFilterPopover
@@ -3199,30 +3238,30 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                 sortOrder={sortOrder}
                 onSortOrderChange={setSortOrder}
                 options={[
-                  { key: 'sales', label: '30d销量', shortLabel: '30d销量' },
-                  { key: 'firstOrderDate', label: '首次下单顺序', shortLabel: '首次下单' },
-                  { key: 'divergence', label: '30d比例偏差', shortLabel: '30d偏差' },
-                  { key: 'unbalanced_first', label: '未配平款优先', shortLabel: '未配平优先' },
-                  { key: 'override_first', label: '人工覆盖优先', shortLabel: '人工覆盖优先' },
-                  { key: 'spu', label: '款号字典序', shortLabel: '款号字典序' },
+                  { key: 'sales', label: t('30d销量', '30D Sales'), shortLabel: t('30d销量', '30D Sales') },
+                  { key: 'firstOrderDate', label: t('首次下单顺序', 'First Order Sequence'), shortLabel: t('首次下单', 'First Order') },
+                  { key: 'divergence', label: t('30d比例偏差', '30D Ratio Deviation'), shortLabel: t('30d偏差', '30D Dev.') },
+                  { key: 'unbalanced_first', label: t('未配平款优先', 'Unbalanced First'), shortLabel: t('未配平优先', 'Unbalanced') },
+                  { key: 'override_first', label: t('人工覆盖优先', 'Manual Override First'), shortLabel: t('人工覆盖优先', 'Overrides') },
+                  { key: 'spu', label: t('款号字典序', 'Style Code A-Z'), shortLabel: t('款号字典序', 'Style A-Z') },
                 ]}
                 onChange={(val) => setSortBy(val as typeof sortBy)}
               />
             }
             stats={
               <>
-                <span title={`货盘款式: ${metrics.totalSpus}款, SKU总数: ${metrics.totalSkus}`}>
-                  款 <b>{metrics.totalSpus}</b>
+                <span title={tf('货盘款式: {spus}款, SKU总数: {skus}', 'Styles: {spus}, Total SKUs: {skus}', { spus: nf(metrics.totalSpus), skus: nf(metrics.totalSkus) })}>
+                  {t('款', 'Styles')} <b>{nf(metrics.totalSpus)}</b>
                 </span>
                 <span>
-                  SKU <b>{metrics.totalSkus}</b>
+                  SKU <b>{nf(metrics.totalSkus)}</b>
                 </span>
                 <span className="alarm-text">
-                  未配平 <b>{metrics.unbalancedSpus}</b>
+                  {t('未配平', 'Unbalanced')} <b>{nf(metrics.unbalancedSpus)}</b>
                 </span>
                 {isPending && (
                   <span role="status" className="inline-flex gap-1 items-center text-primary">
-                    <Loader2 className="w-3 h-3 animate-spin" />重算中
+                    <Loader2 className="w-3 h-3 animate-spin" />{t('重算中', 'Recalculating')}
                   </span>
                 )}
               </>
@@ -3240,10 +3279,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                           ? 'bg-background shadow-xs text-foreground font-semibold'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
-                      title="卡片视图：款号选择 + 拖拽占比横条与拟合图"
+                      title={t('卡片视图：款号选择 + 拖拽占比横条与拟合图', 'Card View: Style list + interactive ratio bar & fitting chart')}
                     >
                       <LayoutGrid className="w-3.5 h-3.5" />
-                      <span>卡片视图</span>
+                      <span>{t('卡片视图', 'Card View')}</span>
                     </button>
                     <button
                       type="button"
@@ -3253,10 +3292,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                           ? 'bg-background shadow-xs text-foreground font-semibold'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
-                      title="表格视图（列表视图）：AG Grid 高密批量维护（款色维度）"
+                      title={t('表格视图（列表视图）：AG Grid 高密批量维护（款色维度）', 'Table View: AG Grid high-density bulk editing (Style & Color)')}
                     >
                       <Table2 className="w-3.5 h-3.5" />
-                      <span>表格视图</span>
+                      <span>{t('表格视图', 'Table View')}</span>
                     </button>
                   </div>
                 )}
@@ -3266,10 +3305,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                   size="sm"
                   onClick={() => setThresholdDialogOpen(true)}
                   className="gap-1.5 text-xs px-3 text-foreground rounded-md transition-colors"
-                  title="设置30d比例偏差告警阈值（≤3色 10%，>3色 5%）"
+                  title={t('设置30d比例偏差告警阈值（≤3色 10%，>3色 5%）', 'Configure 30D ratio deviation alert thresholds (<=3 colors 10%, >3 colors 5%)')}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
-                  偏离阈值
+                  {t('偏离阈值', 'Deviation Thresholds')}
                 </Button>
 
                 <Button
@@ -3279,13 +3318,13 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                   className="gap-1.5 text-xs px-3 text-foreground rounded-md transition-colors"
                 >
                   <Layers className="w-3.5 h-3.5 text-primary" />
-                  尺码模板
+                  {t('尺码模板', 'Size Curves')}
                 </Button>
 
                 <MaintenanceMoreMenu
                   onOpenAuditHistory={() => setAuditDrawerOpen(true)}
                   onExport={handleExportExcel}
-                  exportLabel={isExporting ? '正在导出...' : '导出 Excel'}
+                  exportLabel={isExporting ? t('正在导出...', 'Exporting...') : t('导出 Excel', 'Export Excel')}
                   exportDisabled={isExporting}
                   onOpenChangeRecords={() => setConfigChangeDrawerOpen(true)}
                   pendingCount={pendingChangeCount}
@@ -3296,7 +3335,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                         className="gap-2 cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-primary" />
-                        <span>新品自动定位同步</span>
+                        <span>{t('新品自动定位同步', 'New Product Auto-Positioning Sync')}</span>
                       </DropdownMenuItem>
                     ) : undefined
                   }
@@ -3321,7 +3360,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                 className="overflow-auto flex-1 min-h-0 flex flex-col"
                 tabIndex={0}
                 role="region"
-                aria-label="颜色比例维护表"
+                aria-label={t('颜色比例维护表', 'Color Ratio Maintenance Table')}
                 ref={summaryContainerRef}
               >
                 <AllocationWorkbookGrid
@@ -3365,21 +3404,21 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                style={{ opacity: 0.4, marginBottom: '6px' }}
              />
              <p className="text-xs">
-               未找到符合条件的款号，请调整搜索关键字或筛选条件。
+               {t('未找到符合条件的款号，请调整搜索关键字或筛选条件。', 'No matching styles found. Try adjusting search keywords or filters.')}
              </p>
            </OperationalEmptyState>
           ) : viewMode === 'table' ? (
             /* 2.2 单国模式：AG Grid 高密批量维护表格视图 */
             <div className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs flex-1 flex flex-col min-h-0">
               <div className="px-3 py-1 text-[11px] text-muted-foreground border-b border-border shrink-0">
-                单击比例格直接输入修改颜色比例，单击定位标签可调整款级/颜色定位；支持框选复制/粘贴，点击「N码」查看尺码派生明细。
+                {t('单击比例格直接输入修改颜色比例，单击定位标签可调整款级/颜色定位；支持框选复制/粘贴，点击「N码」查看尺码派生明细。', 'Click ratio cells to edit color ratios, click position tags to adjust style/color positioning; supports range copy/paste, click "N sizes" to view size breakdown.')}
               </div>
               <div
                 ref={tableScrollContainerRef}
                 className="overflow-auto flex-1 min-h-0 flex flex-col"
                 tabIndex={0}
                 role="region"
-                aria-label="颜色比例维护表"
+                aria-label={t('颜色比例维护表', 'Color Ratio Maintenance Table')}
               >
                 <AllocationWorkbookGrid
                   ref={allocationGridRef}
@@ -3421,10 +3460,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
               <div className="max-h-[248px] lg:max-h-none lg:h-full flex flex-col bg-card border border-border rounded-lg p-3 gap-2 overflow-hidden shadow-2xs">
                 <div className="flex items-center justify-between pb-1 border-b border-border/50 shrink-0">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-semibold">
-                    SKU LIST 选择维护对象
+                    {t('SKU LIST 选择维护对象', 'STYLE LIST · SELECT TARGET')}
                   </span>
                   <span className="text-[10.5px] font-mono text-muted-foreground">
-                    {filteredAndSortedGroups.length}款
+                    {tf('{count}款', '{count} styles', { count: nf(filteredAndSortedGroups.length) })}
                   </span>
                 </div>
 
@@ -3471,7 +3510,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                             onMouseMove={handleImageMouseMove}
                             onMouseLeave={handleImageMouseLeave}
                             className="block w-8 h-8 rounded border border-border shrink-0 overflow-hidden p-0 bg-transparent cursor-zoom-in hover:scale-105 transition-transform"
-                            title="点击查看大图"
+                            title={t('点击查看大图', 'Click to preview')}
                           >
                             <SpuCardImage
                               src={group.image}
@@ -3518,7 +3557,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                   });
                                 }}
                                 className="p-0.5 rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0"
-                                title={`前往库销看板展开【${group.spu}】款色码分析`}
+                                title={tf('前往库销看板展开【{spu}】款色码分析', 'Open [{spu}] color-size breakdown in Inventory & Sales', { spu: group.spu })}
                               >
                                 <ExternalLink className="w-3 h-3 text-primary" />
                               </button>
@@ -3532,15 +3571,15 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                           <div className="flex items-center justify-between gap-1.5 min-w-0">
                             <div className="flex items-center gap-1 min-w-0">
                               <span className="text-[10px] text-muted-foreground truncate min-w-0">
-                                {group.category} ·{' '}
-                                {group.totalWeightedDailySales.toFixed(0)}件/天
+                                {td(group.category)} ·{' '}
+                                {tf('{sales}件/天', '{sales} pcs/d', { sales: nf(Number(group.totalWeightedDailySales.toFixed(0))) })}
                               </span>
                               {hasSalesAnomaly && (
                                 <span
                                   className="inline-flex items-center justify-center h-3.5 px-1.5 rounded text-[9px] font-sans font-semibold shrink-0 bg-destructive/14 text-destructive leading-none whitespace-nowrap"
-                                  title="该款存在颜色30d比例偏差超阈值"
+                                  title={t('该款存在颜色30d比例偏差超阈值', 'This style has colors exceeding 30D ratio deviation threshold')}
                                 >
-                                  30d偏离
+                                  {t('30d偏离', '30D Dev.')}
                                 </span>
                               )}
                             </div>
@@ -3553,7 +3592,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                     : 'text-muted-foreground bg-muted'
                               }`}
                             >
-                              {ALLOCATION_BALANCE_LABELS[balanceStatus]}
+                              {getAllocationBalanceLabel(balanceStatus, locale)}
                             </span>
                           </div>
                         </div>
@@ -3661,7 +3700,10 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
-                aria-label={`${sizeDetailContext.row.spu} ${sizeDetailContext.row.color} 尺码派生比例明细`}
+                aria-label={tf('{spu} {color} 尺码派生比例明细', '{spu} {color} size allocation breakdown', {
+                  spu: sizeDetailContext.row.spu,
+                  color: sizeDetailContext.row.color === '默认色' ? t('默认色', 'Default Color') : td(sizeDetailContext.row.color),
+                })}
               >
                 <div className="glass-modal-header flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30 shrink-0">
                   <div className="flex items-center gap-2 text-xs flex-wrap">
@@ -3669,12 +3711,12 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                       {sizeDetailContext.row.spu}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-muted font-medium">
-                      {sizeDetailContext.row.color}
+                      {sizeDetailContext.row.color === '默认色' ? t('默认色', 'Default Color') : td(sizeDetailContext.row.color)}
                     </span>
                     {sizeDetailContext.mode === 'single' && (
                       <>
                         <span className="px-2 py-0.5 rounded border border-border bg-background/70 font-mono text-[11px]">
-                          {selectedCountry} · 颜色{' '}
+                          {translateCountry(selectedCountry)} · {t('颜色', 'Color')}{' '}
                           {formatAllocationRatioDisplay(
                             sizeDetailContext.row.confirmedRatio,
                             Boolean(sizeDetailContext.row.isUnconfirmed),
@@ -3690,20 +3732,20 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                           }`}
                         >
                           {sizeDetailContext.row.hitTemplate
-                            ? `命中模板: ${sizeDetailContext.row.hitTemplate.sizeSegment}`
-                            : '无有效模板 · 暂停派生'}
+                            ? tf('命中模板: {segment}', 'Matched Curve: {segment}', { segment: td(sizeDetailContext.row.hitTemplate.sizeSegment) })
+                            : t('无有效模板 · 暂停派生', 'No valid curve · Derivation paused')}
                         </span>
                       </>
                     )}
                     <span className="text-muted-foreground">
-                      尺码派生比例明细（颜色确认比例 × 生效尺码曲线）
+                      {t('尺码派生比例明细（颜色确认比例 × 生效尺码曲线）', 'Size Allocation Breakdown (Confirmed Color Ratio × Active Size Curve)')}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSizeDetailTarget(null)}
                     className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
-                    aria-label="关闭尺码派生明细"
+                    aria-label={t('关闭尺码派生明细', 'Close size allocation breakdown')}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -3718,8 +3760,8 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                         ),
                       ),
                     ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-                    const countrySummaryMeta = SUMMARY_TABLE_COUNTRIES.map((tc) => {
-                      const c = tc.country;
+                    const countrySummaryMeta = SUMMARY_TABLE_COUNTRIES.map((countryItem) => {
+                      const c = countryItem.country;
                       const cd = r.countryData[c];
                       const countrySkus = r.skusByCountry[c] || [];
                       const countryTpl = cd?.hitTemplate ?? null;
@@ -3744,7 +3786,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                             );
                       return {
                         country: c,
-                        label: tc.label,
+                        label: translateCountry(c),
                         cd,
                         countrySkus,
                         countryTpl,
@@ -3758,7 +3800,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                         <thead>
                           <tr className="border-b border-border/60 text-muted-foreground">
                             <th className="py-2 px-3 sticky left-0 top-0 z-30 min-w-[74px] whitespace-nowrap aw-size-sticky-col">
-                              尺码
+                              {t('尺码', 'Size')}
                             </th>
                             {countrySummaryMeta.map((meta) => (
                               <th
@@ -3768,9 +3810,9 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                 <div className="flex items-center justify-center gap-1.5 text-foreground font-semibold">
                                   <span>{meta.label}</span>
                                   <span className="px-1.5 py-0.5 rounded border border-border/70 bg-background/60 font-mono text-[10px] font-medium text-muted-foreground">
-                                    {meta.ratioText === '-' || meta.ratioText === '未确认'
+                                    {!meta.cd || !meta.cd.group || (meta.cd.isUnconfirmed && !meta.cd.hasDraft)
                                       ? meta.ratioText
-                                      : `颜色 ${meta.ratioText}`}
+                                      : tf('颜色 {ratio}', 'Color {ratio}', { ratio: meta.ratioText })}
                                   </span>
                                 </div>
                                 {(!retainedSkusByCountry || meta.countrySkus.length > 0) && (
@@ -3782,8 +3824,8 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                     }`}
                                   >
                                     {meta.countryTpl
-                                      ? `命中模板: ${meta.countryTpl.sizeSegment}`
-                                      : '无有效模板 · 暂停派生'}
+                                      ? tf('命中模板: {segment}', 'Matched Curve: {segment}', { segment: td(meta.countryTpl.sizeSegment) })
+                                      : t('无有效模板 · 暂停派生', 'No valid curve · Derivation paused')}
                                   </div>
                                 )}
                               </th>
@@ -3794,7 +3836,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                           {allSizes.map((sz) => (
                             <tr key={sz} className="hover:bg-muted/20">
                               <td className="py-2 px-3 font-bold font-sans sticky left-0 z-10 min-w-[74px] whitespace-nowrap aw-size-sticky-col">
-                                {sz}
+                                {sz === '均码' ? t('均码', 'One Size') : td(sz)}
                               </td>
                               {countrySummaryMeta.map((meta) => {
                                 const sku = meta.countrySkus.find((s) => (s.size || '均码') === sz);
@@ -3837,7 +3879,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                             })
                                           }
                                           className="text-primary hover:underline font-mono text-[10.5px] cursor-pointer whitespace-nowrap"
-                                          title="点击查看 SKU 决策抽屉"
+                                          title={t('点击查看 SKU 决策抽屉', 'Click to view SKU decision drawer')}
                                         >
                                           {sku.sku}
                                         </button>
@@ -3847,21 +3889,21 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                               ? 'text-[11px] font-medium text-muted-foreground'
                                               : 'text-[11px] font-bold text-foreground'
                                           }
-                                          title={isPausedZero ? '缺少有效尺码曲线模板，暂不自动派生至 SKU' : undefined}
+                                          title={isPausedZero ? t('缺少有效尺码曲线模板，暂不自动派生至 SKU', 'Missing valid size curve template; auto-derivation to SKU paused') : undefined}
                                         >
                                           {(sku.finalRatio * 100).toFixed(2)}%
                                           {isPausedZero && (
                                             <span className="ml-1 text-[9.5px] font-sans font-normal text-amber-600 dark:text-amber-400">
-                                              暂停
+                                              {t('暂停', 'Paused')}
                                             </span>
                                           )}
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                                         <span className="text-primary/80">
-                                          模板 {tplWeight !== undefined ? `${Number(tplWeight).toFixed(1)}%` : '-'}
+                                          {tf('模板 {weight}', 'Curve {weight}', { weight: tplWeight !== undefined ? `${Number(tplWeight).toFixed(1)}%` : '-' })}
                                         </span>
-                                        <span>参考 {(sku.autoRatio * 100).toFixed(2)}%</span>
+                                        <span>{tf('参考 {ratio}%', 'Ref {ratio}%', { ratio: (sku.autoRatio * 100).toFixed(2) })}</span>
                                       </div>
                                     </div>
                                   </td>
@@ -3878,26 +3920,28 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                       <table className="min-w-max w-full text-[11px] text-left border-collapse">
                         <thead>
                           <tr className="border-b border-border/60 text-muted-foreground">
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap">尺码</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap">本地SKU</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">可用库存</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">在途库存</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">日销参考</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">命中模板比例</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">派生比例</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">曲线建议比例</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-center">定位</th>
-                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-center">操作</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap">{t('尺码', 'Size')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap">{t('本地SKU', 'Local SKU')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('可用库存', 'Available Stock')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('在途库存', 'In-Transit Stock')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('日销参考', 'Daily Sales Ref')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('命中模板比例', 'Matched Curve %')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('派生比例', 'Derived Ratio')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-right font-mono">{t('曲线建议比例', 'Curve Suggested %')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-center">{t('定位', 'Positioning')}</th>
+                            <th className="py-2 px-2.5 sticky top-0 z-20 whitespace-nowrap text-center">{t('操作', 'Action')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border/40 font-mono">
                           {row.skus.map((sku) => (
                             <tr key={sku.sku} className="hover:bg-muted/20">
-                              <td className="py-1.5 px-2.5 font-bold font-sans whitespace-nowrap">{sku.size || '均码'}</td>
+                              <td className="py-1.5 px-2.5 font-bold font-sans whitespace-nowrap">
+                                {sku.size ? (sku.size === '均码' ? t('均码', 'One Size') : td(sku.size)) : t('均码', 'One Size')}
+                              </td>
                               <td className="py-1.5 px-2.5 whitespace-nowrap">{sku.sku}</td>
-                              <td className="py-1.5 px-2.5 text-right text-muted-foreground whitespace-nowrap">{sku.availableStock}</td>
-                              <td className="py-1.5 px-2.5 text-right text-muted-foreground whitespace-nowrap">{sku.inTransitStock}</td>
-                              <td className="py-1.5 px-2.5 text-right text-foreground/90 whitespace-nowrap">{sku.weightedDailySales}</td>
+                              <td className="py-1.5 px-2.5 text-right text-muted-foreground whitespace-nowrap">{nf(sku.availableStock)}</td>
+                              <td className="py-1.5 px-2.5 text-right text-muted-foreground whitespace-nowrap">{nf(sku.inTransitStock)}</td>
+                              <td className="py-1.5 px-2.5 text-right text-foreground/90 whitespace-nowrap">{nf(sku.weightedDailySales)}</td>
                               <td className="py-1.5 px-2.5 text-right text-primary font-semibold whitespace-nowrap">
                                 {row.normWeights?.[sku.size || '均码'] !== undefined
                                   ? `${(row.normWeights[sku.size || '均码'] * 100).toFixed(2)}%`
@@ -3921,7 +3965,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
                                   className="h-6 px-2 text-[10px] text-primary"
                                   onClick={() => handleOpenSkuDetail(sku, row.group)}
                                 >
-                                  决策抽屉
+                                  {t('决策抽屉', 'Decision')}
                                 </Button>
                               </td>
                             </tr>
@@ -3967,7 +4011,7 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           open={auditDrawerOpen}
           defaultDomain="reorder-allocation"
           defaultCountry={isSummaryMode ? 'all' : selectedCountry}
-          title="款色确认比例变更历史审计"
+          title={t('款色确认比例变更历史审计', 'Color Confirmed Ratio Audit History')}
           onClose={() => setAuditDrawerOpen(false)}
           resolveStyleImage={resolveAuditStyleImage}
           resolveSkcCode={resolveAuditSkcCode}
@@ -3999,17 +4043,34 @@ const ReorderAllocationWorkbench = memo(({ items, configs, countryScope = 'thai'
           <DraftDock
             message={
               currentColorDiffs.length > 0 && positionDiffs.length > 0 ? (
-                <>待保存修改 {currentColorDiffs.length} 款色比例、{positionDiffs.length} 项定位</>
+                <>
+                  {tf('待保存修改 {colors} 款色比例、{positions} 项定位', 'Pending: {colors} color ratios, {positions} positioning items', {
+                    colors: nf(currentColorDiffs.length),
+                    positions: nf(positionDiffs.length),
+                  })}
+                </>
               ) : positionDiffs.length > 0 ? (
-                <>待保存修改 {positionDiffs.length} 项定位</>
+                <>
+                  {tf('待保存修改 {positions} 项定位', 'Pending: {positions} positioning items', {
+                    positions: nf(positionDiffs.length),
+                  })}
+                </>
               ) : (
-                <>待保存修改 {currentColorDiffs.length} 款色</>
+                <>
+                  {tf('待保存修改 {colors} 款色', 'Pending: {colors} color ratios', {
+                    colors: nf(currentColorDiffs.length),
+                  })}
+                </>
               )
             }
-            hint={currentDiffs.length !== currentColorDiffs.length ? `（折合 ${currentDiffs.length} SKU）` : undefined}
-            discardLabel="放弃"
+            hint={
+              currentDiffs.length !== currentColorDiffs.length
+                ? tf('（折合 {skus} SKU）', ' ({skus} SKUs)', { skus: nf(currentDiffs.length) })
+                : undefined
+            }
+            discardLabel={t('放弃', 'Discard')}
             onDiscard={handleDiscardDrafts}
-            commitLabel={access.canApplyDirectly ? '保存生效 (管理员)' : '提交审批 (运营)'}
+            commitLabel={access.canApplyDirectly ? t('保存生效 (管理员)', 'Save Changes (Admin)') : t('提交审批 (运营)', 'Submit for Approval (Ops)')}
             onCommit={() => setDiffDrawerOpen(true)}
           />
         )}

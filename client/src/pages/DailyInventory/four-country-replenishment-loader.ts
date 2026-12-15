@@ -1,3 +1,4 @@
+import { tStatic } from '@/i18n';
 import { idb } from './idb';
 import { getInventoryHttpErrorResponse, readInventoryGet } from './inventory-session-read';
 import {
@@ -138,7 +139,9 @@ export function loadFourCountryReplenishmentSnapshot(
 ): Promise<FourCountryReplenishmentPayload> {
   const version = String(manifest.version || '').trim();
   if (!version) {
-    return Promise.reject(new Error('缺少快照版本号，无法加载四国补货数据。'));
+    return Promise.reject(
+      new Error(tStatic('缺少快照版本号，无法加载四国补货数据。', 'Missing snapshot version; cannot load 4-site replenishment data.')),
+    );
   }
 
   const adapters = options?.adapters ?? defaultAdapters;
@@ -160,7 +163,9 @@ export function loadFourCountryReplenishmentSnapshot(
     const remote = await adapters.fetchRemote(version);
     const decoded = decodeReplenishment(remote, manifest);
     if (!decoded) {
-      throw new Error('服务端返回的四国补货数据版本或结构不匹配。');
+      throw new Error(
+        tStatic('服务端返回的四国补货数据版本或结构不匹配。', 'Server 4-site replenishment data version or structure mismatch.'),
+      );
     }
     if (remote.status !== 'failed') {
       void adapters

@@ -25,15 +25,16 @@ import {
 import { DualTrackInventoryChart } from '@/components/business-ui/DualTrackInventoryChart';
 import { Button } from '@/components/ui/button';
 import { HudStatusBadge } from '@/components/ui/HudStatusBadge';
+import { useLocale } from '@/i18n';
 import { INVENTORY_ROUTES } from '@/routes/inventory-routes';
 import { PositionBadge } from './TierPositionBadge';
 import {
-  FOUR_COUNTRY_INDONESIA_HOLD_NOTE,
-  FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION,
-  FOUR_COUNTRY_TARGET_TOO_LOW_LABEL,
   fourCountryReplenishmentPauseReason,
   fourCountryReplenishmentTrackLabel,
   fourCountryReplenishmentWaterfallLabel,
+  getFourCountryIndonesiaHoldNote,
+  getFourCountryTargetTooLowDescription,
+  getFourCountryTargetTooLowLabel,
   isFourCountryWaterfallDanger,
 } from '../../four-country-replenishment-display-status';
 import type { FourCountryReplenishmentCountryView, FourCountryReplenishmentStyleView } from '../types';
@@ -83,6 +84,7 @@ function InlineSkuDualTrackPanel({
   country: ReplenishmentV9CountryCode;
   active: boolean;
 }) {
+  const { isEn, t, tf, td } = useLocale();
   const value = row.countries[country];
   const displaySku = formatDisplaySkuCode(row.sku);
   const simulation = useMemo(
@@ -103,56 +105,69 @@ function InlineSkuDualTrackPanel({
       <div className="fcr-inline-track-meta">
         <div className="fcr-inline-track-meta-badges">
           <strong>{displaySku}</strong>
-          <HudStatusBadge variant="order" status={`选轨：${fourCountryReplenishmentTrackLabel(rhythmTrack)}`} />
+          <HudStatusBadge
+            variant="order"
+            status={tf('选轨：{track}', 'Track: {track}', {
+              track: fourCountryReplenishmentTrackLabel(rhythmTrack),
+            })}
+          />
           {targetTooLow && (
             <HudStatusBadge
               variant="below"
-              status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
-              title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+              status={getFourCountryTargetTooLowLabel()}
+              title={getFourCountryTargetTooLowDescription()}
             />
           )}
           {value.ratioPendingConfirmation && (
             <HudStatusBadge
               variant="warning"
-              status="比例待确认"
-              title="缺少确认颜色比例，已按在售色动销占比兜底测算"
+              status={t('比例待确认', 'Ratio Pending')}
+              title={t(
+                '缺少确认颜色比例，已按在售色动销占比兜底测算',
+                'Confirmed color ratio missing; fallback to active color sales mix',
+              )}
             />
           )}
           <span className="four-country-replenishment-muted">
-            日均依据：{value.dailySource} · 目标份额：
-            {value.skuShare === null || value.skuShare === undefined
-              ? '待确认'
-              : `${formatBoardNumber(value.skuShare * 100, 1)}%`}
+            {tf('日均依据：{source} · 目标份额：{share}', 'Sales Basis: {source} · Target Share: {share}', {
+              source: td(value.dailySource),
+              share:
+                value.skuShare === null || value.skuShare === undefined
+                  ? t('待确认', 'Pending')
+                  : `${formatBoardNumber(value.skuShare * 100, 1)}%`,
+            })}
           </span>
         </div>
 
         <div className="fcr-inline-track-stats">
           <span>
-            真实日均 <b>{formatBoardNumber(value.realDaily, 2)}</b>
+            {t('真实日均', 'Real Daily')} <b>{formatBoardNumber(value.realDaily, 2)}</b>
           </span>
           <span>
-            节奏日均{' '}
+            {t('节奏日均', 'Rhythm Daily')}{' '}
             <b>{formatBoardNumber(value.rhythmDaily ?? rhythmMetrics?.rhythmDaily ?? value.realDaily, 2)}</b>
           </span>
           <span>
-            发货覆盖{' '}
+            {t('发货覆盖', 'Shipped Cov.')}{' '}
             <b>
               {value.risk.shippingCoverageCapped ? '≥' : ''}
-              {formatBoardNumber(value.risk.shippingCoverageDays, 1)} 天
+              {tf('{days} 天', '{days}d', { days: formatBoardNumber(value.risk.shippingCoverageDays, 1) })}
             </b>
           </span>
           <span>
-            全供给覆盖{' '}
+            {t('全供给覆盖', 'Full Cov.')}{' '}
             <b>
               {value.risk.fullCoverageCapped ? '≥' : ''}
-              {formatBoardNumber(value.risk.fullCoverageDays, 1)} 天
+              {tf('{days} 天', '{days}d', { days: formatBoardNumber(value.risk.fullCoverageDays, 1) })}
             </b>
           </span>
         </div>
       </div>
 
       {value.risk.status === 'ELIMINATED' ? (
-        <p className="four-country-replenishment-muted">该 SKU 已淘汰，不参与个体库存测算。</p>
+        <p className="four-country-replenishment-muted">
+          {t('该 SKU 已淘汰，不参与个体库存测算。', 'This SKU is eliminated and excluded from simulation.')}
+        </p>
       ) : simulation ? (
         <DualTrackInventoryChart
           {...simulation}
@@ -166,52 +181,67 @@ function InlineSkuDualTrackPanel({
           active={active}
           compact
           height={132}
-          label={`${displaySku} 双轨模拟轨迹`}
+          label={tf('{sku} 双轨模拟轨迹', '{sku} Dual-Track Simulation', { sku: displaySku })}
         />
       ) : (
-        <p className="four-country-replenishment-muted">暂无逐日库存模拟数据。</p>
+        <p className="four-country-replenishment-muted">
+          {t('暂无逐日库存模拟数据。', 'No daily inventory simulation available.')}
+        </p>
       )}
 
       <div className="fcr-inline-track-details-grid">
         <div className="fcr-inline-detail-box">
-          <h4>缺货段与恢复（真实动销 / 节奏轨）</h4>
+          <h4>{t('缺货段与恢复（真实动销 / 节奏轨）', 'Stockout Segments & Recovery (Real / Rhythm)')}</h4>
           {stockoutSegments.length ? (
             <ul className="four-country-replenishment-segments">
               {stockoutSegments.map((segment) => (
                 <li key={segment.startDate}>
-                  <strong>{segment.startDate}</strong> → {segment.resumedDate || '预测期内未恢复'}{' '}
+                  <strong>{segment.startDate}</strong> →{' '}
+                  {segment.resumedDate || t('预测期内未恢复', 'No recovery in horizon')}{' '}
                   <span>
-                    ({segment.days} 天 · 损失 {formatBoardNumber(segment.lostSales, 1)} 双)
+                    ({tf('{days} 天 · 损失 {loss} 双', '{days}d · Lost {loss} prs', {
+                      days: segment.days,
+                      loss: formatBoardNumber(segment.lostSales, 1),
+                    })})
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="four-country-replenishment-muted">
-              {value.realDaily > 0 ? '动销预测期内没有缺货段' : '无有效销量，不能据此判定库存充足'}
+              {value.realDaily > 0
+                ? t('动销预测期内没有缺货段', 'No stockouts within real sales horizon')
+                : t('无有效销量，不能据此判定库存充足', 'No active sales; cannot verify sufficiency')}
             </p>
           )}
           {rhythmMetrics && rhythmMetrics.rhythmStockoutSegments.length > 0 && (
             <p className="fcr-rhythm-segment-line">
-              节奏轨缺段：
+              {t('节奏轨缺段：', 'Rhythm Stockouts: ')}
               {rhythmMetrics.rhythmStockoutSegments
-                .map((s) => `${s.startDate.slice(5)}→${s.resumedDate ? s.resumedDate.slice(5) : '未恢复'}(${s.days}天)`)
-                .join('；')}
+                .map(
+                  (s) =>
+                    `${s.startDate.slice(5)}→${s.resumedDate ? s.resumedDate.slice(5) : t('未恢复', 'Unrecovered')}(${s.days}${isEn ? 'd' : '天'})`,
+                )
+                .join(isEn ? '; ' : '；')}
             </p>
           )}
         </div>
 
         <div className="fcr-inline-detail-box">
-          <h4>下单测算与输入提示</h4>
+          <h4>{t('下单测算与输入提示', 'Order Calculation & Notes')}</h4>
           {value.orderPlan?.priority === '暂停' ? (
             <p className="four-country-replenishment-muted">
-              建议暂停：{fourCountryReplenishmentPauseReason(value)}
+              {tf('建议暂停：{reason}', 'Paused: {reason}', {
+                reason: fourCountryReplenishmentPauseReason(value),
+              })}
             </p>
           ) : (
             <p className="four-country-replenishment-muted">
-              {value.orderPlan?.priority || '无'} ·{' '}
-              {fourCountryReplenishmentTrackLabel(value.orderPlan?.track)} · 顺延损失{' '}
-              {formatBoardNumber(value.orderPlan?.delayLostSales, 1)} 双
+              {value.orderPlan?.priority ? td(value.orderPlan.priority) : t('无', 'None')} ·{' '}
+              {fourCountryReplenishmentTrackLabel(value.orderPlan?.track)} ·{' '}
+              {tf('顺延损失 {qty} 双', 'Delay loss {qty} prs', {
+                qty: formatBoardNumber(value.orderPlan?.delayLostSales, 1),
+              })}
             </p>
           )}
           {orders.length > 0 && (
@@ -219,11 +249,17 @@ function InlineSkuDualTrackPanel({
               {orders.map((order) => (
                 <div className="four-country-replenishment-order-card" key={order.orderDate}>
                   <strong>
-                    {order.orderDate} 下单 · {formatBoardNumber(order.quantity, 0)} 双
+                    {tf('{date} 下单 · {qty} 双', 'Order {date} · {qty} prs', {
+                      date: order.orderDate,
+                      qty: formatBoardNumber(order.quantity, 0),
+                    })}
                   </strong>
                   <span>
-                    {order.arrivalDate} 到仓 · 覆盖至 {order.windowEndDate} · 余池抵扣{' '}
-                    {formatBoardNumber(order.poolDeduction, 0)} 双
+                    {tf('{arr} 到仓 · 覆盖至 {end} · 余池抵扣 {pool} 双', 'Arrive {arr} · Cover {end} · Pool Offset {pool} prs', {
+                      arr: order.arrivalDate,
+                      end: order.windowEndDate,
+                      pool: formatBoardNumber(order.poolDeduction, 0),
+                    })}
                   </span>
                 </div>
               ))}
@@ -232,7 +268,7 @@ function InlineSkuDualTrackPanel({
           {value.issues.length > 0 && (
             <ul className="fcr-inline-issues-list">
               {value.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
+                <li key={issue}>{td(issue)}</li>
               ))}
             </ul>
           )}
@@ -259,13 +295,18 @@ export function StyleDetailSkuTable({
   expandedSku: string | null;
   onToggleExpandSku: (sku: string) => void;
 }) {
+  const { isEn, t, tf, td } = useLocale();
   const sortedRows = useMemo(
     () => [...rows].sort((a, b) => compareReplenishmentSizesAsc(a.size, b.size)),
     [rows],
   );
 
   if (!sortedRows.length) {
-    return <p className="four-country-replenishment-muted">当前筛选条件下无匹配尺码。</p>;
+    return (
+      <p className="four-country-replenishment-muted">
+        {t('当前筛选条件下无匹配尺码。', 'No sizes match current filters.')}
+      </p>
+    );
   }
 
   return (
@@ -273,29 +314,35 @@ export function StyleDetailSkuTable({
       className="four-country-replenishment-table-scroll fcr-sku-table-scroll"
       tabIndex={0}
       role="region"
-      aria-label="尺码双轨明细表"
+      aria-label={t('尺码双轨明细表', 'Size Dual-Track Table')}
     >
       <table className="four-country-replenishment-table fcr-sku-table">
         <thead>
           <tr>
-            <th className="fcr-sku-sticky-left">尺码</th>
+            <th className="fcr-sku-sticky-left">{t('尺码', 'Size')}</th>
             <th>SKU</th>
-            <th>定性</th>
-            <th>预警 / V10标签</th>
-            <th className="text-right">本地</th>
-            <th className="text-right">在途</th>
-            <th className="text-right">{trackMode === 'rhythm' ? '节奏日均' : '真实日均'}</th>
-            <th className="text-right">分到生产</th>
-            <th>瀑布档位</th>
-            <th className="text-right">建议下单</th>
-            <th>{trackMode === 'rhythm' ? '节奏断货日' : '动销断货日'}</th>
-            <th className="text-right">{trackMode === 'rhythm' ? '节奏缺天' : '缺货天数(≤到仓)'}</th>
-            <th>{trackMode === 'rhythm' ? '节奏补货段' : '补货段（断→补）'}</th>
-            <th>{trackMode === 'rhythm' ? '节奏卖到' : '货能卖到'}</th>
-            <th className="text-right">期末库存</th>
-            <th className="text-right">覆盖天数</th>
-            <th>出货 → 到仓</th>
-            <th className="text-center fcr-sku-sticky-right">双轨轨迹</th>
+            <th>{t('定性', 'Status')}</th>
+            <th>{t('预警 / V10标签', 'Alerts / V10 Tags')}</th>
+            <th className="text-right">{t('本地', 'Local')}</th>
+            <th className="text-right">{t('在途', 'Transit')}</th>
+            <th className="text-right">
+              {trackMode === 'rhythm' ? t('节奏日均', 'Rhythm Daily') : t('真实日均', 'Real Daily')}
+            </th>
+            <th className="text-right">{t('分到生产', 'Prod Alloc')}</th>
+            <th>{t('瀑布档位', 'Waterfall')}</th>
+            <th className="text-right">{t('建议下单', 'Rec. Order')}</th>
+            <th>{trackMode === 'rhythm' ? t('节奏断货日', 'Rhythm Out Date') : t('动销断货日', 'Real Out Date')}</th>
+            <th className="text-right">
+              {trackMode === 'rhythm' ? t('节奏缺天', 'Rhythm Out Days') : t('缺货天数(≤到仓)', 'Out Days (≤Arr)')}
+            </th>
+            <th>
+              {trackMode === 'rhythm' ? t('节奏补货段', 'Rhythm Recovery') : t('补货段（断→补）', 'Stockout → Restock')}
+            </th>
+            <th>{trackMode === 'rhythm' ? t('节奏卖到', 'Rhythm Sell-Until') : t('货能卖到', 'Sell-Until')}</th>
+            <th className="text-right">{t('期末库存', 'Closing Stock')}</th>
+            <th className="text-right">{t('覆盖天数', 'Coverage Days')}</th>
+            <th>{t('出货 → 到仓', 'Ship → Arrival')}</th>
+            <th className="text-center fcr-sku-sticky-right">{t('双轨轨迹', 'Dual Track')}</th>
           </tr>
         </thead>
         <tbody>
@@ -329,7 +376,7 @@ export function StyleDetailSkuTable({
               <Fragment key={row.sku}>
                 <tr data-selected={isExpanded || undefined}>
                   <td className="fcr-sku-sticky-left">
-                    <b>{row.size || '未录尺码'}</b>
+                    <b>{row.size || t('未录尺码', 'Unrecorded')}</b>
                   </td>
                   <td className="four-country-replenishment-sku-code font-mono">{displaySku}</td>
                   <td>
@@ -341,13 +388,13 @@ export function StyleDetailSkuTable({
                             ? 'neutral'
                             : 'safe'
                       }
-                      status={value.currentStockout ? '当前已缺货' : value.packageStatus}
+                      status={value.currentStockout ? t('当前已缺货', 'Currently Out') : td(value.packageStatus)}
                     />
                   </td>
                   <td>
                     <div className="four-country-replenishment-cell-badges">
                       {value.risk.status === 'REVIEW_REQUIRED' && (
-                        <HudStatusBadge variant="below" status="待复核" />
+                        <HudStatusBadge variant="below" status={t('待复核', 'Review Required')} />
                       )}
                       {value.risk.warnings.map((warn) => (
                         <HudStatusBadge
@@ -355,24 +402,27 @@ export function StyleDetailSkuTable({
                           variant={
                             warn.includes('紧急') ? 'alarm' : warn.includes('预警') ? 'warning' : 'order'
                           }
-                          status={warn}
+                          status={td(warn)}
                         />
                       ))}
                       {targetTooLow && (
                         <HudStatusBadge
                           variant="below"
-                          status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
-                          title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+                          status={getFourCountryTargetTooLowLabel()}
+                          title={getFourCountryTargetTooLowDescription()}
                         />
                       )}
                       {value.ratioPendingConfirmation && (
                         <HudStatusBadge
                           variant="warning"
-                          status="比例待确认"
-                          title="缺少确认颜色比例，已按在售色动销占比兜底测算"
+                          status={t('比例待确认', 'Ratio Pending')}
+                          title={t(
+                            '缺少确认颜色比例，已按在售色动销占比兜底测算',
+                            'Confirmed color ratio missing; fallback to active color sales mix',
+                          )}
                         />
                       )}
-                      <span className="fcr-mini-track-tag" title="V10 选轨口径">
+                      <span className="fcr-mini-track-tag" title={t('V10 选轨口径', 'V10 Selected Track')}>
                         {fourCountryReplenishmentTrackLabel(rhythmTrack)}
                       </span>
                     </div>
@@ -383,8 +433,10 @@ export function StyleDetailSkuTable({
                     {formatBoardNumber(displayDaily, 1)}
                     <small>
                       {useRhythm
-                        ? `真实 ${formatBoardNumber(value.realDaily, 1)}`
-                        : `节奏 ${formatBoardNumber(rhythm?.rhythmDaily ?? value.rhythmDaily ?? value.realDaily, 1)}`}
+                        ? tf('真实 {val}', 'Real {val}', { val: formatBoardNumber(value.realDaily, 1) })
+                        : tf('节奏 {val}', 'Rhythm {val}', {
+                            val: formatBoardNumber(rhythm?.rhythmDaily ?? value.rhythmDaily ?? value.realDaily, 1),
+                          })}
                     </small>
                   </td>
                   <td className="text-right">{formatBoardNumber(row.production.allocated[country], 1)}</td>
@@ -395,7 +447,7 @@ export function StyleDetailSkuTable({
                         status={fourCountryReplenishmentWaterfallLabel(waterfall.level, { short: true })}
                         title={
                           waterfall.leveledEndDate
-                            ? `拉平终点日：${waterfall.leveledEndDate}`
+                            ? tf('拉平终点日：{date}', 'Leveled End: {date}', { date: waterfall.leveledEndDate })
                             : undefined
                         }
                       />
@@ -420,7 +472,11 @@ export function StyleDetailSkuTable({
                           : 'four-country-replenishment-cell-ok'
                     }
                   >
-                    {value.currentStockout ? '已缺货' : displayStockoutDate ? displayStockoutDate.slice(5) : '不断货'}
+                    {value.currentStockout
+                      ? t('已缺货', 'Out')
+                      : displayStockoutDate
+                        ? displayStockoutDate.slice(5)
+                        : t('不断货', 'In Stock')}
                   </td>
                   <td
                     className={`text-right ${
@@ -434,13 +490,16 @@ export function StyleDetailSkuTable({
                   <td className="four-country-replenishment-segment-cell">
                     {displaySegments.length
                       ? displaySegments
-                          .map(
-                            (segment) =>
-                              `${segment.startDate.slice(5)}断 → ${
-                                segment.resumedDate ? `${segment.resumedDate.slice(5)}补` : '未恢复'
-                              }`,
+                          .map((segment) =>
+                            isEn
+                              ? `${segment.startDate.slice(5)} Out → ${
+                                  segment.resumedDate ? `${segment.resumedDate.slice(5)} In` : 'Unrec.'
+                                }`
+                              : `${segment.startDate.slice(5)}断 → ${
+                                  segment.resumedDate ? `${segment.resumedDate.slice(5)}补` : '未恢复'
+                                }`,
                           )
-                          .join('；')
+                          .join(isEn ? '; ' : '；')
                       : '—'}
                   </td>
                   <td className="four-country-replenishment-sell-cell">
@@ -449,26 +508,26 @@ export function StyleDetailSkuTable({
                       ? displaySellUntil.length >= 10
                         ? displaySellUntil.slice(2)
                         : displaySellUntil
-                      : '不可判'}
+                      : t('不可判', 'N/A')}
                   </td>
                   <td className="text-right four-country-replenishment-muted-cell">
                     {formatBoardNumber(displayClosing, 1)}
                   </td>
                   <td className="text-right">
                     {formatBoardNumber(displayCoverage, 1)}
-                    {displayOverCoverage && <HudStatusBadge variant="warning" status="偏多" className="ml-1" />}
+                    {displayOverCoverage && (
+                      <HudStatusBadge variant="warning" status={t('偏多', 'Excess')} className="ml-1" />
+                    )}
                   </td>
                   <td className="four-country-replenishment-batch-arrival-cell">
                     {row.production.batches
                       .filter((batch) => batch.allocated[country] > 0)
-                      .map(
-                        (batch) =>
-                          `${batch.arrivalDates[country] ? batch.arrivalDates[country].slice(5) : ''}（${formatBoardNumber(
-                            batch.allocated[country],
-                            1,
-                          )}）`,
-                      )
-                      .join('；') || '—'}
+                      .map((batch) => {
+                        const dateStr = batch.arrivalDates[country] ? batch.arrivalDates[country].slice(5) : '';
+                        const qtyStr = formatBoardNumber(batch.allocated[country], 1);
+                        return isEn ? `${dateStr} (${qtyStr})` : `${dateStr}（${qtyStr}）`;
+                      })
+                      .join(isEn ? '; ' : '；') || '—'}
                   </td>
                   <td className="text-center fcr-sku-sticky-right">
                     <button
@@ -478,7 +537,7 @@ export function StyleDetailSkuTable({
                       aria-expanded={isExpanded}
                       onClick={() => onToggleExpandSku(row.sku)}
                     >
-                      {isExpanded ? '收起' : '轨迹'}
+                      {isExpanded ? t('收起', 'Hide') : t('轨迹', 'Track')}
                     </button>
                   </td>
                 </tr>
@@ -528,6 +587,7 @@ function StyleDetailColorSection({
   expandedSku: string | null;
   onToggleExpandSku: (sku: string) => void;
 }) {
+  const { t, tf, td } = useLocale();
   const [open, setOpen] = useState(forceOpen);
   useEffect(() => {
     if (forceOpen) setOpen(true);
@@ -558,32 +618,38 @@ function StyleDetailColorSection({
   const warnShip = metric.warnings?.['发货预警'] ?? 0;
   const warnReplenish = metric.warnings?.['补货预警'] ?? 0;
   const cutDateLabel = fourCountryReplenishmentJudgmentDate(snapshot, country).slice(5);
-  const arrivalLabel = metric.mainArrivalDate ? `${metric.mainArrivalDate.slice(5)} 到仓` : '无到仓';
+  const arrivalLabel = metric.mainArrivalDate
+    ? tf('{date} 到仓', 'Arr {date}', { date: metric.mainArrivalDate.slice(5) })
+    : t('无到仓', 'No Arrival');
   const sellUntilText = metric.sellUntilDate
     ? metric.sellUntilDate.length > 5
       ? metric.sellUntilDate.slice(2)
       : metric.sellUntilDate
-    : '期末后';
+    : t('期末后', 'Beyond Horizon');
   const orderQty = metric.orderQuantity ?? 0;
   const p0Count = metric.p0OrderSkuCount ?? 0;
+  const colorDisplay = value.color ? td(value.color) : t('未录颜色', 'Unrecorded Color');
 
   return (
     <div className="four-country-replenishment-color-row" data-open={isEffectiveOpen || undefined}>
       <div className="four-country-replenishment-color-main">
         <div className="four-country-replenishment-color-top">
-          <strong className="four-country-replenishment-color-title">{value.color || '未录颜色'}</strong>
+          <strong className="four-country-replenishment-color-title">{colorDisplay}</strong>
           <span className="four-country-replenishment-pill-group">
             {isAllHold ? (
-              <HudStatusBadge variant="neutral" status="特殊情况 · 暂停动作" />
+              <HudStatusBadge variant="neutral" status={t('特殊情况 · 暂停动作', 'Special Case · Paused')} />
             ) : colorRisk === '该色全淘汰' || metric.retainedSkuCount === 0 ? (
-              <HudStatusBadge variant="neutral" status="该色全淘汰" />
+              <HudStatusBadge variant="neutral" status={t('该色全淘汰', 'Color Eliminated')} />
             ) : colorRisk === '该色断货' ? (
               <HudStatusBadge
                 variant="alarm"
                 status={
                   metric.cannotReachCutCount > 0
-                    ? `该色断货 (${metric.cannotReachCutCount}/${metric.retainedSkuCount}码全断)`
-                    : '该色断货'
+                    ? tf('该色断货 ({out}/{total}码全断)', 'Color Out ({out}/{total} sizes)', {
+                        out: metric.cannotReachCutCount,
+                        total: metric.retainedSkuCount,
+                      })
+                    : t('该色断货', 'Color Out')
                 }
               />
             ) : colorRisk === '该色断码' || metric.cannotReachCutCount > 0 ? (
@@ -591,64 +657,114 @@ function StyleDetailColorSection({
                 variant="warning"
                 status={
                   metric.cannotReachCutCount > 0
-                    ? `该色断码 (${metric.cannotReachCutCount}/${metric.retainedSkuCount}码会断)`
-                    : '该色断码'
+                    ? tf('该色断码 ({out}/{total}码会断)', 'Size Break ({out}/{total} sizes)', {
+                        out: metric.cannotReachCutCount,
+                        total: metric.retainedSkuCount,
+                      })
+                    : t('该色断码', 'Size Break')
                 }
               />
             ) : metric.realDaily <= 0 ? (
-              <HudStatusBadge variant="neutral" status="无销量不可判" />
+              <HudStatusBadge variant="neutral" status={t('无销量不可判', 'No Sales')} />
             ) : (
-              <HudStatusBadge variant="safe" status={`能卖过 ${cutDateLabel}`} />
+              <HudStatusBadge variant="safe" status={tf('能卖过 {date}', 'Covers {date}', { date: cutDateLabel })} />
             )}
             {orderQty > 0 && (
               <HudStatusBadge
                 variant="order"
-                status={`建议下单 +${formatBoardNumber(orderQty, 1)}${p0Count > 0 ? ` (P0×${p0Count})` : ''}`}
+                status={`${tf('建议下单 +{qty}', 'Order +{qty}', { qty: formatBoardNumber(orderQty, 1) })}${p0Count > 0 ? ` (P0×${p0Count})` : ''}`}
               />
             )}
             {metric.allocated > 0 && (
-              <HudStatusBadge variant="safe" status={`分货 ${formatBoardNumber(metric.allocated, 1)}`} />
+              <HudStatusBadge
+                variant="safe"
+                status={tf('分货 {qty}', 'Alloc {qty}', { qty: formatBoardNumber(metric.allocated, 1) })}
+              />
             )}
             {(metric.targetTooLowCount ?? 0) > 0 && (
-              <HudStatusBadge variant="below" status={`${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} ${metric.targetTooLowCount}码`} />
+              <HudStatusBadge
+                variant="below"
+                status={`${getFourCountryTargetTooLowLabel()} ${metric.targetTooLowCount}`}
+              />
             )}
             {(metric.ratioPendingCount ?? 0) > 0 && (
-              <HudStatusBadge variant="warning" status="比例待确认" />
+              <HudStatusBadge variant="warning" status={t('比例待确认', 'Ratio Pending')} />
             )}
             {metric.cutStockoutDays > 0 && (
-              <HudStatusBadge variant="alarm" status={`缺货 ${metric.cutStockoutDays} SKU·天`} />
+              <HudStatusBadge
+                variant="alarm"
+                status={tf('缺货 {days} SKU·天', 'Out {days} SKU-d', { days: metric.cutStockoutDays })}
+              />
             )}
             {metric.maxStockoutDays > 0 && (
-              <HudStatusBadge variant="warning" status={`最多缺 ${metric.maxStockoutDays} 天`} />
+              <HudStatusBadge
+                variant="warning"
+                status={tf('最多缺 {days} 天', 'Max {days}d Out', { days: metric.maxStockoutDays })}
+              />
             )}
             <HudStatusBadge variant={metric.mainArrivalDate ? 'order' : 'neutral'} status={arrivalLabel} />
             {metric.eliminatedSkuCount > 0 && (
-              <HudStatusBadge variant="neutral" status={`${metric.eliminatedSkuCount} 码淘汰`} />
+              <HudStatusBadge
+                variant="neutral"
+                status={tf('{count} 码淘汰', '{count} elim', { count: metric.eliminatedSkuCount })}
+              />
             )}
-            {urgentShip > 0 && <HudStatusBadge variant="alarm" status={`紧急发货 ${urgentShip} 码`} />}
-            {urgentReplenish > 0 && <HudStatusBadge variant="alarm" status={`紧急补货 ${urgentReplenish} 码`} />}
-            {warnShip > 0 && <HudStatusBadge variant="warning" status={`发货预警 ${warnShip} 码`} />}
-            {warnReplenish > 0 && <HudStatusBadge variant="warning" status={`补货预警 ${warnReplenish} 码`} />}
+            {urgentShip > 0 && (
+              <HudStatusBadge
+                variant="alarm"
+                status={tf('{label} {count} 码', '{label} ({count})', {
+                  label: td('紧急发货'),
+                  count: urgentShip,
+                })}
+              />
+            )}
+            {urgentReplenish > 0 && (
+              <HudStatusBadge
+                variant="alarm"
+                status={tf('{label} {count} 码', '{label} ({count})', {
+                  label: td('紧急补货'),
+                  count: urgentReplenish,
+                })}
+              />
+            )}
+            {warnShip > 0 && (
+              <HudStatusBadge
+                variant="warning"
+                status={tf('{label} {count} 码', '{label} ({count})', {
+                  label: td('发货预警'),
+                  count: warnShip,
+                })}
+              />
+            )}
+            {warnReplenish > 0 && (
+              <HudStatusBadge
+                variant="warning"
+                status={tf('{label} {count} 码', '{label} ({count})', {
+                  label: td('补货预警'),
+                  count: warnReplenish,
+                })}
+              />
+            )}
           </span>
         </div>
 
         <div className="four-country-replenishment-color-sub">
           <span className="four-country-replenishment-color-metrics">
-            本地 <b>{formatBoardNumber(metric.localStock, 1)}</b> · 在途{' '}
-            <b>{formatBoardNumber(metric.transitQuantity, 1)}</b> · 真实日均{' '}
+            {t('本地', 'Local')} <b>{formatBoardNumber(metric.localStock, 1)}</b> · {t('在途', 'Transit')}{' '}
+            <b>{formatBoardNumber(metric.transitQuantity, 1)}</b> · {t('真实日均', 'Real Daily')}{' '}
             <b>{formatBoardNumber(metric.realDaily, 1)}</b>
             {metric.rhythmDaily !== undefined && (
               <>
                 {' '}
-                · 节奏日均 <b>{formatBoardNumber(metric.rhythmDaily, 1)}</b>
+                · {t('节奏日均', 'Rhythm Daily')} <b>{formatBoardNumber(metric.rhythmDaily, 1)}</b>
               </>
             )}{' '}
-            · 分到 <b>{formatBoardNumber(metric.allocated, 1)}</b> · 下单{' '}
+            · {t('分到', 'Alloc')} <b>{formatBoardNumber(metric.allocated, 1)}</b> · {t('下单', 'Order')}{' '}
             <b>{formatBoardNumber(orderQty, 1)}</b>
           </span>
           <span className="four-country-replenishment-color-metrics">
-            会断 <b>{metric.cannotReachCutCount}/{metric.retainedSkuCount}</b> 码 · 最晚卖到{' '}
-            <b>{sellUntilText}</b>
+            {t('会断', 'Out')} <b>{metric.cannotReachCutCount}/{metric.retainedSkuCount}</b> {t('码', 'sz')} ·{' '}
+            {t('最晚卖到', 'Sell-Until')} <b>{sellUntilText}</b>
           </span>
           <Button
             type="button"
@@ -656,7 +772,7 @@ function StyleDetailColorSection({
             className="four-country-replenishment-color-toggle fcr-btn-tier4"
             onClick={() => setOpen((prev) => !prev)}
           >
-            {isEffectiveOpen ? '收起明细' : '轨迹 / 明细'}
+            {isEffectiveOpen ? t('收起明细', 'Hide Details') : t('轨迹 / 明细', 'Track / Details')}
           </Button>
         </div>
       </div>
@@ -674,11 +790,15 @@ function StyleDetailColorSection({
                 rhythmDaily={metric.rhythmDaily}
                 active={active}
                 height={152}
-                label={`颜色双轨库存模拟 · ${value.color || '未录颜色'}`}
+                label={tf('颜色双轨库存模拟 · {color}', 'Color Dual-Track Simulation · {color}', {
+                  color: colorDisplay,
+                })}
               />
             ) : (
               metric.retainedSkuCount === 0 && (
-                <p className="four-country-replenishment-muted">该色全部淘汰，不参与单色库存测算。</p>
+                <p className="four-country-replenishment-muted">
+                  {t('该色全部淘汰，不参与单色库存测算。', 'All sizes in this color are eliminated.')}
+                </p>
               )
             ))}
           <StyleDetailSkuTable
@@ -713,6 +833,7 @@ export function StyleDetailCountryPanel({
   trackMode?: SkuTableTrackMode;
   initialSku?: string;
 }) {
+  const { isEn, t, tf, td, tc } = useLocale();
   const [expandedSku, setExpandedSku] = useState<string | null>(() => initialSku ?? null);
   const [highlightedArrivalDate, setHighlightedArrivalDate] = useState<string | null>(null);
   const country = value.country;
@@ -739,7 +860,8 @@ export function StyleDetailCountryPanel({
   );
 
   const allHold = isFourCountryReplenishmentActionJudgmentPaused(activeRows, country);
-  const actionMetric = (content: string) => (allHold ? '特殊情况，暂停判断' : content);
+  const actionMetric = (content: string) =>
+    allHold ? t('特殊情况，暂停判断', 'Special Case · Paused') : content;
   const allocationIssues = [
     ...new Set(activeRows.flatMap((row) => row.countries[country].issues.filter((issue) => issue.includes('暂停自动分配')))),
   ];
@@ -806,10 +928,16 @@ export function StyleDetailCountryPanel({
   const cutDateShort = fourCountryReplenishmentJudgmentDate(snapshot, country).slice(5);
   const colorSummaryText =
     selectedColor !== 'all'
-      ? (focusedColorView?.projection?.colorRisk ?? '单色视图')
+      ? focusedColorView?.projection?.colorRisk
+        ? td(focusedColorView.projection.colorRisk)
+        : t('单色视图', 'Color View')
       : completeColors.length === value.colors.length
-        ? `断码 ${missingColors}/${value.colors.length} 色 · 断货 ${brokenColors} 色`
-        : '部分颜色筛选，见下方';
+        ? tf('断码 {missing}/{total} 色 · 断货 {broken} 色', 'Size Break {missing}/{total} · Out {broken} colors', {
+            missing: missingColors,
+            total: value.colors.length,
+            broken: brokenColors,
+          })
+        : t('部分颜色筛选，见下方', 'Partial color filter; see below');
   const orderQuantity = metric.orderQuantity ?? 0;
   const p0OrderSkuCount = metric.p0OrderSkuCount ?? 0;
   const nextOrderDate = metric.nextOrderDate ?? null;
@@ -827,18 +955,19 @@ export function StyleDetailCountryPanel({
       metric.fullCoverageDays >= 400);
   const shippingCoverageText =
     metric.shippingCoverageDays === null || metric.shippingCoverageDays === undefined
-      ? '不可判'
-      : `${shippingCapped ? '≥' : ''}${formatBoardNumber(metric.shippingCoverageDays, 1)} 天`;
+      ? t('不可判', 'N/A')
+      : `${shippingCapped ? '≥' : ''}${tf('{days} 天', '{days}d', { days: formatBoardNumber(metric.shippingCoverageDays, 1) })}`;
   const fullCoverageText =
     metric.fullCoverageDays === null || metric.fullCoverageDays === undefined
-      ? '不可判'
-      : `${fullCapped ? '≥' : ''}${formatBoardNumber(metric.fullCoverageDays, 1)} 天`;
+      ? t('不可判', 'N/A')
+      : `${fullCapped ? '≥' : ''}${tf('{days} 天', '{days}d', { days: formatBoardNumber(metric.fullCoverageDays, 1) })}`;
   const visibleColors = useMemo(
     () => (selectedColor !== 'all' ? value.colors.filter((color) => color.color === selectedColor) : value.colors),
     [value.colors, selectedColor],
   );
   const logisticsDays = REPLENISHMENT_V9_PARAMETERS.logisticsDays[country];
   const isEliminatedCountry = metric.retainedSkuCount === 0;
+  const countryName = tc(decisionCountryByCode(country).name);
 
   if (isEliminatedCountry) {
     const eliminatedColorCount = value.colors.length;
@@ -850,46 +979,58 @@ export function StyleDetailCountryPanel({
       <section
         className="four-country-replenishment-country-panel is-eliminated-country"
         data-eliminated-country="true"
-        aria-label={`${decisionCountryByCode(country).name}款号库存详情`}
+        aria-label={tf('{country}款号库存详情', '{country} Style Inventory Details', { country: countryName })}
       >
         <header className="four-country-replenishment-country-header">
           <div className="four-country-replenishment-country-header-main">
-            <strong>{decisionCountryByCode(country).name}</strong>
+            <strong>{countryName}</strong>
             <PositionBadge tier={metric.tiers.join('/')} mini />
-            <span>物流 {logisticsDays} 天</span>
+            <span>{tf('物流 {days} 天', 'Transit {days}d', { days: logisticsDays })}</span>
             <HudStatusBadge
               variant="neutral"
               status={
                 isScopedEliminatedColor
-                  ? '聚焦色淘汰 · 不参与测算'
-                  : `该站 ${eliminatedColorCount}/${eliminatedColorCount} 色淘汰 · 不参与测算`
+                  ? t('聚焦色淘汰 · 不参与测算', 'Focused Color Eliminated · Excluded')
+                  : tf('该站 {count}/{total} 色淘汰 · 不参与测算', '{count}/{total} Colors Eliminated · Excluded', {
+                      count: eliminatedColorCount,
+                      total: eliminatedColorCount,
+                    })
               }
             />
-            {selectedColor !== 'all' && <HudStatusBadge variant="order" status={`聚焦：${selectedColor}`} />}
+            {selectedColor !== 'all' && (
+              <HudStatusBadge
+                variant="order"
+                status={tf('聚焦：{color}', 'Focus: {color}', { color: td(selectedColor) })}
+              />
+            )}
           </div>
         </header>
 
         <dl className="fcr-eliminated-country-summary">
           <div>
-            <dt>淘汰本地库存</dt>
+            <dt>{t('淘汰本地库存', 'Eliminated Local')}</dt>
             <dd>{formatBoardNumber(metric.eliminatedLocalStock, 1)}</dd>
           </div>
           <div>
-            <dt>淘汰在途</dt>
+            <dt>{t('淘汰在途', 'Eliminated Transit')}</dt>
             <dd>{formatBoardNumber(metric.eliminatedTransitQuantity, 1)}</dd>
           </div>
           <div>
-            <dt>淘汰生产在途</dt>
+            <dt>{t('淘汰生产在途', 'Eliminated Prod.')}</dt>
             <dd>{formatBoardNumber(eliminatedProdQty, 1)}</dd>
           </div>
           <div>
-            <dt>参与断货测算</dt>
-            <dd>0 码</dd>
+            <dt>{t('参与断货测算', 'Risk Scope')}</dt>
+            <dd>{tf('{count} 码', '{count} sizes', { count: 0 })}</dd>
           </div>
         </dl>
 
         <details className="fcr-eliminated-colors-details">
-          <summary>淘汰颜色明细（{visibleColors.length} 色 · 点击展开本地与在途）</summary>
+          <summary>
+            {tf('淘汰颜色明细（{count} 色 · 点击展开本地与在途）', 'Eliminated Color Details ({count} colors · click to expand)', {
+              count: visibleColors.length,
+            })}
+          </summary>
           <div className="fcr-eliminated-colors-body">
             {visibleColors.length > 0 ? (
               visibleColors.map((color) => (
@@ -909,7 +1050,9 @@ export function StyleDetailCountryPanel({
               ))
             ) : (
               <p className="four-country-replenishment-muted">
-                该国家暂无「{selectedColor}」颜色的尺码数据。
+                {tf('该国家暂无「{color}」颜色的尺码数据。', 'No size data for color "{color}" at this site.', {
+                  color: td(selectedColor),
+                })}
               </p>
             )}
           </div>
@@ -921,13 +1064,13 @@ export function StyleDetailCountryPanel({
   return (
     <section
       className="four-country-replenishment-country-panel"
-      aria-label={`${decisionCountryByCode(country).name}款号库存详情`}
+      aria-label={tf('{country}款号库存详情', '{country} Style Inventory Details', { country: countryName })}
     >
       <header className="four-country-replenishment-country-header">
         <div className="four-country-replenishment-country-header-main">
-          <strong>{decisionCountryByCode(country).name}</strong>
+          <strong>{countryName}</strong>
           <PositionBadge tier={metric.tiers.join('/')} mini />
-          <span>物流 {logisticsDays} 天</span>
+          <span>{tf('物流 {days} 天', 'Transit {days}d', { days: logisticsDays })}</span>
           <HudStatusBadge
             variant={
               allHold
@@ -942,33 +1085,44 @@ export function StyleDetailCountryPanel({
             }
             status={
               allHold
-                ? '特殊情况 · 暂停动作'
+                ? t('特殊情况 · 暂停动作', 'Special Case · Paused')
                 : metric.currentStockoutCount > 0
-                  ? '当前有尺码缺货'
+                  ? t('当前有尺码缺货', 'Size Stockout')
                   : metric.realDaily <= 0
-                    ? '无销量不可判'
+                    ? t('无销量不可判', 'No Sales')
                     : metric.firstStockoutDate
-                      ? '预计会断码'
-                      : '不断货'
+                      ? t('预计会断码', 'Projected Size Break')
+                      : t('不断货', 'In Stock')
             }
           />
-          {selectedColor !== 'all' && <HudStatusBadge variant="order" status={`聚焦：${selectedColor}`} />}
+          {selectedColor !== 'all' && (
+            <HudStatusBadge
+              variant="order"
+              status={tf('聚焦：{color}', 'Focus: {color}', { color: td(selectedColor) })}
+            />
+          )}
           {(metric.targetTooLowCount ?? 0) > 0 && (
             <HudStatusBadge
               variant="below"
-              status={`${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} ${metric.targetTooLowCount}码`}
-              title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+              status={`${getFourCountryTargetTooLowLabel()} ${metric.targetTooLowCount}`}
+              title={getFourCountryTargetTooLowDescription()}
             />
           )}
           {ratioPendingCount > 0 && (
             <HudStatusBadge
               variant="warning"
-              status={`比例待确认 ${ratioPendingCount} 码`}
-              title="缺少确认颜色比例，已按在售色动销占比兜底测算建议下单量"
+              status={tf('比例待确认 {count} 码', 'Ratio Pending ({count})', { count: ratioPendingCount })}
+              title={t(
+                '缺少确认颜色比例，已按在售色动销占比兜底测算建议下单量',
+                'Confirmed color ratio missing; recommended orders fallback to active color sales mix',
+              )}
             />
           )}
           {metric.eliminatedSkuCount > 0 && (
-            <HudStatusBadge variant="neutral" status={`含 ${metric.eliminatedSkuCount} 淘汰码`} />
+            <HudStatusBadge
+              variant="neutral"
+              status={tf('含 {count} 淘汰码', '{count} Elim. Sizes', { count: metric.eliminatedSkuCount })}
+            />
           )}
         </div>
 
@@ -981,7 +1135,7 @@ export function StyleDetailCountryPanel({
                 <HudStatusBadge
                   key={warn}
                   variant={warn.includes('紧急') ? 'alarm' : warn.includes('预警') ? 'warning' : 'order'}
-                  status={`${warn} ${count} 码`}
+                  status={tf('{warn} {count} 码', '{warn} ({count})', { warn: td(warn), count })}
                 />
               );
             })}
@@ -991,35 +1145,39 @@ export function StyleDetailCountryPanel({
 
       <div className="four-country-replenishment-decision-cards">
         <div className="four-country-replenishment-decision-card">
-          <h4>供给与双轨动销</h4>
+          <h4>{t('供给与双轨动销', 'Supply & Dual-Track Sales')}</h4>
           <dl className="four-country-replenishment-decision-dl">
             <div>
-              <dt>本地保留</dt>
+              <dt>{t('本地保留', 'Local Stock')}</dt>
               <dd>{formatBoardNumber(metric.localStock, 1)}</dd>
             </div>
             <div>
-              <dt>实际在途</dt>
+              <dt>{t('实际在途', 'In Transit')}</dt>
               <dd>{formatBoardNumber(metric.transitQuantity, 1)}</dd>
             </div>
             <div>
-              <dt>共享池分到</dt>
+              <dt>{t('共享池分到', 'Pool Alloc')}</dt>
               <dd>
                 {formatBoardNumber(metric.allocated, 1)}
-                <small>{countryBatchDetails.length} 批</small>
+                <small>{tf('{count} 批', '{count} batches', { count: countryBatchDetails.length })}</small>
               </dd>
             </div>
             <div>
-              <dt>真实日均</dt>
+              <dt>{t('真实日均', 'Real Daily')}</dt>
               <dd>
                 {formatBoardNumber(metric.realDaily, 1)}
                 {metric.rhythmDaily !== undefined && (
-                  <small>节奏 {formatBoardNumber(metric.rhythmDaily, 1)}</small>
+                  <small>
+                    {tf('节奏 {val}', 'Rhythm {val}', { val: formatBoardNumber(metric.rhythmDaily, 1) })}
+                  </small>
                 )}
               </dd>
             </div>
           </dl>
           <div className="fcr-decision-card-foot">
-            折合月销 {formatBoardNumber(calculateFourCountryReplenishmentMonthlySales(metric.realDaily), 0)} 双
+            {tf('折合月销 {qty} 双', 'Eq. Monthly Sales {qty} prs', {
+              qty: formatBoardNumber(calculateFourCountryReplenishmentMonthlySales(metric.realDaily), 0),
+            })}
           </div>
         </div>
 
@@ -1027,45 +1185,63 @@ export function StyleDetailCountryPanel({
           className="four-country-replenishment-decision-card"
           data-tone={metric.cutLostSales > 0 ? 'danger' : undefined}
         >
-          <h4>断码与丢单风险</h4>
+          <h4>{t('断码与丢单风险', 'Stockout & Lost Sales Risk')}</h4>
           <dl className="four-country-replenishment-decision-dl">
             <div>
-              <dt>到 {cutDateShort} 前会断货</dt>
+              <dt>{tf('到 {date} 前会断货', 'Out Before {date}', { date: cutDateShort })}</dt>
               <dd>
-                {actionMetric(`${preCutStockoutCount} / ${metric.retainedSkuCount} 码`)}
-                {!allHold && <small>到仓日仍缺 {metric.cannotReachCutCount} 码</small>}
+                {actionMetric(
+                  tf('{out} / {total} 码', '{out} / {total} sz', {
+                    out: preCutStockoutCount,
+                    total: metric.retainedSkuCount,
+                  }),
+                )}
+                {!allHold && (
+                  <small>
+                    {tf('到仓日仍缺 {count} 码', 'Out on Arrival {count} sz', {
+                      count: metric.cannotReachCutCount,
+                    })}
+                  </small>
+                )}
               </dd>
             </div>
             <div>
-              <dt>首次缺货</dt>
+              <dt>{t('首次缺货', 'First Stockout')}</dt>
               <dd>
                 {metric.firstStockoutDate ? metric.firstStockoutDate.slice(2) : '—'}
-                <small>节奏 {metric.rhythmStockoutDate ? metric.rhythmStockoutDate.slice(2) : '—'}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>缺货 SKU·天</dt>
-              <dd>
-                {formatBoardNumber(metric.cutStockoutDays, 0)}
                 <small>
-                  ≤{cutDateShort} · 最长 {metric.maxStockoutDays} 天
+                  {tf('节奏 {date}', 'Rhythm {date}', {
+                    date: metric.rhythmStockoutDate ? metric.rhythmStockoutDate.slice(2) : '—',
+                  })}
                 </small>
               </dd>
             </div>
             <div>
-              <dt>到仓前丢单</dt>
+              <dt>{t('缺货 SKU·天', 'Out SKU-Days')}</dt>
+              <dd>
+                {formatBoardNumber(metric.cutStockoutDays, 0)}
+                <small>
+                  {tf('≤{date} · 最长 {days} 天', '<={date} · Max {days}d', {
+                    date: cutDateShort,
+                    days: metric.maxStockoutDays,
+                  })}
+                </small>
+              </dd>
+            </div>
+            <div>
+              <dt>{t('到仓前丢单', 'Pre-Arrival Lost')}</dt>
               <dd className={metric.cutLostSales > 0 ? 'four-country-replenishment-cell-danger' : undefined}>
                 {formatBoardNumber(metric.cutLostSales, 1)}
-                <span className="fcr-kpi-unit"> 双</span>
+                <span className="fcr-kpi-unit">{isEn ? ' prs' : ' 双'}</span>
                 <small>
-                  卖到 {metric.sellUntilCapped ? '≥' : ''}
-                  {metric.sellUntilDate ? metric.sellUntilDate.slice(2) : '不可判'}
+                  {t('卖到', 'Until')} {metric.sellUntilCapped ? '≥' : ''}
+                  {metric.sellUntilDate ? metric.sellUntilDate.slice(2) : t('不可判', 'N/A')}
                 </small>
               </dd>
             </div>
           </dl>
           <div className="fcr-decision-card-foot">
-            {allHold ? '特殊情况 · 暂停动作判断' : colorSummaryText}
+            {allHold ? t('特殊情况 · 暂停动作判断', 'Special Case · Paused') : colorSummaryText}
           </div>
         </div>
 
@@ -1073,41 +1249,43 @@ export function StyleDetailCountryPanel({
           className="four-country-replenishment-decision-card"
           data-tone={orderQuantity > 0 && !allHold ? 'primary' : undefined}
         >
-          <h4>V10 建议下单行动</h4>
+          <h4>{t('V10 建议下单行动', 'V10 Recommended Action')}</h4>
           <dl className="four-country-replenishment-decision-dl">
             <div>
-              <dt>建议下单总量</dt>
+              <dt>{t('建议下单总量', 'Rec. Order Qty')}</dt>
               <dd className={orderQuantity > 0 && !allHold ? 'four-country-replenishment-hi' : undefined}>
                 {allHold ? (
-                  actionMetric(`${formatBoardNumber(orderQuantity, 1)} 双`)
+                  actionMetric(tf('{qty} 双', '{qty} prs', { qty: formatBoardNumber(orderQuantity, 1) }))
                 ) : (
                   <>
                     {formatBoardNumber(orderQuantity, 1)}
-                    <span className="fcr-kpi-unit"> 双</span>
+                    <span className="fcr-kpi-unit">{isEn ? ' prs' : ' 双'}</span>
                   </>
                 )}
               </dd>
             </div>
             <div>
-              <dt>P0 必下码数</dt>
+              <dt>{t('P0 必下码数', 'P0 Must-Order Sizes')}</dt>
               <dd className={p0OrderSkuCount > 0 && !allHold ? 'four-country-replenishment-cell-danger' : undefined}>
-                {actionMetric(`${p0OrderSkuCount} 码`)}
+                {actionMetric(tf('{count} 码', '{count} sz', { count: p0OrderSkuCount }))}
               </dd>
             </div>
             <div>
-              <dt>首个下单日</dt>
-              <dd>{allHold ? '—' : nextOrderDate || '无需下单'}</dd>
+              <dt>{t('首个下单日', 'First Order Date')}</dt>
+              <dd>{allHold ? '—' : nextOrderDate || t('无需下单', 'No Order Needed')}</dd>
             </div>
             <div>
-              <dt>发货 / 全供给</dt>
+              <dt>{t('发货 / 全供给', 'Ship / Full Cov.')}</dt>
               <dd>
                 {shippingCoverageText}
-                <small>全供给 {fullCoverageText}</small>
+                <small>{tf('全供给 {cov}', 'Full {cov}', { cov: fullCoverageText })}</small>
               </dd>
             </div>
           </dl>
           <div className="fcr-decision-card-foot">
-            {metric.mainArrivalDate ? `主力到仓 ${metric.mainArrivalDate.slice(5)}` : '暂无主力到仓'}
+            {metric.mainArrivalDate
+              ? tf('主力到仓 {date}', 'Main Arrival {date}', { date: metric.mainArrivalDate.slice(5) })
+              : t('暂无主力到仓', 'No Main Arrival')}
           </div>
         </div>
       </div>
@@ -1122,15 +1300,21 @@ export function StyleDetailCountryPanel({
         targetTooLow={Boolean((metric.targetTooLowCount ?? 0) > 0)}
         active={active}
         highlightedArrivalDate={highlightedArrivalDate}
-        label={selectedColor !== 'all' ? `颜色双轨库存模拟 · ${selectedColor}` : '款号双轨库存模拟'}
+        label={
+          selectedColor !== 'all'
+            ? tf('颜色双轨库存模拟 · {color}', 'Color Dual-Track Simulation · {color}', {
+                color: td(selectedColor),
+              })
+            : t('款号双轨库存模拟', 'Style Dual-Track Simulation')
+        }
       />
 
       <div className="four-country-replenishment-batch-section">
         <div className="four-country-replenishment-batch-header">
-          <h3>生产货 · 表5B 预计出货 → 到仓批次（共享池分到该国）</h3>
+          <h3>{t('生产货 · 表5B 预计出货 → 到仓批次（共享池分到该国）', 'Production · Table 5B Ship -> Arrival Batches (Pool Alloc)')}</h3>
           {countryBatchDetails.length > 0 && (
             <small className="four-country-replenishment-muted">
-              悬停或点击批次行可在上方双轨图联动高亮到仓节点
+              {t('悬停或点击批次行可在上方双轨图联动高亮到仓节点', 'Hover or click a batch row to highlight its arrival node on the chart')}
             </small>
           )}
         </div>
@@ -1140,17 +1324,17 @@ export function StyleDetailCountryPanel({
               className="four-country-replenishment-table-scroll fcr-batch-table-scroll"
               tabIndex={0}
               role="region"
-              aria-label="生产货到仓批次表"
+              aria-label={t('生产货到仓批次表', 'Production Arrival Batches Table')}
             >
               <table className="four-country-replenishment-table four-country-replenishment-batch-table">
                 <thead>
                   <tr>
-                    <th>预计出货日（表5B）</th>
-                    <th className="text-right">分到数量</th>
-                    <th>到仓日</th>
-                    <th>6 档瀑布档位</th>
-                    <th>距基准</th>
-                    <th>拉平终点日</th>
+                    <th>{t('预计出货日（表5B）', 'Est. Ship Date (T5B)')}</th>
+                    <th className="text-right">{t('分到数量', 'Alloc Qty')}</th>
+                    <th>{t('到仓日', 'Arrival Date')}</th>
+                    <th>{t('6 档瀑布档位', 'Waterfall Tier')}</th>
+                    <th>{t('距基准', 'Offset')}</th>
+                    <th>{t('拉平终点日', 'Leveled End Date')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1181,7 +1365,9 @@ export function StyleDetailCountryPanel({
                       >
                         <td>
                           <strong>{batch.shipmentDate}</strong>
-                          {dayDiff < 0 && <HudStatusBadge variant="safe" status="已出货" className="ml-1" />}
+                          {dayDiff < 0 && (
+                            <HudStatusBadge variant="safe" status={t('已出货', 'Shipped')} className="ml-1" />
+                          )}
                         </td>
                         <td className="text-right four-country-replenishment-hi">
                           {formatBoardNumber(batch.quantity, 1)}
@@ -1199,7 +1385,9 @@ export function StyleDetailCountryPanel({
                           </div>
                         </td>
                         <td className="four-country-replenishment-muted-cell">
-                          {dayDiff <= 0 ? `早 ${-dayDiff} 天` : `${dayDiff} 天后`}
+                          {dayDiff <= 0
+                            ? tf('早 {days} 天', '{days}d ago', { days: -dayDiff })
+                            : tf('{days} 天后', 'in {days}d', { days: dayDiff })}
                         </td>
                         <td className="fcr-batch-end-dates-cell">
                           {endDates.length ? endDates.join(' ~ ') : '—'}
@@ -1211,53 +1399,73 @@ export function StyleDetailCountryPanel({
               </table>
             </div>
             <div className="four-country-replenishment-batch-footer">
-              分到合计{' '}
+              {t('分到合计', 'Total Allocated')}{' '}
               <strong>
                 {formatBoardNumber(
                   countryBatchDetails.reduce((sum, item) => sum + item.quantity, 0),
                   1,
                 )}
               </strong>{' '}
-              双 · 到仓日 = 预计出货日 + {logisticsDays} 天物流
+              {tf('双 · 到仓日 = 预计出货日 + {days} 天物流', 'prs · Arrival = Est. Ship Date + {days}d Transit', {
+                days: logisticsDays,
+              })}
             </div>
           </>
         ) : (
-          <p className="four-country-replenishment-muted">该款在该国暂无分到的生产批次。</p>
+          <p className="four-country-replenishment-muted">
+            {t('该款在该国暂无分到的生产批次。', 'No production batches allocated to this style at this site.')}
+          </p>
         )}
       </div>
 
       <div className="fcr-country-bottom-section">
         {metric.eliminatedSkuCount > 0 && (
           <p className="four-country-replenishment-input-notice">
-            {metric.eliminatedSkuCount} 码淘汰；另有淘汰本地 {formatBoardNumber(metric.eliminatedLocalStock, 1)}、在途{' '}
-            {formatBoardNumber(metric.eliminatedTransitQuantity, 1)} 双。保留 SKU 风险排除这些货；完整合并池图含淘汰供给。
+            {tf(
+              '{count} 码淘汰；另有淘汰本地 {local}、在途 {transit} 双。保留 SKU 风险排除这些货；完整合并池图含淘汰供给。',
+              '{count} sizes eliminated; eliminated local {local}, transit {transit} prs. Retained SKU risk excludes these; full pooled chart includes eliminated supply.',
+              {
+                count: metric.eliminatedSkuCount,
+                local: formatBoardNumber(metric.eliminatedLocalStock, 1),
+                transit: formatBoardNumber(metric.eliminatedTransitQuantity, 1),
+              },
+            )}
           </p>
         )}
         {metric.holdSkuCount > 0 && (
           <p className="four-country-replenishment-input-notice">
-            特殊情况 {metric.holdSkuCount} 码：{FOUR_COUNTRY_INDONESIA_HOLD_NOTE}。
+            {tf('特殊情况 {count} 码：{note}。', 'Special Case {count} sz: {note}.', {
+              count: metric.holdSkuCount,
+              note: getFourCountryIndonesiaHoldNote(),
+            })}
           </p>
         )}
         {ratioPendingCount > 0 && (
           <p className="four-country-replenishment-input-notice">
-            比例待确认 {ratioPendingCount} 码：缺少颜色确认比例，已按同款在售色动销占比兜底测算分货与下单建议，请到比例维护页核对确认。
+            {tf(
+              '比例待确认 {count} 码：缺少颜色确认比例，已按同款在售色动销占比兜底测算分货与下单建议，请到比例维护页核对确认。',
+              'Ratio Pending ({count} sz): missing confirmed color ratio; allocation and orders use active color sales mix fallback. Please verify in Ratio Maintenance.',
+              { count: ratioPendingCount },
+            )}
           </p>
         )}
         {allocationIssues.length > 0 && (
           <details open className="four-country-replenishment-allocation-notice">
-            <summary>自动分货暂停 · 配置待复核</summary>
+            <summary>{t('自动分货暂停 · 配置待复核', 'Auto-Allocation Paused · Config Review Required')}</summary>
             <ul>
               {allocationIssues.map((issue) => (
-                <li key={issue}>{issue}</li>
+                <li key={issue}>{td(issue)}</li>
               ))}
             </ul>
             <Button asChild variant="outline" className="fcr-btn-tier2 mt-2">
-              <Link to={INVENTORY_ROUTES.reorderAllocationConfig}>检查颜色比例与尺码曲线</Link>
+              <Link to={INVENTORY_ROUTES.reorderAllocationConfig}>
+                {t('检查颜色比例与尺码曲线', 'Check Color Ratio & Size Curve')}
+              </Link>
             </Button>
           </details>
         )}
 
-        <h3>颜色详情 · 展开查看尺码升序明细与原地双轨图</h3>
+        <h3>{t('颜色详情 · 展开查看尺码升序明细与原地双轨图', 'Color Breakdown · Expand for Size Details & Inline Chart')}</h3>
         {visibleColors.length > 0 ? (
           visibleColors.map((color) => (
             <StyleDetailColorSection
@@ -1276,7 +1484,9 @@ export function StyleDetailCountryPanel({
           ))
         ) : (
           <p className="four-country-replenishment-muted">
-            该国家暂无「{selectedColor}」颜色的尺码数据。
+            {tf('该国家暂无「{color}」颜色的尺码数据。', 'No size data for color "{color}" at this site.', {
+              color: td(selectedColor),
+            })}
           </p>
         )}
       </div>
@@ -1303,6 +1513,7 @@ export function StyleDetailDrawer({
   initialColor?: string | null;
   initialSku?: string;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const displayStyle = formatDisplayStyleCode(style.styleCode);
   const allColors = useMemo(() => [...new Set(style.rows.map((row) => row.color))], [style.rows]);
   const [selectedCountry, setSelectedCountry] = useState<ReplenishmentV9CountryCode | 'all'>(() => {
@@ -1436,17 +1647,26 @@ export function StyleDetailDrawer({
               <div className="four-country-replenishment-detail-title">
                 <Dialog.Title>{displayStyle}</Dialog.Title>
                 <StyleHomeLink styleCode={style.styleCode} />
-                <span className="fcr-modal-subtitle">款号单层控制塔详情</span>
-                {colorScope !== 'all' && <HudStatusBadge variant="order" status={`颜色：${colorScope}`} />}
+                <span className="fcr-modal-subtitle">{t('款号单层控制塔详情', 'Style Control Tower Details')}</span>
+                {colorScope !== 'all' && (
+                  <HudStatusBadge variant="order" status={tf('颜色：{color}', 'Color: {color}', { color: td(colorScope) })} />
+                )}
               </div>
               <Dialog.Description id="four-country-replenishment-style-description">
-                {style.category} · {scopedRows.length} SKU ·{' '}
+                {style.category ? td(style.category) : t('未分类', 'Uncategorized')} · {scopedRows.length} SKU ·{' '}
                 {style.countries
-                  .map((value) => `${decisionCountryByCode(value.country).name} ${value.metrics.tiers.join('/')}`)
+                  .map(
+                    (value) =>
+                      `${tc(decisionCountryByCode(value.country).name)} ${value.metrics.tiers.map((item) => td(item)).join('/')}`,
+                  )
                   .join(' / ')}
               </Dialog.Description>
               <p className="fcr-modal-base-note">
-                库存基准 {snapshot.baseDate} · 预测至 {snapshot.endDate} · 单层内展开 SKU 轨迹
+                {tf(
+                  '库存基准 {baseDate} · 预测至 {endDate} · 单层内展开 SKU 轨迹',
+                  'Base {baseDate} · Horizon {endDate} · Expand SKU tracks inline',
+                  { baseDate: snapshot.baseDate, endDate: snapshot.endDate },
+                )}
               </p>
             </div>
             <Dialog.Close asChild>
@@ -1454,57 +1674,65 @@ export function StyleDetailDrawer({
                 type="button"
                 variant="outline"
                 className="fcr-btn-tier2 fcr-modal-close-btn"
-                aria-label="关闭款号详情"
+                aria-label={t('关闭款号详情', 'Close style details')}
               >
                 <X data-icon="inline-start" />
-                <span className="fcr-modal-close-label">返回看板</span>
-                <span className="fcr-modal-close-label-short">返回</span>
+                <span className="fcr-modal-close-label">{t('返回看板', 'Back to Board')}</span>
+                <span className="fcr-modal-close-label-short">{t('返回', 'Back')}</span>
               </Button>
             </Dialog.Close>
           </header>
 
           <div className="fcr-modal-summary-band">
             <p className="fcr-modal-mobile-base-meta">
-              基准 {snapshot.baseDate} → 预测至 {snapshot.endDate} · {scopedRows.length} SKU
+              {tf('基准 {baseDate} → 预测至 {endDate} · {skus} SKU', 'Base {baseDate} -> {endDate} · {skus} SKUs', {
+                baseDate: snapshot.baseDate,
+                endDate: snapshot.endDate,
+                skus: scopedRows.length,
+              })}
             </p>
             <dl className="four-country-replenishment-modal-summary">
               <div className="four-country-replenishment-summary-kpi">
-                <dt>本地保留库存</dt>
+                <dt>{t('本地保留库存', 'Local Stock')}</dt>
                 <dd>{formatBoardNumber(sum('localStock'), 1)}</dd>
               </div>
               <div className="four-country-replenishment-summary-kpi">
-                <dt>实际在途</dt>
+                <dt>{t('实际在途', 'In Transit')}</dt>
                 <dd>{formatBoardNumber(sum('transitQuantity'), 1)}</dd>
               </div>
               <div className="four-country-replenishment-summary-kpi">
-                <dt>生产分货</dt>
+                <dt>{t('生产分货', 'Prod. Alloc')}</dt>
                 <dd>
                   {formatBoardNumber(sum('allocated'), 1)}
-                  <small>余池 {formatBoardNumber(sharedUnallocatedPool, 1)}</small>
+                  <small>{tf('余池 {qty}', 'Pool {qty}', { qty: formatBoardNumber(sharedUnallocatedPool, 1) })}</small>
                 </dd>
               </div>
               <div className="four-country-replenishment-summary-kpi">
-                <dt>月销</dt>
+                <dt>{t('月销', 'Mo. Sales')}</dt>
                 <dd>
                   {formatBoardNumber(calculateFourCountryReplenishmentMonthlySales(sum('realDaily')), 1)}
-                  <small>日均 {formatBoardNumber(sum('realDaily'), 1)}</small>
+                  <small>{tf('日均 {qty}', 'Daily {qty}', { qty: formatBoardNumber(sum('realDaily'), 1) })}</small>
                 </dd>
               </div>
               <div className="four-country-replenishment-summary-kpi" data-tone="danger">
-                <dt>到仓前总丢单</dt>
+                <dt>{t('到仓前总丢单', 'Pre-Arrival Lost')}</dt>
                 <dd>{formatBoardNumber(sum('cutLostSales'), 1)}</dd>
               </div>
               <div className="four-country-replenishment-summary-kpi" data-tone="primary">
-                <dt>建议下单总量</dt>
+                <dt>{t('建议下单总量', 'Rec. Order Qty')}</dt>
                 <dd>
                   {formatBoardNumber(sum('orderQuantity'), 1)}
-                  <small>P0必下 {sum('p0OrderSkuCount')} 码</small>
+                  <small>{tf('P0必下 {count} 码', 'P0 Must {count} sz', { count: sum('p0OrderSkuCount') })}</small>
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="four-country-replenishment-country-navigation" role="group" aria-label="详情国家范围">
+          <div
+            className="four-country-replenishment-country-navigation"
+            role="group"
+            aria-label={t('详情国家范围', 'Detail Site Scope')}
+          >
             <div className="fcr-modal-nav-primary">
               <div ref={countryNavRef} className="four-country-replenishment-nav-countries">
                 <Button
@@ -1514,7 +1742,7 @@ export function StyleDetailDrawer({
                   aria-pressed={countryScope === 'all'}
                   onClick={() => setSelectedCountry('all')}
                 >
-                  当前国家对比
+                  {t('当前国家对比', 'Compare All Sites')}
                 </Button>
                 {style.countries.map((value) => {
                   const warnCount = value.rows.reduce(
@@ -1530,9 +1758,9 @@ export function StyleDetailDrawer({
                       aria-pressed={countryScope === value.country}
                       onClick={() => setSelectedCountry(value.country)}
                     >
-                      {decisionCountryByCode(value.country).name}
+                      {tc(decisionCountryByCode(value.country).name)}
                       <span className="four-country-replenishment-nav-meta">
-                        {value.metrics.tiers.join('/')}
+                        {value.metrics.tiers.map((item) => td(item)).join('/')}
                         {warnCount > 0 ? ` · ${warnCount}` : ''}
                       </span>
                     </Button>
@@ -1545,11 +1773,11 @@ export function StyleDetailDrawer({
                   mobileControlsOpen || mobileSecondaryControlCount > 0 ? 'is-active' : ''
                 }`}
                 aria-expanded={mobileControlsOpen}
-                aria-label="展开颜色与尺码筛选"
+                aria-label={t('展开颜色与尺码筛选', 'Toggle color & size filters')}
                 onClick={() => setMobileControlsOpen((prev) => !prev)}
               >
                 <SlidersHorizontal className="fcr-btn-icon" aria-hidden="true" />
-                <span>筛选</span>
+                <span>{t('筛选', 'Filters')}</span>
                 {mobileSecondaryControlCount > 0 && (
                   <span className="four-country-replenishment-count-pill">{mobileSecondaryControlCount}</span>
                 )}
@@ -1562,7 +1790,12 @@ export function StyleDetailDrawer({
             </div>
 
             <div className={`fcr-modal-secondary-filters ${mobileControlsOpen ? 'is-mobile-open' : ''}`}>
-              <div ref={colorNavRef} className="four-country-replenishment-nav-colors" role="group" aria-label="颜色筛选胶囊">
+              <div
+                ref={colorNavRef}
+                className="four-country-replenishment-nav-colors"
+                role="group"
+                aria-label={t('颜色筛选胶囊', 'Color filter pills')}
+              >
                 <button
                   type="button"
                   className="four-country-replenishment-capsule-btn fcr-btn-tier3"
@@ -1570,7 +1803,7 @@ export function StyleDetailDrawer({
                   aria-pressed={colorScope === 'all'}
                   onClick={() => setSelectedColor('all')}
                 >
-                  全部颜色 ({allColors.length})
+                  {tf('全部颜色 ({count})', 'All Colors ({count})', { count: allColors.length })}
                 </button>
                 {allColors.map((color) => (
                   <button
@@ -1581,17 +1814,22 @@ export function StyleDetailDrawer({
                     aria-pressed={colorScope === color}
                     onClick={() => setSelectedColor(colorScope === color ? 'all' : color)}
                   >
-                    {color || '未录颜色'}
+                    {color ? td(color) : t('未录颜色', 'Unrecorded Color')}
                   </button>
                 ))}
               </div>
 
-              <div ref={sizeFilterNavRef} className="four-country-replenishment-nav-sizes" role="group" aria-label="尺码状态快筛">
+              <div
+                ref={sizeFilterNavRef}
+                className="four-country-replenishment-nav-sizes"
+                role="group"
+                aria-label={t('尺码状态快筛', 'Size quick filter')}
+              >
                 {(
                   [
-                    ['all', '全部尺码'],
-                    ['risk', '仅看断码/预警'],
-                    ['order', '仅看需下单'],
+                    ['all', t('全部尺码', 'All Sizes')],
+                    ['risk', t('仅看断码/预警', 'Break / Alert Only')],
+                    ['order', t('仅看需下单', 'Order Needed Only')],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -1607,7 +1845,12 @@ export function StyleDetailDrawer({
                 ))}
               </div>
 
-              <div ref={trackModeNavRef} className="four-country-replenishment-nav-sizes" role="group" aria-label="尺码表展示口径">
+              <div
+                ref={trackModeNavRef}
+                className="four-country-replenishment-nav-sizes"
+                role="group"
+                aria-label={t('尺码表展示口径', 'Size table track mode')}
+              >
                 <button
                   type="button"
                   className="four-country-replenishment-capsule-btn fcr-btn-tier3"
@@ -1615,7 +1858,7 @@ export function StyleDetailDrawer({
                   aria-pressed={trackMode === 'rhythm'}
                   onClick={() => setTrackMode('rhythm')}
                 >
-                  表内默认：补货节奏轨
+                  {t('表内默认：补货节奏轨', 'Table: Replenishment Track')}
                 </button>
                 <button
                   type="button"
@@ -1624,11 +1867,13 @@ export function StyleDetailDrawer({
                   aria-pressed={trackMode === 'real'}
                   onClick={() => setTrackMode('real')}
                 >
-                  表内对照：真实动销轨
+                  {t('表内对照：真实动销轨', 'Table: Real Sales Track')}
                 </button>
               </div>
 
-              <span>沿用当前筛选 · {scopedRows.length} SKU</span>
+              <span>
+                {tf('沿用当前筛选 · {count} SKU', 'Current filters · {count} SKUs', { count: scopedRows.length })}
+              </span>
             </div>
           </div>
 

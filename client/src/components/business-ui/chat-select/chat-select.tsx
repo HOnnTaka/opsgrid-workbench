@@ -13,6 +13,7 @@ import { useChatValue } from '@client/src/components/business-ui/chat-select/use
 import { chatInfoToChat } from '@client/src/components/business-ui/chat-select/utils';
 import { BaseCombobox } from '@client/src/components/business-ui/entity-combobox/base-combobox';
 import { useEntityComboboxContext } from '@client/src/components/business-ui/entity-combobox/context';
+import { useLocale } from '@/i18n';
 
 function createChatsFetcher(pageSize: number = 100) {
   return async (search: string) => {
@@ -90,8 +91,8 @@ export const ChatSelect: React.FC<ChatSelectProps> = (props) => {
     name,
     className,
     classNames,
-    placeholder = '请选择',
-    emptyText = '没有匹配结果，换个关键词试试吧',
+    placeholder,
+    emptyText,
     tagClosable,
     maxTagCount,
     onSelect,
@@ -102,6 +103,10 @@ export const ChatSelect: React.FC<ChatSelectProps> = (props) => {
     slotProps,
     getOptionDisabled,
   } = props;
+
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择', 'Select...');
+  const resolvedEmptyText = emptyText ?? t('没有匹配结果，换个关键词试试吧', 'No matching results found');
 
   const isControlled = value !== undefined;
 
@@ -159,7 +164,7 @@ export const ChatSelect: React.FC<ChatSelectProps> = (props) => {
       defaultOpen={defaultOpen}
       defaultValue={internalDefaultValue}
       disabled={disabled}
-      emptyText={emptyText}
+      emptyText={resolvedEmptyText}
       fetchFn={fetchFn}
       getItemLabel={(chatValue: Chat) => chatValue.name}
       getItemValue={(chatValue: Chat) => chatValue}
@@ -173,7 +178,7 @@ export const ChatSelect: React.FC<ChatSelectProps> = (props) => {
       onDeselect={onDeselect}
       onFocus={onFocus}
       onSelect={onSelect}
-      placeholder={placeholder}
+      placeholder={resolvedPlaceholder}
       renderItem={(chatValue, isSelected, itemClassName, itemDisabled) => (
         <ChatItemWrapper
           key={chatValue.id}

@@ -40,6 +40,7 @@ import {
   notifyWriteDenial,
   useInventoryAccess,
 } from '@/hooks/use-inventory-access';
+import { useLocale, tStatic, tfStatic, tdStatic } from '@/i18n';
 import { BatchContextMenu, type BatchContextMenuTarget } from './replenishment-workflow/BatchContextMenu';
 import { BatchListPanel } from './replenishment-workflow/BatchListPanel';
 import { MoldingRulesDrawer } from './replenishment-workflow/MoldingRulesDrawer';
@@ -55,15 +56,16 @@ import {
 import { useBatchDetailReads, useLeaderWriteLock, useStageWriteLock } from './replenishment-workflow/use-workflow-reload-guard';
 import { WorkflowStepper } from './replenishment-workflow/WorkflowStepper';
 import {
-  ORDER_ROUND_MODE_LABELS,
   computeMaxReachedStage,
   createBatch,
   deleteBatch,
   extractWorkflowErrorMessage,
   getBatchDetail,
+  getOrderRoundModeOptions,
   listBatches,
   listMoldingRules,
   resolveStageFromBatchStatus,
+  translateWorkflowDynamicText,
   type BatchDetailResponse,
   type ReplenishmentBatchViewDto,
   type WorkflowStageNumber,
@@ -98,6 +100,7 @@ export default function ReplenishmentWorkflowPage({
   snapshotVersion,
   allSheetItems = [],
 }: ReplenishmentWorkflowPageProps) {
+  const { locale, t, tf } = useLocale();
   const access = useInventoryAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryBatchId = searchParams.get('batchId');
@@ -111,8 +114,18 @@ export default function ReplenishmentWorkflowPage({
   const [detail, setDetail] = useState<BatchDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const beginDetail = useBatchDetailReads(selectedBatchId);
-  const stage2Write = useStageWriteLock('补货下单阶段②正在更新决策表，请等待回读完成后再刷新。');
-  const stage4Write = useStageWriteLock('正在更新注塑配码或二轮调整，请等待回读完成后再刷新。');
+  const stage2Write = useStageWriteLock(
+    t(
+      '补货下单阶段②正在更新决策表，请等待回读完成后再刷新。',
+      'Stage 2 is updating the decision sheet. Please wait until reload finishes.',
+    ),
+  );
+  const stage4Write = useStageWriteLock(
+    t(
+      '正在更新注塑配码或二轮调整，请等待回读完成后再刷新。',
+      'Updating molding allocation or round-2 adjustments. Please wait until reload finishes.',
+    ),
+  );
   const leaderWrite = useLeaderWriteLock();
   const stageStatuses = useMemo(
     () => [stage2Write.status, stage4Write.status, leaderWrite.status],
@@ -156,13 +169,26 @@ export default function ReplenishmentWorkflowPage({
     useState<ReplenishmentBatchViewDto | null>(null);
   const [deleteArchivedConfirmed, setDeleteArchivedConfirmed] = useState(false);
   const [deletingBatch, setDeletingBatch] = useState(false);
-  useAppBuildReloadGuard(creatingBatch || deletingBatch ? '正在更新补货批次，请等待完成后再刷新。' : undefined);
+  useAppBuildReloadGuard(
+    creatingBatch || deletingBatch
+      ? t(
+          '正在更新补货批次，请等待完成后再刷新。',
+          'Updating replenishment batch. Please wait until finished before refreshing.',
+        )
+      : undefined,
+  );
 
   const [pendingSwitch, setPendingSwitch] = useState<SwitchTarget | null>(null);
   const canSwitch = useCallback((target: SwitchTarget, discard = false) => {
     const statuses = stageStatuses.map(read => read());
     if (creatingBatch || deletingBatch || statuses.includes('writing')) {
-      toast.info('正在更新补货数据，请等待完成后再切换。', { id: 'workflow-switch-blocked' });
+      toast.info(
+        t(
+          '正在更新补货数据，请等待完成后再切换。',
+          'Updating replenishment data. Please wait before switching.',
+        ),
+        { id: 'workflow-switch-blocked' },
+      );
       return false;
     }
     // ③和④共用同一编辑面板，切换时保留勾选和二轮调整。
@@ -171,7 +197,7 @@ export default function ReplenishmentWorkflowPage({
     if (discard || keepsDraft || !statuses.includes('dirty')) return true;
     setPendingSwitch(target);
     return false;
-  }, [creatingBatch, deletingBatch, stageStatuses, activeStage]);
+  }, [creatingBatch, deletingBatch, stageStatuses, activeStage, t]);
 
   const handleSelectStage = useCallback((stage: WorkflowStageNumber) => {
     if (stage === activeStage) return;
@@ -179,28 +205,22 @@ export default function ReplenishmentWorkflowPage({
   }, [activeStage, canSwitch]);
 
   const orderRoundModeOptions = useMemo<WorkflowFrostedSelectOption[]>(
-    () =>
-      (
-        Object.entries(ORDER_ROUND_MODE_LABELS) as Array<
-          [OrderRoundMode, string]
-        >
-      ).map(([mode, label]) => ({
-        value: mode,
-        label,
-      })),
-    [],
+    () => getOrderRoundModeOptions(locale),
+    [locale],
   );
 
   const prevBatchOptions = useMemo<WorkflowFrostedSelectOption[]>(
     () => [
-      { value: '', label: '不关联上一版' },
+      { value: '', label: t('不关联上一版', 'Do not link previous batch') },
       ...batches.map((b) => ({
         value: b.id,
         label: `${b.batchCode} (${b.orderDate})`,
-        hint: b.title || undefined,
+        hint: b.title
+          ? translateWorkflowDynamicText(b.title, locale)
+          : undefined,
       })),
     ],
-    [batches],
+    [batches, locale, t],
   );
 
   const notifyReadOnly = useCallback(() => {
@@ -226,7 +246,10 @@ export default function ReplenishmentWorkflowPage({
       } catch (error) {
         if (mode === 'background' || revision !== batchListRevision.current) return;
         toast.error(
-          extractWorkflowErrorMessage(error, '加载补货下单批次列表失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('加载补货下单批次列表失败', 'Failed to load replenishment batches'),
+          ),
         );
       } finally {
         if (revision === batchListRevision.current) setBatchesLoading(false);
@@ -246,7 +269,14 @@ export default function ReplenishmentWorkflowPage({
         setDetail(data);
         if (syncStage) setActiveStage(resolveStageFromBatchStatus(data.batch.status));
       } catch (error) {
-        if (current() && !signal?.aborted) toast.error(extractWorkflowErrorMessage(error, '加载批次详情失败'));
+        if (current() && !signal?.aborted) {
+          toast.error(
+            extractWorkflowErrorMessage(
+              error,
+              tStatic('加载批次详情失败', 'Failed to load batch details'),
+            ),
+          );
+        }
       } finally {
         if (current()) setDetailLoading(false);
       }
@@ -312,7 +342,11 @@ export default function ReplenishmentWorkflowPage({
     }
     const today = getTodayDateString();
     setNewOrderDate(today);
-    setNewTitle(`${today} 四国补货下单`);
+    setNewTitle(
+      tfStatic('{date} 四国补货下单', '{date} 4-Country Replenishment', {
+        date: today,
+      }),
+    );
     setNewOrderRoundMode('first_active_round');
     setNewPrevBatchId(batches[0]?.id ?? '');
     setNewP0CutoffDate(resolveDefaultP0CutoffDate(today));
@@ -328,7 +362,11 @@ export default function ReplenishmentWorkflowPage({
       }
       const today = getTodayDateString();
       setNewOrderDate(today);
-      setNewTitle(`${today} 四国补货下单`);
+      setNewTitle(
+        tfStatic('{date} 四国补货下单', '{date} 4-Country Replenishment', {
+          date: today,
+        }),
+      );
       setNewOrderRoundMode(baseBatch.orderRoundMode || 'first_active_round');
       setNewPrevBatchId(baseBatch.id);
       setNewP0CutoffDate(resolveDefaultP0CutoffDate(today));
@@ -378,12 +416,23 @@ export default function ReplenishmentWorkflowPage({
         p0CutoffDate: newP0CutoffDate || undefined,
       });
       setCreateModalOpen(false);
-      toast.success(`已创建补货批次 ${res.batch.batchCode}`);
+      toast.success(
+        tfStatic(
+          '已创建补货批次 {code}',
+          'Created replenishment batch {code}',
+          { code: res.batch.batchCode },
+        ),
+      );
       selectBatch(res.batch.id);
       setActiveStage(1);
       await loadBatches('reload');
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '创建补货批次失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('创建补货批次失败', 'Failed to create batch'),
+        ),
+      );
     } finally {
       setCreatingBatch(false);
     }
@@ -416,9 +465,21 @@ export default function ReplenishmentWorkflowPage({
       );
       setDeleteTargetBatch(null);
       if (res.warning) {
-        toast.warning(`批次 ${target.batchCode} 已删除（${res.warning}）`);
+        toast.warning(
+          tfStatic(
+            '批次 {code} 已删除（{warning}）',
+            'Batch {code} deleted ({warning})',
+            { code: target.batchCode, warning: tdStatic(res.warning) },
+          ),
+        );
       } else {
-        toast.success(`已彻底删除批次 ${target.batchCode} 及关联数据/多维表`);
+        toast.success(
+          tfStatic(
+            '已彻底删除批次 {code} 及关联数据/多维表',
+            'Permanently deleted batch {code} and linked artifacts/Bitables',
+            { code: target.batchCode },
+          ),
+        );
       }
 
       const remaining = batches.filter((b) => b.id !== target.id);
@@ -442,7 +503,12 @@ export default function ReplenishmentWorkflowPage({
       }
       await loadBatches('reload');
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '删除补货批次失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('删除补货批次失败', 'Failed to delete batch'),
+        ),
+      );
     } finally {
       setDeletingBatch(false);
     }
@@ -475,22 +541,43 @@ export default function ReplenishmentWorkflowPage({
     <OperationalPage className="rw-page">
       <OperationalPageHeader
         eyebrow="REPLENISHMENT WORKFLOW · 6 STAGES · V10"
-        title="补货下单全流程工作台"
-        description={`快照 ${detail?.batch.snapshotDate || snapshotDate || '—'}${snapshotVersion ? ` (${snapshotVersion})` : ''} · ${detail?.batch ? (detail.batch.quantitySourceMode === 'v9_order_plan' ? '历史 V9 兼容批次' : 'V10 引擎批次') : '默认启用 V10 引擎'} · 从 41 列决策表、回填校验、注塑配码、二轮调整到领导审核与定稿归档`}
+        title={t('补货下单全流程工作台', 'Replenishment & Ordering Workbench')}
+        description={tf(
+          '快照 {snapshot}{version} · {engine} · 从 41 列决策表、回填校验、注塑配码、二轮调整到领导审核与定稿归档',
+          'Snapshot {snapshot}{version} · {engine} · End-to-end 41-col decisions, pull validation, molding allocation, round-2 adjustments, approval & archive',
+          {
+            snapshot: detail?.batch.snapshotDate || snapshotDate || '—',
+            version: snapshotVersion ? ` (${snapshotVersion})` : '',
+            engine: detail?.batch
+              ? detail.batch.quantitySourceMode === 'v9_order_plan'
+                ? t('历史 V9 兼容批次', 'Legacy V9 Batch')
+                : t('V10 引擎批次', 'V10 Engine Batch')
+              : t('默认启用 V10 引擎', 'V10 Engine Default'),
+          },
+        )}
         aside={
           <div className="rw-header-actions">
             {access.isReadOnly && (
-              <span className="rw-readonly-pill" title="当前角色仅支持查看与下载">
+              <span
+                className="rw-readonly-pill"
+                title={t(
+                  '当前角色仅支持查看与下载',
+                  'Current role supports view & download only',
+                )}
+              >
                 <Lock size={12} aria-hidden="true" />
-                <span>只读视图</span>
+                <span>{t('只读视图', 'Read-only')}</span>
               </span>
             )}
             <Link
               to={INVENTORY_ROUTES.fourCountryReplenishment}
               className="inline-flex items-center gap-1 h-[30px] px-2.5 text-xs font-medium rounded-md border border-border bg-card text-foreground hover:bg-muted transition-colors whitespace-nowrap"
-              title="前往四国补货看板查看双轨模拟与风险分布"
+              title={t(
+                '前往四国补货看板查看双轨模拟与风险分布',
+                'Open 4-Country Replenishment Board for simulation & risk distribution',
+              )}
             >
-              <span>四国补货看板</span>
+              <span>{t('四国补货看板', '4-Country Replenishment')}</span>
               <ArrowUpRight size={13} aria-hidden="true" />
             </Link>
             <Button
@@ -500,7 +587,7 @@ export default function ReplenishmentWorkflowPage({
               onClick={() => handleOpenRulesDrawer()}
             >
               <Settings2 size={14} aria-hidden="true" />
-              <span>配码规则库</span>
+              <span>{t('配码规则库', 'Molding Rules')}</span>
               {moldingRulesTotal > 0 && (
                 <span className="rw-btn-count font-mono">
                   {moldingRulesTotal}
@@ -514,7 +601,7 @@ export default function ReplenishmentWorkflowPage({
               onClick={handleOpenCreateModal}
             >
               <Plus size={14} aria-hidden="true" />
-              <span>新建补货批次</span>
+              <span>{t('新建补货批次', 'New Batch')}</span>
             </Button>
           </div>
         }
@@ -542,12 +629,14 @@ export default function ReplenishmentWorkflowPage({
                   <ClipboardCheck size={28} aria-hidden="true" />
                   <strong>
                     {batches.length === 0
-                      ? '尚未创建补货下单批次'
-                      : '请选择左侧补货批次查看流程'}
+                      ? t('尚未创建补货下单批次', 'No Replenishment Batches Yet')
+                      : t('请选择左侧补货批次查看流程', 'Select a Batch from the Sidebar')}
                   </strong>
                   <p>
-                    点击右上角「新建补货批次」，系统将基于最新四国补货快照自动生成
-                    41 列决策明细并关联上一版决策记录。
+                    {t(
+                      '点击右上角「新建补货批次」，系统将基于最新四国补货快照自动生成 41 列决策明细并关联上一版决策记录。',
+                      'Click "New Batch" in the top right to generate the 41-column decision sheet from the latest 4-country snapshot and link prior batch decisions.',
+                    )}
                   </p>
                   {batches.length === 0 && (
                     <Button
@@ -557,7 +646,7 @@ export default function ReplenishmentWorkflowPage({
                       onClick={handleOpenCreateModal}
                     >
                       <Plus size={14} />
-                      <span>立即新建补货批次</span>
+                      <span>{t('立即新建补货批次', 'Create First Batch')}</span>
                     </Button>
                   )}
                 </div>
@@ -567,7 +656,7 @@ export default function ReplenishmentWorkflowPage({
             <OperationalPanel className="rw-panel rw-empty-stage-panel">
               <div className="rw-loading-box">
                 <LoaderCircle size={22} className="animate-spin" />
-                <span>正在加载批次工作台数据…</span>
+                <span>{t('正在加载批次工作台数据…', 'Loading batch workspace data…')}</span>
               </div>
             </OperationalPanel>
           ) : detail ? (
@@ -585,8 +674,8 @@ export default function ReplenishmentWorkflowPage({
                   size="icon"
                   className="rw-refresh-btn"
                   disabled={detailLoading}
-                  title="刷新当前批次数据"
-                  aria-label="刷新当前批次数据"
+                  title={t('刷新当前批次数据', 'Refresh current batch')}
+                  aria-label={t('刷新当前批次数据', 'Refresh current batch')}
                   onClick={refreshCurrentBatch}
                 >
                   <RefreshCw
@@ -740,8 +829,15 @@ export default function ReplenishmentWorkflowPage({
             >
               <header className="rw-modal-header">
                 <div>
-                  <h2 id="rw-create-batch-title">新建补货下单批次</h2>
-                  <p>基于最新四国补货快照生成 41 列待确认决策表</p>
+                  <h2 id="rw-create-batch-title">
+                    {t('新建补货下单批次', 'Create Replenishment Batch')}
+                  </h2>
+                  <p>
+                    {t(
+                      '基于最新四国补货快照生成 41 列待确认决策表',
+                      'Generate a 41-column pending decision sheet from the latest 4-country snapshot',
+                    )}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -750,7 +846,7 @@ export default function ReplenishmentWorkflowPage({
                   className="rw-icon-btn-sm"
                   disabled={creatingBatch}
                   onClick={() => setCreateModalOpen(false)}
-                  aria-label="关闭弹窗"
+                  aria-label={t('关闭弹窗', 'Close modal')}
                 >
                   <X size={16} />
                 </Button>
@@ -758,7 +854,7 @@ export default function ReplenishmentWorkflowPage({
 
               <form onSubmit={event => { event.preventDefault(); void handleCreateBatchSubmit(); }} className="rw-modal-body">
                 <label className="rw-form-field">
-                  <span>下单日期</span>
+                  <span>{t('下单日期', 'Order Date')}</span>
                   <input
                     type="date"
                     className="rw-input font-mono"
@@ -775,48 +871,67 @@ export default function ReplenishmentWorkflowPage({
                 </label>
 
                 <label className="rw-form-field">
-                  <span>批次名称</span>
+                  <span>{t('批次名称', 'Batch Title')}</span>
                   <input
                     type="text"
                     className="rw-input"
                     value={newTitle}
-                    placeholder="例如：2026-11-23 四国补货下单"
+                    placeholder={t(
+                      '例如：2026-11-23 四国补货下单',
+                      'e.g. 2026-11-23 4-Country Replenishment',
+                    )}
                     onChange={(event) => setNewTitle(event.target.value)}
                   />
                 </label>
 
                 <div className="rw-form-field">
-                  <span>V10 建议下单取数口径</span>
+                  <span>{t('V10 建议下单取数口径', 'V10 Suggestion Basis')}</span>
                   <WorkflowFrostedSelect
                     value={newOrderRoundMode}
                     options={orderRoundModeOptions}
                     size="field"
-                    ariaLabel="V10 建议下单取数口径"
+                    ariaLabel={t('V10 建议下单取数口径', 'V10 Suggestion Basis')}
                     onChange={(val) =>
                       setNewOrderRoundMode(val as OrderRoundMode)
                     }
                   />
                   <small className="text-[11px] text-muted-foreground leading-snug">
-                    新建批次默认启用 V10 引擎：单国保留精确整数建议量，阶段③进注塑配码前按 SKU 四国合并执行两级 20 整倍数配码，采用表 5B 预计出货日与 22 款 asT 小写显示。
+                    {t(
+                      '新建批次默认启用 V10 引擎：单国保留精确整数建议量，阶段③进注塑配码前按 SKU 四国合并执行两级 20 整倍数配码，采用表 5B 预计出货日与 22 款 asT 小写显示。',
+                      'V10 is enabled by default: keeps exact per-country integer suggestions, applies 2-level 20-pair SKU rounding across 4 sites in Stage 3, and uses Table 5B ETDs with lowercase asT codes.',
+                    )}
                   </small>
                 </div>
 
                 <div className="rw-form-field">
-                  <span>关联上一版决策批次（用于填充 AN 列）</span>
+                  <span>
+                    {t(
+                      '关联上一版决策批次（用于填充 AN 列）',
+                      'Link Previous Decision Batch (fills col AN)',
+                    )}
+                  </span>
                   <WorkflowFrostedSelect
                     value={newPrevBatchId}
                     options={prevBatchOptions}
                     size="field"
                     className="font-mono"
                     searchable={batches.length > 5}
-                    searchPlaceholder="搜索批号 / 日期 / 标题…"
-                    ariaLabel="关联上一版决策批次"
+                    searchPlaceholder={t(
+                      '搜索批号 / 日期 / 标题…',
+                      'Search code / date / title…',
+                    )}
+                    ariaLabel={t('关联上一版决策批次', 'Link previous batch')}
                     onChange={(val) => setNewPrevBatchId(val)}
                   />
                 </div>
 
                 <label className="rw-form-field">
-                  <span>默认 P0 断货保底截止日（默认下单日 +60 天）</span>
+                  <span>
+                    {t(
+                      '默认 P0 断货保底截止日（默认下单日 +60 天）',
+                      'Default P0 Stockout Guarantee Cutoff (Order Date + 60d)',
+                    )}
+                  </span>
                   <input
                     type="date"
                     className="rw-input font-mono"
@@ -837,7 +952,7 @@ export default function ReplenishmentWorkflowPage({
                     disabled={creatingBatch}
                     onClick={() => setCreateModalOpen(false)}
                   >
-                    取消
+                    {t('取消', 'Cancel')}
                   </Button>
                   <Button
                     type="submit"
@@ -849,7 +964,9 @@ export default function ReplenishmentWorkflowPage({
                     ) : (
                       <Plus size={14} />
                     )}
-                    <span>确认建批并生成决策表</span>
+                    <span>
+                      {t('确认建批并生成决策表', 'Create Batch & Generate Sheet')}
+                    </span>
                   </Button>
                 </footer>
               </form>
@@ -878,9 +995,14 @@ export default function ReplenishmentWorkflowPage({
                 <div>
                   <h2 id="rw-delete-batch-title" className="rw-delete-modal-title">
                     <AlertTriangle size={16} aria-hidden="true" />
-                    <span>删除补货下单批次</span>
+                    <span>{t('删除补货下单批次', 'Delete Replenishment Batch')}</span>
                   </h2>
-                  <p>此操作不可恢复，将联动清理工作台明细与归档多维表</p>
+                  <p>
+                    {t(
+                      '此操作不可恢复，将联动清理工作台明细与归档多维表',
+                      'This action is irreversible and removes workbench rows and linked archive Bitables.',
+                    )}
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -889,7 +1011,7 @@ export default function ReplenishmentWorkflowPage({
                   className="rw-icon-btn-sm"
                   disabled={deletingBatch}
                   onClick={() => setDeleteTargetBatch(null)}
-                  aria-label="关闭弹窗"
+                  aria-label={t('关闭弹窗', 'Close modal')}
                 >
                   <X size={16} />
                 </Button>
@@ -898,17 +1020,24 @@ export default function ReplenishmentWorkflowPage({
               <div className="rw-modal-body">
                 <div className="rw-delete-summary-card">
                   <div className="rw-delete-summary-row">
-                    <span>批次号</span>
+                    <span>{t('批次号', 'Batch Code')}</span>
                     <strong className="font-mono">
                       {deleteTargetBatch.batchCode}
                     </strong>
                   </div>
                   <div className="rw-delete-summary-row">
-                    <span>批次名称</span>
-                    <strong>{deleteTargetBatch.title || '—'}</strong>
+                    <span>{t('批次名称', 'Batch Title')}</span>
+                    <strong>
+                      {deleteTargetBatch.title
+                        ? translateWorkflowDynamicText(
+                            deleteTargetBatch.title,
+                            locale,
+                          )
+                        : '—'}
+                    </strong>
                   </div>
                   <div className="rw-delete-summary-row">
-                    <span>下单日期</span>
+                    <span>{t('下单日期', 'Order Date')}</span>
                     <strong className="font-mono">
                       {deleteTargetBatch.orderDate}
                     </strong>
@@ -916,23 +1045,52 @@ export default function ReplenishmentWorkflowPage({
                 </div>
 
                 <ul className="rw-delete-scope-list">
-                  <li>删除该批次的 41 列决策明细、注塑配码计算记录及关联产物</li>
-                  <li>清理对象存储中已保存的阶段 Excel 导出与上传文件</li>
+                  <li>
+                    {t(
+                      '删除该批次的 41 列决策明细、注塑配码计算记录及关联产物',
+                      'Delete 41-col decision rows, molding calculation runs, and batch artifacts',
+                    )}
+                  </li>
+                  <li>
+                    {t(
+                      '清理对象存储中已保存的阶段 Excel 导出与上传文件',
+                      'Clean up exported and uploaded Excel files in object storage',
+                    )}
+                  </li>
                   <li>
                     {deleteTargetBatch.bitableMeta && !deleteTargetBatch.bitablePrunedAt
-                      ? '联动删除「补货下单归档库」中的对应数据表、空日期文件夹及总台账行'
-                      : '清理总台账中关联该批次的索引记录（如有）'}
+                      ? t(
+                          '联动删除「补货下单归档库」中的对应数据表、空日期文件夹及总台账行',
+                          'Remove linked Bitable sheets, empty date folder, and master ledger rows in Archive Library',
+                        )
+                      : t(
+                          '清理总台账中关联该批次的索引记录（如有）',
+                          'Clean up master ledger index entries for this batch (if any)',
+                        )}
                   </li>
-                  <li>解除后续批次对该批次的「上一版决策」关联（不删除其他批次）</li>
+                  <li>
+                    {t(
+                      '解除后续批次对该批次的「上一版决策」关联（不删除其他批次）',
+                      'Unlink later batches pointing to this batch as previous decision (without deleting other batches)',
+                    )}
+                  </li>
                 </ul>
 
                 {deleteTargetBatch.status === 'archived' && (
                   <div className="rw-delete-archived-warning">
                     <AlertTriangle size={15} aria-hidden="true" />
                     <div>
-                      <strong>警告：该批次属于已定稿归档批次！</strong>
+                      <strong>
+                        {t(
+                          '警告：该批次属于已定稿归档批次！',
+                          'Warning: This is a finalized & archived batch!',
+                        )}
+                      </strong>
                       <p>
-                        删除后该批次在在线多维表和对象存储的全部留底都将被永久清除且无法找回。
+                        {t(
+                          '删除后该批次在在线多维表和对象存储的全部留底都将被永久清除且无法找回。',
+                          'Deleting it will permanently purge all online Bitable tables and stored Excel artifacts with no recovery.',
+                        )}
                       </p>
                       <label className="rw-checkbox-label mt-2">
                         <Checkbox
@@ -942,7 +1100,12 @@ export default function ReplenishmentWorkflowPage({
                             setDeleteArchivedConfirmed(checked === true)
                           }
                         />
-                        <span>我确认彻底删除该已归档批次及对应多维表留底</span>
+                        <span>
+                          {t(
+                            '我确认彻底删除该已归档批次及对应多维表留底',
+                            'I confirm permanently deleting this archived batch and its Bitable archive',
+                          )}
+                        </span>
                       </label>
                     </div>
                   </div>
@@ -956,7 +1119,7 @@ export default function ReplenishmentWorkflowPage({
                     disabled={deletingBatch}
                     onClick={() => setDeleteTargetBatch(null)}
                   >
-                    取消
+                    {t('取消', 'Cancel')}
                   </Button>
                   <Button
                     type="button"
@@ -973,7 +1136,7 @@ export default function ReplenishmentWorkflowPage({
                     ) : (
                       <Trash2 size={14} />
                     )}
-                    <span>确认彻底删除</span>
+                    <span>{t('确认彻底删除', 'Confirm Permanent Delete')}</span>
                   </Button>
                 </footer>
               </div>
@@ -987,14 +1150,25 @@ export default function ReplenishmentWorkflowPage({
             <Dialog.Overlay className="rw-modal-backdrop">
               <Dialog.Content className="rw-modal">
                 <header className="rw-modal-header">
-                  <Dialog.Title>放弃当前步骤的修改？</Dialog.Title>
+                  <Dialog.Title>
+                    {t('放弃当前步骤的修改？', 'Discard changes in current stage?')}
+                  </Dialog.Title>
                 </header>
                 <div className="rw-modal-body">
-                  <Dialog.Description>切换后，当前步骤未保存的修改将丢失。</Dialog.Description>
+                  <Dialog.Description>
+                    {t(
+                      '切换后，当前步骤未保存的修改将丢失。',
+                      'Unsaved edits in the current stage will be lost after switching.',
+                    )}
+                  </Dialog.Description>
                   <footer className="rw-modal-footer">
-                    <Button type="button" variant="outline" onClick={() => setPendingSwitch(null)}>继续编辑</Button>
+                    <Button type="button" variant="outline" onClick={() => setPendingSwitch(null)}>
+                      {t('继续编辑', 'Continue Editing')}
+                    </Button>
                     <Button type="button" className="rw-danger-btn" onClick={confirmSwitch}>
-                      {pendingSwitch.kind === 'delete' ? '放弃修改并删除批次' : '放弃修改并切换'}
+                      {pendingSwitch.kind === 'delete'
+                        ? t('放弃修改并删除批次', 'Discard & Delete Batch')
+                        : t('放弃修改并切换', 'Discard & Switch')}
                     </Button>
                   </footer>
                 </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppBuildReloadGuard } from '@/hooks/use-app-build-update';
+import { useLocale } from '@/i18n';
 import type { MoldingManualAdjustmentItem } from './workflow-api';
 
 type Adjustments = MoldingManualAdjustmentItem[];
@@ -21,13 +22,27 @@ export function useMoldingReloadGuard(
   writeLock?: StageWriteLock,
   topupChanged = false,
 ) {
+  const { t } = useLocale();
   const dirty = hasConflicts || adjustmentsChanged(drafts, saved);
   useStageDraftGuard(
     writeLock,
     dirty
-      ? '阶段④有未保存的手工调整，请先保存二轮调整再刷新。'
-      : topupChanged ? '阶段③勾选的补欠产批尚未重跑，请先重跑配码或还原勾选再刷新。' : undefined,
-    saving ? '阶段④正在保存二轮调整，请等待保存完成后再刷新。' : undefined,
+      ? t(
+          '阶段④有未保存的手工调整，请先保存二轮调整再刷新。',
+          'Stage 4 has unsaved manual adjustments. Save Round-2 changes before refreshing.',
+        )
+      : topupChanged
+        ? t(
+            '阶段③勾选的补欠产批尚未重跑，请先重跑配码或还原勾选再刷新。',
+            'Selected underproduction make-up SKUs in Stage 3 have not been re-run. Re-run molding or revert before refreshing.',
+          )
+        : undefined,
+    saving
+      ? t(
+          '阶段④正在保存二轮调整，请等待保存完成后再刷新。',
+          'Stage 4 is saving Round-2 adjustments. Please wait before refreshing.',
+        )
+      : undefined,
   );
 }
 
@@ -162,7 +177,13 @@ export function useStageDraftGuard(writeLock: StageWriteLock | undefined, draftR
 }
 
 export function useLeaderWriteLock() {
-  return useStageWriteLock('阶段⑤正在写入审核配置或重试归档，请等待回读完成后再刷新。');
+  const { t } = useLocale();
+  return useStageWriteLock(
+    t(
+      '阶段⑤正在写入审核配置或重试归档，请等待回读完成后再刷新。',
+      'Stage 5 is saving review config or retrying archive. Please wait before refreshing.',
+    ),
+  );
 }
 
 export function leaderBudgetChanged(budgetInput: string, savedBudget: number | null) {
@@ -177,14 +198,26 @@ export function useLeaderReviewReloadGuard(
   newColorInput: string,
   writeLock?: StageWriteLock,
 ) {
+  const { t } = useLocale();
   const budgetChanged = leaderBudgetChanged(budgetInput, savedBudget);
   useStageDraftGuard(
     writeLock,
     newColorInput.trim()
-      ? '阶段⑤还有待添加的款号，请先添加并保存配置，或清空输入后再刷新。'
+      ? t(
+          '阶段⑤还有待添加的款号，请先添加并保存配置，或清空输入后再刷新。',
+          'Stage 5 has unadded style codes. Add and save config or clear the input before refreshing.',
+        )
       : hasUnsavedParamDrift || budgetChanged
-        ? '阶段⑤有未保存的审核参数，请先保存配置再刷新。'
+        ? t(
+            '阶段⑤有未保存的审核参数，请先保存配置再刷新。',
+            'Stage 5 has unsaved review parameters. Save config before refreshing.',
+          )
         : undefined,
-    saving ? '阶段⑤正在保存审核配置，请等待保存完成后再刷新。' : undefined,
+    saving
+      ? t(
+          '阶段⑤正在保存审核配置，请等待保存完成后再刷新。',
+          'Stage 5 is saving review config. Please wait before refreshing.',
+        )
+      : undefined,
   );
 }

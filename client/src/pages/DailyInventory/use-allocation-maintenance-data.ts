@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { tStatic, tdStatic } from '@/i18n';
 import { loadAllocationMaintenanceData, type AllocationMaintenanceData } from './allocation-maintenance-data';
 import type { MaintainedColorRatio } from './allocation-config-service';
 
@@ -19,7 +20,11 @@ export function useAllocationMaintenanceData(isActive: boolean) {
       return next;
     } catch (cause) {
       if (request !== requestRef.current) return false;
-      setError(cause instanceof Error ? cause.message : '比例维护数据读取失败');
+      setError(
+        cause instanceof Error && cause.message
+          ? tdStatic(cause.message)
+          : tStatic('比例维护数据读取失败', 'Failed to load ratio maintenance data'),
+      );
       throw cause;
     } finally {
       if (request === requestRef.current) setLoading(false);

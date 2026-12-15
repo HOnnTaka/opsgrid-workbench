@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocale } from '@/i18n';
 
 export type StatusVariant =
   | 'safe'         // 库存充足 (绿/灰青)
@@ -70,13 +71,15 @@ export const HudStatusBadge: React.FC<HudStatusBadgeProps> = ({
   title,
   children,
 }) => {
+  const { isEn, td } = useLocale();
   const activeVariant = variant || getStatusVariant(status);
-  const labelText = children || (status ? status.replace(/^库存/, '') : '');
+  const labelText =
+    children || (status ? (isEn ? td(status) : status.replace(/^库存/, '')) : '');
 
   return (
     <span
       className={`hud-badge hud-badge--${activeVariant} ${className}`}
-      title={title}
+      title={title ? td(title) : undefined}
     >
       {labelText}
     </span>

@@ -16,6 +16,7 @@ import {
   type WorkflowCraftType,
   type WorkflowExcelImageMode,
 } from '@shared/replenishment-workflow';
+import { tStatic, useLocale } from '@/i18n';
 import {
   Tooltip,
   TooltipContent,
@@ -31,6 +32,7 @@ export const WorkflowCountryBadge = memo(function WorkflowCountryBadge({
   countryCode: WorkflowCountryCode | string;
   showChinese?: boolean;
 }) {
+  const { tc } = useLocale();
   const code = String(countryCode || '').toUpperCase();
   const modifier =
     code === 'PH' || code === 'ID' || code === 'TH' || code === 'MY'
@@ -40,14 +42,15 @@ export const WorkflowCountryBadge = memo(function WorkflowCountryBadge({
     code in COUNTRY_DISPLAY_NAME
       ? COUNTRY_DISPLAY_NAME[code as WorkflowCountryCode]
       : code;
+  const displayName = tc(chineseName);
 
   return (
     <span
       className={`rw-country-badge rw-country-badge--${modifier}`}
-      title={chineseName}
+      title={displayName}
     >
       {code}
-      {showChinese ? ` ${chineseName}` : ''}
+      {showChinese ? ` ${displayName}` : ''}
     </span>
   );
 });
@@ -57,12 +60,13 @@ export const WorkflowCraftBadge = memo(function WorkflowCraftBadge({
 }: {
   craftType: WorkflowCraftType | string;
 }) {
+  const { td } = useLocale();
   const text = String(craftType || '待补');
   const modifier =
     text === '注塑' ? 'molding' : text === '冷粘' ? 'cold' : 'pending';
   return (
     <span className={`rw-craft-badge rw-craft-badge--${modifier}`}>
-      {text}
+      {td(text)}
     </span>
   );
 });
@@ -72,6 +76,7 @@ export const WorkflowUrgencyBadge = memo(function WorkflowUrgencyBadge({
 }: {
   urgency: number;
 }) {
+  const { t, tf } = useLocale();
   const safeVal = Number.isFinite(urgency) ? Math.max(1, Math.round(urgency)) : 999;
   const level =
     safeVal <= 1
@@ -81,15 +86,19 @@ export const WorkflowUrgencyBadge = memo(function WorkflowUrgencyBadge({
         : safeVal <= 15
           ? 'medium'
           : 'low';
-  const label = safeVal >= 999 ? '常规' : `#${safeVal}`;
+  const label = safeVal >= 999 ? t('常规', 'Regular') : `#${safeVal}`;
 
   return (
     <span
       className={`rw-urgency-badge rw-urgency-badge--${level} font-mono`}
       title={
         safeVal >= 999
-          ? '常规补货款'
-          : `款级紧急顺位：第 ${safeVal} 位（按断货空白天数降序、最小覆盖天数升序）`
+          ? t('常规补货款', 'Regular replenishment style')
+          : tf(
+              '款级紧急顺位：第 {rank} 位（按断货空白天数降序、最小覆盖天数升序）',
+              'Style urgency rank #{rank} (by stockout gap days desc, min coverage days asc)',
+              { rank: safeVal },
+            )
       }
     >
       {label}
@@ -119,6 +128,7 @@ export const WorkflowSkuThumb = memo(function WorkflowSkuThumb({
   onHoverLeave,
   onPreview,
 }: WorkflowSkuThumbProps) {
+  const { t, tf } = useLocale();
   const cleanSrc = String(src || '').trim();
   const [failed, setFailed] = useState(false);
 
@@ -130,7 +140,11 @@ export const WorkflowSkuThumb = memo(function WorkflowSkuThumb({
     return (
       <div
         className="rw-thumb-placeholder"
-        title={title ? `${title}（暂无图片）` : '暂无图片'}
+        title={
+          title
+            ? tf('{title}（暂无图片）', '{title} (No image)', { title })
+            : t('暂无图片', 'No image')
+        }
       >
         <Package size={16} aria-hidden="true" />
       </div>
@@ -141,8 +155,8 @@ export const WorkflowSkuThumb = memo(function WorkflowSkuThumb({
     <button
       type="button"
       className="rw-thumb-btn"
-      aria-label={`查看大图：${title}`}
-      title="点击放大查看图片"
+      aria-label={tf('查看大图：{title}', 'View full image: {title}', { title })}
+      title={t('点击放大查看图片', 'Click to enlarge')}
       onClick={(event) => {
         event.stopPropagation();
         onPreview(cleanSrc, title);
@@ -172,30 +186,37 @@ export const WorkflowImageModeToggle = memo(function WorkflowImageModeToggle({
   onChange: (next: WorkflowExcelImageMode) => void;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <div
       className="rw-filter-pills"
       role="group"
-      aria-label="导出图片方式"
-      title="选择导出 Excel 时的商品图片写入方式"
+      aria-label={t('导出图片方式', 'Excel image mode')}
+      title={t('选择导出 Excel 时的商品图片写入方式', 'Choose how product images are exported to Excel')}
     >
       <button
         type="button"
         disabled={disabled}
         className={`rw-filter-pill${value === 'embed' ? ' is-active' : ''}`}
-        title="480px 高清原比例随单元格缩放与隐藏，WPS / Excel 双兼容，筛选不留残留图"
+        title={t(
+          '480px 高清原比例随单元格缩放与隐藏，WPS / Excel 双兼容，筛选不留残留图',
+          '480px HD proportional images anchored to cells; compatible with Excel & WPS without floating residue on filter',
+        )}
         onClick={() => onChange('embed')}
       >
-        高清内嵌
+        {t('高清内嵌', 'Embedded HD')}
       </button>
       <button
         type="button"
         disabled={disabled}
         className={`rw-filter-pill${value === 'formula' ? ' is-active' : ''}`}
-        title="使用 =IMAGE() 链接公式秒级导出且文件极轻（需打开表格时客户端联网加载）"
+        title={t(
+          '使用 =IMAGE() 链接公式秒级导出且文件极轻（需打开表格时客户端联网加载）',
+          'Export instantly with lightweight =IMAGE() formulas (requires internet when opening workbook)',
+        )}
         onClick={() => onChange('formula')}
       >
-        链接图
+        {t('链接图', 'Image Formula')}
       </button>
     </div>
   );
@@ -245,7 +266,7 @@ export const WorkflowFieldHint = memo(function WorkflowFieldHint({
 
 export async function copyBitableText(
   text: string,
-  successLabel = '已复制在线多维表链接',
+  successLabel?: string,
 ): Promise<boolean> {
   if (!text) return false;
   try {
@@ -261,10 +282,10 @@ export async function copyBitableText(
       document.execCommand('copy');
       el.remove();
     }
-    toast.success(successLabel);
+    toast.success(successLabel ?? tStatic('已复制在线多维表链接', 'Copied cloud sheet URL'));
     return true;
   } catch {
-    toast.error('复制失败，请手动复制链接');
+    toast.error(tStatic('复制失败，请手动复制链接', 'Copy failed, please copy link manually'));
     return false;
   }
 }
@@ -276,10 +297,14 @@ export const WorkflowBitableLinkChip = memo(function WorkflowBitableLinkChip({
   table: WorkflowBitableTableLinkDto;
   subtitle?: string;
 }) {
+  const { t, tf, td, nf } = useLocale();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    const ok = await copyBitableText(table.url, `已复制「${table.tableName}」链接`);
+    const ok = await copyBitableText(
+      table.url,
+      tf('已复制「{name}」链接', 'Copied "{name}" link', { name: td(table.tableName) }),
+    );
     if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
@@ -291,7 +316,7 @@ export const WorkflowBitableLinkChip = memo(function WorkflowBitableLinkChip({
       <div className="rw-bitable-link-info">
         <div className="rw-bitable-link-title-row">
           <Table2 size={14} className="rw-bitable-icon" aria-hidden="true" />
-          <strong className="font-mono">{table.tableName}</strong>
+          <strong className="font-mono">{td(table.tableName)}</strong>
           <span
             className={`rw-bitable-perm-pill ${
               table.locked ? 'is-locked' : 'is-editable'
@@ -299,37 +324,37 @@ export const WorkflowBitableLinkChip = memo(function WorkflowBitableLinkChip({
           >
             {table.locked ? (
               <>
-                <Lock size={10} aria-hidden="true" /> 只读锁定
+                <Lock size={10} aria-hidden="true" /> {t('只读锁定', 'Read-only Locked')}
               </>
             ) : (
-              '在线可编辑'
+              t('在线可编辑', 'Online Editable')
             )}
           </span>
           <span className="rw-bitable-rows-pill font-mono">
-            {table.rowCount} 行
+            {tf('{count} 行', '{count} rows', { count: nf(table.rowCount) })}
           </span>
         </div>
-        {subtitle && <div className="rw-bitable-link-sub">{subtitle}</div>}
+        {subtitle && <div className="rw-bitable-link-sub">{td(subtitle)}</div>}
       </div>
       <div className="rw-bitable-link-actions">
         <button
           type="button"
           className="rw-inline-action-btn"
           onClick={handleCopy}
-          title="复制多维表链接"
+          title={t('复制多维表链接', 'Copy cloud sheet link')}
         >
           {copied ? <Check size={12} /> : <Copy size={12} />}
-          <span>{copied ? '已复制' : '复制'}</span>
+          <span>{copied ? t('已复制', 'Copied') : t('复制', 'Copy')}</span>
         </button>
         <UniversalLink
           to={table.url}
           target="_blank"
           rel="noopener noreferrer"
           className="rw-inline-action-btn rw-inline-action-btn--primary"
-          title="在在线多维表中打开"
+          title={t('在在线多维表中打开', 'Open in cloud sheet')}
         >
           <ExternalLink size={12} />
-          <span>打开源表</span>
+          <span>{t('打开源表', 'Open Sheet')}</span>
         </UniversalLink>
       </div>
     </div>

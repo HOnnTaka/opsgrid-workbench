@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatWorkflowSizeLabel } from '@shared/replenishment-workflow';
+import { useLocale } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
@@ -54,16 +55,19 @@ export const WorkflowFrostedSelect = memo(function WorkflowFrostedSelect({
   value,
   options,
   onChange,
-  placeholder = '请选择…',
+  placeholder,
   disabled = false,
   ariaLabel,
   className,
   contentClassName,
   searchable = false,
-  searchPlaceholder = '搜索选项…',
+  searchPlaceholder,
   align = 'start',
   size = 'inline',
 }: WorkflowFrostedSelectProps) {
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择…', 'Select...');
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('搜索选项…', 'Search options...');
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
 
@@ -109,7 +113,7 @@ export const WorkflowFrostedSelect = memo(function WorkflowFrostedSelect({
               !selectedOption && 'is-placeholder',
             )}
           >
-            {selectedOption ? selectedOption.label : placeholder}
+            {selectedOption ? selectedOption.label : resolvedPlaceholder}
           </span>
           <ChevronDown
             size={13}
@@ -135,7 +139,7 @@ export const WorkflowFrostedSelect = memo(function WorkflowFrostedSelect({
               type="text"
               className="rw-frosted-search-input"
               value={keyword}
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               autoFocus
               onChange={(event) => setKeyword(event.target.value)}
             />
@@ -143,7 +147,7 @@ export const WorkflowFrostedSelect = memo(function WorkflowFrostedSelect({
               <button
                 type="button"
                 className="rw-frosted-clear-btn"
-                aria-label="清空搜索"
+                aria-label={t('清空搜索', 'Clear search')}
                 onClick={() => setKeyword('')}
               >
                 <X size={12} />
@@ -153,7 +157,7 @@ export const WorkflowFrostedSelect = memo(function WorkflowFrostedSelect({
         )}
         <div className="rw-frosted-select-list" role="listbox" aria-label={ariaLabel}>
           {filteredOptions.length === 0 ? (
-            <div className="rw-frosted-empty">暂无匹配选项</div>
+            <div className="rw-frosted-empty">{t('暂无匹配选项', 'No matching options')}</div>
           ) : (
             filteredOptions.map((opt) => {
               const isSelected = opt.value === value;
@@ -220,6 +224,7 @@ function SkuPickerVirtualList({
   onHoverLeave,
   onPreview,
 }: SkuPickerVirtualListProps) {
+  const { locale, t, tf, td } = useLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const virtualizer = useVirtualizer({
@@ -236,7 +241,7 @@ function SkuPickerVirtualList({
   if (items.length === 0) {
     return (
       <div className="rw-sku-picker-empty">
-        未找到匹配的 SKU，请调整关键词或切换筛选标签
+        {t('未找到匹配的 SKU，请调整关键词或切换筛选标签', 'No matching SKUs found. Try different keywords or filters.')}
       </div>
     );
   }
@@ -247,7 +252,7 @@ function SkuPickerVirtualList({
       className="rw-sku-picker-scroll"
       role="listbox"
       aria-multiselectable="true"
-      aria-label="可选二轮调整 SKU 列表"
+      aria-label={t('可选二轮调整 SKU 列表', 'Selectable SKUs for Round-2 adjustment')}
       onScroll={onHoverLeave}
     >
       <div
@@ -260,7 +265,8 @@ function SkuPickerVirtualList({
           const skuUpper = item.sku.toUpperCase();
           const isSelected = selectedSkus.has(skuUpper);
           const sizeLabel = formatWorkflowSizeLabel(item.size);
-          const previewTitle = `${skuUpper} · ${item.displaySpu} · ${item.color} · ${sizeLabel}`;
+          const colorLabel = item.color ? td(item.color) : '';
+          const previewTitle = `${skuUpper} · ${item.displaySpu} · ${colorLabel} · ${sizeLabel}`;
 
           const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -310,22 +316,28 @@ function SkuPickerVirtualList({
                   <strong className="font-mono">{skuUpper}</strong>
                   <WorkflowCraftBadge craftType={item.craftType} />
                   {item.fromMolding && (
-                    <span className="rw-sku-picker-tag">已配码</span>
+                    <span className="rw-sku-picker-tag">{t('已配码', 'Molded')}</span>
                   )}
                   {isSelected && (
-                    <span className="rw-sku-picker-tag is-added">已加入</span>
+                    <span className="rw-sku-picker-tag is-added">{t('已加入', 'Added')}</span>
                   )}
                 </div>
                 <div className="rw-sku-picker-sub">
-                  {item.displaySpu} · {item.color || '—'} · {sizeLabel || '—'}
+                  {item.displaySpu} · {colorLabel || '—'} · {sizeLabel || '—'}
                 </div>
               </div>
 
               <div className="rw-sku-picker-qty">
                 <span className="font-mono">
-                  {formatWorkflowInt(item.orderQty20)} 双
+                  {tf('{qty} 双', '{qty} prs', {
+                    qty: formatWorkflowInt(item.orderQty20, locale),
+                  })}
                 </span>
-                <small>{item.fromMolding ? '配码产出' : '20取整需求'}</small>
+                <small>
+                  {item.fromMolding
+                    ? t('配码产出', 'Molded Output')
+                    : t('20取整需求', 'Round-20 Demand')}
+                </small>
               </div>
             </div>
           );
@@ -360,6 +372,7 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
   onHoverLeave,
   onPreview,
 }: WorkflowSkuFrostedPickerProps) {
+  const { t, tf } = useLocale();
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [filterMode, setFilterMode] = useState<SkuPickerFilterMode>('all');
@@ -406,17 +419,17 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
           type="button"
           disabled={disabled}
           aria-expanded={open}
-          aria-label="选择要二轮调整的 SKU"
+          aria-label={t('选择要二轮调整的 SKU', 'Select SKUs for Round-2 adjustment')}
           className="rw-picker-trigger"
         >
           <span className="rw-picker-trigger-label">
             <Plus size={13} aria-hidden="true" />
-            <span>添加需二轮调整的 SKU…</span>
+            <span>{t('添加需二轮调整的 SKU…', 'Add SKUs for Round-2...')}</span>
           </span>
           <span className="rw-picker-trigger-right">
             {selectedSkus.size > 0 && (
               <span className="rw-picker-count-pill font-mono">
-                已选 {selectedSkus.size}
+                {tf('已选 {count}', '{count} selected', { count: selectedSkus.size })}
               </span>
             )}
             <ChevronDown
@@ -437,13 +450,13 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
       >
         <div className="rw-sku-picker-head">
           <div>
-            <strong>快速选择二轮调整 SKU（连选模式）</strong>
-            <span>支持 SKU / 款号 / 颜色 / 尺码多词空格搜索</span>
+            <strong>{t('快速选择二轮调整 SKU（连选模式）', 'Quick-Select Round-2 SKUs (Multi-select)')}</strong>
+            <span>{t('支持 SKU / 款号 / 颜色 / 尺码多词空格搜索', 'Multi-token search by SKU / Style / Color / Size')}</span>
           </div>
           <button
             type="button"
             className="rw-frosted-clear-btn"
-            aria-label="关闭 SKU 选择器"
+            aria-label={t('关闭 SKU 选择器', 'Close SKU picker')}
             onClick={() => setOpen(false)}
           >
             <X size={14} />
@@ -457,14 +470,14 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
             className="rw-frosted-search-input"
             value={keyword}
             autoFocus
-            placeholder="例如：101 浅紫 37 或 AST-101-17…"
+            placeholder={t('例如：101 浅紫 37 或 AST-101-17…', 'e.g. 101 Black 37 or AST-101-17...')}
             onChange={(event) => setKeyword(event.target.value)}
           />
           {keyword && (
             <button
               type="button"
               className="rw-frosted-clear-btn"
-              aria-label="清空 SKU 搜索"
+              aria-label={t('清空 SKU 搜索', 'Clear SKU search')}
               onClick={() => setKeyword('')}
             >
               <X size={12} />
@@ -472,13 +485,17 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
           )}
         </div>
 
-        <div className="rw-sku-picker-filters" role="group" aria-label="筛选候选 SKU">
+        <div
+          className="rw-sku-picker-filters"
+          role="group"
+          aria-label={t('筛选候选 SKU', 'Filter candidate SKUs')}
+        >
           <button
             type="button"
             className={cn('rw-filter-pill', filterMode === 'all' && 'is-active')}
             onClick={() => setFilterMode('all')}
           >
-            全部 ({candidates.length})
+            {tf('全部 ({count})', 'All ({count})', { count: candidates.length })}
           </button>
           <button
             type="button"
@@ -488,7 +505,7 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
             )}
             onClick={() => setFilterMode('matched')}
           >
-            已配码 ({matchedCount})
+            {tf('已配码 ({count})', 'Molded ({count})', { count: matchedCount })}
           </button>
           <button
             type="button"
@@ -498,7 +515,7 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
             )}
             onClick={() => setFilterMode('selected')}
           >
-            已加入 ({selectedInCandidatesCount})
+            {tf('已加入 ({count})', 'Added ({count})', { count: selectedInCandidatesCount })}
           </button>
         </div>
 
@@ -516,7 +533,11 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
 
         <div className="rw-sku-picker-footer">
           <span>
-            当前匹配 {filteredItems.length} 项 · 点击行即刻增删，悬浮缩略图可看大图
+            {tf(
+              '当前匹配 {count} 项 · 点击行即刻增删，悬浮缩略图可看大图',
+              '{count} matches · Click to toggle, hover thumb to preview',
+              { count: filteredItems.length },
+            )}
           </span>
           <Button
             type="button"
@@ -524,7 +545,7 @@ export const WorkflowSkuFrostedPicker = memo(function WorkflowSkuFrostedPicker({
             className="rw-primary-btn"
             onClick={() => setOpen(false)}
           >
-            完成 ({selectedSkus.size})
+            {tf('完成 ({count})', 'Done ({count})', { count: selectedSkus.size })}
           </Button>
         </div>
       </PopoverContent>

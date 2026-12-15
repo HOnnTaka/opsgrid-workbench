@@ -1,3 +1,4 @@
+import { tdStatic, tfStatic, tStatic } from '@/i18n';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import { MAINTENANCE_SYNCHRONOUS_DOMAINS, MAINTENANCE_TERMINAL_STAGES, type MaintenanceDomain, type MaintenanceReceipt, type MaintenanceRequest } from '@shared/maintenance-batch';
 
@@ -53,7 +54,8 @@ export function completeMaintenanceReadback(requestId: string): void {
 export function announce(payload: unknown): MaintenanceReceipt {
   if (!isMaintenanceReceipt(payload)) {
     // 全局异常信封被误当回执：抛错让页面显示失败原因，而不是把对象塞进渲染树。
-    throw new Error(envelopeMessage(payload) || '维护批次回执格式无效，请刷新页面后重试。');
+    const message = envelopeMessage(payload);
+    throw new Error((message ? tdStatic(message) : '') || tStatic('维护批次回执格式无效，请刷新页面后重试。', 'Invalid maintenance batch receipt format. Please refresh the page and retry.'));
   }
   const receipt = normalizeReceipt(payload);
   const batch = readPending().find((item) => item.requestId === receipt.requestId);
@@ -87,12 +89,12 @@ export function isVerifiedMaintenanceReceipt(receipt: MaintenanceReceipt): boole
 
 /** 服务端异常可能把结构体塞进 error；出口统一转成可展示文本，任何订阅者都不会拿到对象。 */
 export function receiptErrorText(value: unknown): string {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') return tdStatic(value);
   if (value && typeof value === 'object') {
     const message = (value as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
+    if (typeof message === 'string' && message) return tdStatic(message);
   }
-  return value ? '批次失败，原因未知' : '';
+  return value ? tStatic('批次失败，原因未知', 'Batch failed for an unknown reason') : '';
 }
 
 function normalizeReceipt(receipt: MaintenanceReceipt): MaintenanceReceipt {
@@ -113,7 +115,7 @@ function envelopeMessage(value: unknown): string | null {
 
 export async function queryMaintenanceBatch(requestId: string): Promise<MaintenanceReceipt> {
   const response = await axiosForBackend.get<MaintenanceReceipt>(`/api/daily-inventory/maintenance-batches/${encodeURIComponent(requestId)}`);
-  if (!isMaintenanceReceipt(response.data)) throw new Error('维护批次回执格式无效，请刷新页面后重试。');
+  if (!isMaintenanceReceipt(response.data)) throw new Error(tStatic('维护批次回执格式无效，请刷新页面后重试。', 'Invalid maintenance batch receipt format. Please refresh the page and retry.'));
   return normalizeReceipt(response.data);
 }
 
@@ -130,12 +132,18 @@ export async function waitMaintenanceBatch(
     const receipt = await queryMaintenanceBatch(requestId);
     if (isVerifiedMaintenanceReceipt(receipt)) return complete(receipt);
     announce(receipt);
-    if (MAINTENANCE_TERMINAL_STAGES.includes(receipt.stage)) throw new Error(`${receipt.error || '维护保存未完成'}（草稿已保留，可直接重试）`);
+    if (MAINTENANCE_TERMINAL_STAGES.includes(receipt.stage)) {
+      throw new Error(
+        tfStatic('{reason}（草稿已保留，可直接重试）', '{reason} (draft preserved; you can retry directly)', {
+          reason: (receipt.error ? tdStatic(receipt.error) : '') || tStatic('维护保存未完成', 'Maintenance save did not complete'),
+        }),
+      );
+    }
     const waitMs = POLL_BACKOFF_MS[Math.min(attempt, POLL_BACKOFF_MS.length - 1)];
     attempt += 1;
     await new Promise((resolve) => setTimeout(resolve, waitMs));
   }
-  throw new Error('保存仍在后台处理中，可稍后刷新查看进度，请勿重复提交。');
+  throw new Error(tStatic('保存仍在后台处理中，可稍后刷新查看进度，请勿重复提交。', 'Save is still processing in the background. Please refresh later to check progress and do not resubmit.'));
 }
 
 export async function retryMaintenanceBatch(requestId: string, reconcile = false): Promise<MaintenanceReceipt> {
@@ -173,7 +181,13 @@ export function saveMaintenanceBatch(input: MaintenanceInput, onRequestId?: (id:
     }
     if (isVerifiedMaintenanceReceipt(receipt)) return receipt;
     if (previous && receipt.stage !== 'synced' && MAINTENANCE_TERMINAL_STAGES.includes(receipt.stage)) return retryMaintenanceBatch(requestId);
-    if (MAINTENANCE_TERMINAL_STAGES.includes(receipt.stage)) throw new Error(`${receipt.error || '维护保存未完成'}（草稿已保留，可直接重试）`);
+    if (MAINTENANCE_TERMINAL_STAGES.includes(receipt.stage)) {
+      throw new Error(
+        tfStatic('{reason}（草稿已保留，可直接重试）', '{reason} (draft preserved; you can retry directly)', {
+          reason: (receipt.error ? tdStatic(receipt.error) : '') || tStatic('维护保存未完成', 'Maintenance save did not complete'),
+        }),
+      );
+    }
     return waitMaintenanceBatch(requestId);
   })().finally(() => inflight.delete(requestId));
   inflight.set(requestId, task);
@@ -196,10 +210,13 @@ function originalSynchronousInput(batch: PendingBatch): MaintenanceInput | null 
 }
 
 function acceptSynchronousReceipt(payload: unknown, requestId: string, domain: MaintenanceDomain): MaintenanceReceipt {
-  if (!isMaintenanceReceipt(payload)) throw new Error(envelopeMessage(payload) || '维护批次回执格式无效，草稿已保留，请重试原请求。');
+  if (!isMaintenanceReceipt(payload)) {
+    const message = envelopeMessage(payload);
+    throw new Error((message ? tdStatic(message) : '') || tStatic('维护批次回执格式无效，草稿已保留，请重试原请求。', 'Invalid maintenance batch receipt format. Draft preserved; please retry the original request.'));
+  }
   const minimumTotal = domain === 'allocation' ? 1 : 0;
   if (payload.requestId !== requestId || payload.domain !== domain || !isVerifiedMaintenanceReceipt(payload) || payload.total < minimumTotal) {
-    throw new Error(receiptErrorText(payload.error) || '数据库和多维表尚未全部保存完成，草稿已保留，请重试原请求。');
+    throw new Error(receiptErrorText(payload.error) || tStatic('数据库和多维表尚未全部保存完成，草稿已保留，请重试原请求。', 'Database and Bitable sync did not fully finish. Draft preserved; please retry the original request.'));
   }
   return announce(payload);
 }
@@ -273,7 +290,8 @@ function saveSynchronousBatch(input: MaintenanceInput, onRequestId?: (id: string
           stopProgress?.();
         return waitMaintenanceBatch(requestId, 600000, (receipt) => acceptSynchronousReceipt(receipt, requestId, input.domain));
       }
-      throw new Error(response?.error?.message || response?.message || (error as Error).message || '保存结果暂未确认，草稿已保留，请重试原请求。');
+      const rawMessage = response?.error?.message || response?.message || (error as Error).message;
+      throw new Error((rawMessage ? tdStatic(rawMessage) : '') || tStatic('保存结果暂未确认，草稿已保留，请重试原请求。', 'Save result not yet confirmed. Draft preserved; please retry the original request.'));
     }
   })().finally(() => {
     stopProgress?.();

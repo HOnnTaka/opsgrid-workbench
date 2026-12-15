@@ -4,6 +4,7 @@ import { useEntityComboboxContext } from '@client/src/components/business-ui/ent
 import { searchInputVariants } from '@client/src/components/business-ui/entity-combobox/size-variants';
 import { cn } from '@/lib/utils';
 import { CommandInput } from '@client/src/components/ui/command';
+import { useLocale } from '@/i18n';
 
 export type BaseComboboxSearchProps = {
   placeholder?: string;
@@ -12,11 +13,13 @@ export type BaseComboboxSearchProps = {
 };
 
 export const BaseComboboxSearch = ({
-  placeholder = '搜索...',
+  placeholder,
   className,
   ref,
 }: BaseComboboxSearchProps) => {
   const { searchValue, setSearchValue, size } = useEntityComboboxContext();
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('搜索...', 'Search...');
 
   return (
     <CommandInput
@@ -24,7 +27,7 @@ export const BaseComboboxSearch = ({
       autoFocus
       value={searchValue}
       onValueChange={setSearchValue}
-      placeholder={placeholder}
+      placeholder={resolvedPlaceholder}
       className={cn(searchInputVariants({ size }), className)}
     />
   );

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Columns3, Pin, PinOff, RotateCcw, Search, X } from 'lucide-react';
+import { useLocale } from '@/i18n';
 import {
   Popover,
   PopoverContent,
@@ -43,6 +44,7 @@ export function RawColumnManagerPopover({
   onResetDefaultColumns,
   onClearNonPinned,
 }: RawColumnManagerPopoverProps) {
+  const { locale, t, tf } = useLocale();
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
 
@@ -54,13 +56,14 @@ export function RawColumnManagerPopover({
     >();
 
     for (const column of availableColumns) {
-      const group = resolveRawColumnGroup(column);
-      const displayLabel = getRawColumnDisplayLabel(column, scope);
-      const fullLabel = getRawColumnFullLabel(column);
+      const group = resolveRawColumnGroup(column, locale);
+      const displayLabel = getRawColumnDisplayLabel(column, scope, locale);
+      const fullLabel = getRawColumnFullLabel(column, locale);
       if (query) {
         const hit =
           displayLabel.toLowerCase().includes(query) ||
           fullLabel.toLowerCase().includes(query) ||
+          (column.label || '').toLowerCase().includes(query) ||
           column.key.toLowerCase().includes(query) ||
           group.label.toLowerCase().includes(query);
         if (!hit) continue;
@@ -74,7 +77,7 @@ export function RawColumnManagerPopover({
       }
     }
     return [...map.values()];
-  }, [availableColumns, keyword, scope]);
+  }, [availableColumns, keyword, locale, scope]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -82,11 +85,11 @@ export function RawColumnManagerPopover({
         <button
           type="button"
           className="raw-wb-action-btn"
-          aria-label="管理显示字段与冻结列"
-          title="显示/隐藏字段、调整左侧冻结列"
+          aria-label={t('管理显示字段与冻结列', 'Manage visible columns & frozen panes')}
+          title={t('显示/隐藏字段、调整左侧冻结列', 'Show/hide columns & adjust frozen panes')}
         >
           <Columns3 size={14} aria-hidden="true" />
-          <span>字段</span>
+          <span>{t('字段', 'Columns')}</span>
           <span className="raw-wb-count-pill">
             {visibleKeySet.size}/{availableColumns.length}
           </span>
@@ -100,9 +103,12 @@ export function RawColumnManagerPopover({
       >
         <div className="raw-wb-popover-head">
           <div className="raw-wb-popover-title">
-            <strong>字段与冻结列</strong>
+            <strong>{t('字段与冻结列', 'Columns & Frozen Panes')}</strong>
             <span>
-              已显 {visibleKeySet.size} · 已冻结 {pinnedLeftKeySet.size}
+              {tf('已显 {visible} · 已冻结 {pinned}', 'Visible {visible} · Frozen {pinned}', {
+                visible: visibleKeySet.size,
+                pinned: pinnedLeftKeySet.size,
+              })}
             </span>
           </div>
           <div className="raw-wb-popover-quick-actions">
@@ -111,23 +117,23 @@ export function RawColumnManagerPopover({
               className="raw-wb-link-btn"
               onClick={onSelectAll}
             >
-              全选
+              {t('全选', 'All')}
             </button>
             <button
               type="button"
               className="raw-wb-link-btn"
               onClick={onResetDefaultColumns}
-              title="恢复当前切面默认字段"
+              title={t('恢复当前切面默认字段', 'Restore default columns for current view')}
             >
               <RotateCcw size={11} aria-hidden="true" />
-              切面默认
+              {t('切面默认', 'View Default')}
             </button>
             <button
               type="button"
               className="raw-wb-link-btn"
               onClick={onClearNonPinned}
             >
-              仅留冻结列
+              {t('仅留冻结列', 'Frozen Only')}
             </button>
           </div>
         </div>
@@ -138,15 +144,15 @@ export function RawColumnManagerPopover({
             type="text"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索中文列名、英文 Key 或分组…"
-            aria-label="搜索字段"
+            placeholder={t('搜索中文列名、英文 Key 或分组…', 'Search column name, key, or group...')}
+            aria-label={t('搜索字段', 'Search columns')}
           />
           {keyword && (
             <button
               type="button"
               className="raw-wb-clear-btn"
               onClick={() => setKeyword('')}
-              aria-label="清空字段搜索"
+              aria-label={t('清空字段搜索', 'Clear column search')}
             >
               <X size={12} aria-hidden="true" />
             </button>
@@ -155,7 +161,7 @@ export function RawColumnManagerPopover({
 
         <div className="raw-wb-columns-scroll">
           {groups.length === 0 ? (
-            <div className="raw-wb-empty-note">未匹配到任何字段</div>
+            <div className="raw-wb-empty-note">{t('未匹配到任何字段', 'No matching columns')}</div>
           ) : (
             groups.map((group) => {
               const groupKeys = group.columns.map((col) => col.key);
@@ -185,7 +191,7 @@ export function RawColumnManagerPopover({
                       className="raw-wb-link-btn"
                       onClick={() => onToggleGroup(groupKeys, !allVisible)}
                     >
-                      {allVisible ? '全隐' : '全选'}
+                      {allVisible ? t('全隐', 'Hide All') : t('全选', 'Show All')}
                     </button>
                   </header>
                   <div className="raw-wb-col-items">
@@ -195,8 +201,9 @@ export function RawColumnManagerPopover({
                       const displayLabel = getRawColumnDisplayLabel(
                         column,
                         scope,
+                        locale,
                       );
-                      const fullLabel = getRawColumnFullLabel(column);
+                      const fullLabel = getRawColumnFullLabel(column, locale);
                       const widthPx =
                         columnWidths[column.key] ??
                         estimatedWidths[column.key] ??
@@ -224,10 +231,10 @@ export function RawColumnManagerPopover({
                             aria-pressed={isPinned}
                             aria-label={
                               isPinned
-                                ? `取消冻结 ${displayLabel}`
-                                : `冻结 ${displayLabel} 到左侧`
+                                ? tf('取消冻结 {label}', 'Unpin {label}', { label: displayLabel })
+                                : tf('冻结 {label} 到左侧', 'Pin {label} left', { label: displayLabel })
                             }
-                            title={isPinned ? '取消左侧冻结' : '冻结到左侧'}
+                            title={isPinned ? t('取消左侧冻结', 'Unpin from left') : t('冻结到左侧', 'Pin to left')}
                             onClick={() => onTogglePin(column.key)}
                           >
                             {isPinned ? (

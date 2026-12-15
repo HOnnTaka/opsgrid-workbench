@@ -19,7 +19,7 @@ import {
   type SortOptionItem,
   type SortOrder,
 } from '@/components/business-ui/SpuFilterPopovers';
-import { num } from '../types';
+import { useLocale } from '@/i18n';
 
 export type RankingsTab = 'risk' | 'tied';
 export type RankingsAlertFilter =
@@ -96,25 +96,26 @@ export const RankingsToolbar = memo(function RankingsToolbar({
   activeFilterCount,
   onReset,
 }: RankingsToolbarProps) {
+  const { t, tf, nf } = useLocale();
   const currentFiltered = activeTab === 'risk' ? riskFilteredCount : tiedFilteredCount;
   const currentTotal = activeTab === 'risk' ? riskTotalCount : tiedTotalCount;
 
   return (
     <div className="rankings-sticky-controls">
       <div className="rankings-tabs-header">
-        <Tabs.List className="rankings-tabs-list" aria-label="SKU 排行分类">
+        <Tabs.List className="rankings-tabs-list" aria-label={t('SKU 排行分类', 'SKU Ranking Categories')}>
           <Tabs.Trigger value="risk" className="rankings-tab-trigger">
-            <span>断货预警 &amp; 紧急补单</span>
+            <span>{t('断货预警 & 紧急补单', 'Stockout Risk & Urgent Reorder')}</span>
             <span className="rankings-tab-count font-mono">
-              {num(riskFilteredCount)}
-              {riskFilteredCount !== riskTotalCount ? `/${num(riskTotalCount)}` : ''}
+              {nf(riskFilteredCount)}
+              {riskFilteredCount !== riskTotalCount ? `/${nf(riskTotalCount)}` : ''}
             </span>
           </Tabs.Trigger>
           <Tabs.Trigger value="tied" className="rankings-tab-trigger">
-            <span>沉淀资金滞销 SKU</span>
+            <span>{t('沉淀资金滞销 SKU', 'Capital-Tied Slow SKUs')}</span>
             <span className="rankings-tab-count font-mono">
-              {num(tiedFilteredCount)}
-              {tiedFilteredCount !== tiedTotalCount ? `/${num(tiedTotalCount)}` : ''}
+              {nf(tiedFilteredCount)}
+              {tiedFilteredCount !== tiedTotalCount ? `/${nf(tiedTotalCount)}` : ''}
             </span>
           </Tabs.Trigger>
         </Tabs.List>
@@ -122,11 +123,12 @@ export const RankingsToolbar = memo(function RankingsToolbar({
         <div className="rankings-toolbar-summary font-mono">
           {currentFiltered !== currentTotal ? (
             <span>
-              筛选命中 <strong>{num(currentFiltered)}</strong> / {num(currentTotal)} 个 SKU
+              {t('筛选命中', 'Matched')} <strong>{nf(currentFiltered)}</strong> / {nf(currentTotal)}{' '}
+              {t('个 SKU', 'SKUs')}
             </span>
           ) : (
             <span>
-              共 <strong>{num(currentTotal)}</strong> 个 SKU
+              {t('共', 'Total')} <strong>{nf(currentTotal)}</strong> {t('个 SKU', 'SKUs')}
             </span>
           )}
         </div>
@@ -142,11 +144,13 @@ export const RankingsToolbar = memo(function RankingsToolbar({
               <input
                 type="text"
                 className="rankings-search-input"
-                aria-label="搜索 SKU、款号、颜色或品类"
+                aria-label={t('搜索 SKU、款号、颜色或品类', 'Search SKU, style, color or category')}
                 placeholder={
                   batchTokens.length > 0
-                    ? `已批量筛选 ${batchTokens.length} 项（点击右侧编辑）`
-                    : '搜索 SKU / 款号 / 颜色 / 品类...'
+                    ? tf('已批量筛选 {count} 项（点击右侧编辑）', 'Batch filtered {count} items (click right to edit)', {
+                        count: batchTokens.length,
+                      })
+                    : t('搜索 SKU / 款号 / 颜色 / 品类...', 'Search SKU / Style / Color / Category...')
                 }
                 value={keyword}
                 onChange={(event) => onKeywordChange(event.target.value)}
@@ -165,8 +169,8 @@ export const RankingsToolbar = memo(function RankingsToolbar({
                       onBatchChange({ text: '', tokens: [], mode: batchMode });
                     }
                   }}
-                  aria-label="清空搜索"
-                  title="清空搜索"
+                  aria-label={t('清空搜索', 'Clear search')}
+                  title={t('清空搜索', 'Clear search')}
                 >
                   <X size={11} />
                 </button>
@@ -175,7 +179,7 @@ export const RankingsToolbar = memo(function RankingsToolbar({
                 tokens={batchTokens}
                 mode={batchMode}
                 singleKeyword={keyword}
-                title="批量粘贴 SKU / 款号筛选"
+                title={t('批量粘贴 SKU / 款号筛选', 'Batch Paste SKU / Style Filter')}
                 onChange={onBatchChange}
               />
             </div>
@@ -195,8 +199,8 @@ export const RankingsToolbar = memo(function RankingsToolbar({
 
             {activeTab === 'risk' && (
               <SimpleSelectFilterPopover
-                label="预警:"
-                title="预警分类筛选"
+                label={t('预警:', 'Alert:')}
+                title={t('预警分类筛选', 'Alert Category Filter')}
                 value={alertFilter}
                 options={alertOptions}
                 icon={<AlertTriangle size={12} />}
@@ -208,7 +212,7 @@ export const RankingsToolbar = memo(function RankingsToolbar({
               value={sortKey}
               sortOrder={sortOrder}
               options={sortOptions}
-              title="排行排序方式"
+              title={t('排行排序方式', 'Sort By')}
               onChange={(val) => onSortKeyChange(val as RankingsSortKey)}
               onSortOrderChange={onSortOrderChange}
             />
@@ -224,7 +228,7 @@ export const RankingsToolbar = memo(function RankingsToolbar({
               onClick={onReset}
             >
               <RotateCcw size={13} aria-hidden="true" />
-              <span>重置</span>
+              <span>{t('重置', 'Reset')}</span>
               {activeFilterCount > 0 && (
                 <span className="rankings-reset-badge font-mono">{activeFilterCount}</span>
               )}

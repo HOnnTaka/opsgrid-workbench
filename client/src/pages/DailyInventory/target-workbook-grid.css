@@ -127,8 +127,8 @@
   position: fixed;
   z-index: 1300;
   min-width: 148px;
-  max-width: min(260px, calc(100vw - 12px));
-  max-height: calc(100dvh - 12px);
+  max-width: min(260px, calc(var(--app-vw) - 12px));
+  max-height: calc(var(--app-dvh) - 12px);
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 8px);

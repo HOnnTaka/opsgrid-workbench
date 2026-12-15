@@ -320,7 +320,7 @@
   justify-content: space-between;
   gap: 20px;
   min-width: 460px;
-  max-width: calc(100vw - 48px);
+  max-width: calc(var(--app-vw) - 48px);
   padding: 8px 12px 8px 16px;
   background: color-mix(in srgb, var(--card) 94%, transparent);
   backdrop-filter: blur(16px);
@@ -404,8 +404,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-vh);
+  height: var(--app-dvh);
   z-index: 1001;
   background: transparent;
   backdrop-filter: none;
@@ -438,13 +438,13 @@
 /* 配置维护页侧边栏统一形态：满高（覆盖顶栏）+ 同宽 */
 .aw-drawer-overlay--full {
   top: 0;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--app-vh);
+  height: var(--app-dvh);
   z-index: 1001;
 }
 
 .aw-drawer-panel--diff {
-  width: min(720px, 94vw);
+  width: min(720px, calc(var(--app-vw) * 0.94));
   max-width: 720px;
   min-height: 0;
   overflow: hidden;
@@ -567,8 +567,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  height: calc(100vh - 48px);
-  height: calc(100dvh - 48px);
+  height: calc(var(--app-vh) - 48px);
+  height: calc(var(--app-dvh) - 48px);
   z-index: 2000;
   background: transparent;
   backdrop-filter: none;
@@ -579,7 +579,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: min(580px, calc(100vw - 28px));
+  width: min(580px, calc(var(--app-vw) - 28px));
   height: 100%;
   background: transparent;
   border: 0;
@@ -611,7 +611,7 @@
 }
 
 /* 平板与手机端解除返单比例页固定高度锁死，避免分栏或明细卡被截断无法滚动 */
-@media (max-width: 1023px) {
+@media (max-width: 860px) {
   .allocation-config-page,
   .allocation-config-content {
     height: auto;

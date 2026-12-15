@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { toast } from 'sonner';
+import { tStatic, tdStatic, useLocale } from '@/i18n';
 import { CountryFilterPopover } from '../../components/business-ui/SpuFilterPopovers';
 import { useInventoryAccess } from '@client/src/hooks/use-inventory-access';
 import type { CountrySizeCurvePreset, DecisionCountryName } from '@shared/daily-inventory-v2';
@@ -276,6 +277,7 @@ const SizeCurveHistoryRowCard: React.FC<{
   onToggleExpand,
   onRestoreClick,
 }) => {
+  const { t, tf, td } = useLocale();
   const versionText =
     typeof row.previousVersion === 'number' &&
     typeof row.version === 'number' &&
@@ -287,34 +289,36 @@ const SizeCurveHistoryRowCard: React.FC<{
   const ratioEntries = row.ratios
     ? Object.entries(row.ratios).sort(([a], [b]) => compareReplenishmentSizesAsc(a, b))
     : [];
-  const actor = parseActorIdentity(row.actorId, '系统');
+  const actor = parseActorIdentity(row.actorId, t('系统', 'System'));
+  const actionDisplay =
+    row.actionLabel === '设为默认' ? t('设为默认', 'Set Default') : td(row.actionLabel);
 
   return (
     <div className="flex flex-col gap-1.5 border border-border/70 rounded-sm px-2.5 py-2 text-[11px] bg-background">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-sm border text-[10px] font-medium ${historyActionBadgeClass(row.actionType)}`}>
-            {row.actionLabel}
+            {actionDisplay}
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-sm border text-[10px] ${historySourceBadgeClass(row.source)}`}>
-            {row.sourceLabel}
+            {td(row.sourceLabel)}
           </span>
           <span className="font-mono font-semibold text-foreground">{versionText}</span>
           {row.isActive !== null && (
             <span className="text-[10px] px-1 rounded-sm bg-muted text-muted-foreground">
-              {row.isActive ? '启用' : '停用'}
+              {row.isActive ? t('启用', 'Enabled') : t('停用', 'Disabled')}
             </span>
           )}
           {showTemplateHeader && (
-            <span className="font-medium text-foreground truncate max-w-[200px]" title={row.templateName}>
-              {row.templateName}
+            <span className="font-medium text-foreground truncate max-w-[200px]" title={td(row.templateName)}>
+              {td(row.templateName)}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
             <Clock className="w-2.5 h-2.5" />
-            {row.createdAt ? formatAuditTimestamp(row.createdAt) : '初始基准'}
+            {row.createdAt ? formatAuditTimestamp(row.createdAt) : t('初始基准', 'Initial Baseline')}
           </span>
           {canRestoreAction && row.canRestore && onRestoreClick && (
             <Button
@@ -325,14 +329,14 @@ const SizeCurveHistoryRowCard: React.FC<{
               disabled={isBusy}
               onClick={onRestoreClick}
             >
-              回退到此版本
+              {t('回退到此版本', 'Rollback to Version')}
             </Button>
           )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5" title={row.actorId || '系统'}>
+        <span className="inline-flex items-center gap-1.5" title={row.actorId || t('系统', 'System')}>
           <ApprovalUserAvatar
             userId={actor.userId}
             userName={actor.userName}
@@ -347,23 +351,23 @@ const SizeCurveHistoryRowCard: React.FC<{
           />
           {actor.tag && (
             <Badge variant="outline" className="text-[10px] h-4 px-1 font-normal">
-              {actor.tag}
+              {td(actor.tag)}
             </Badge>
           )}
         </span>
         {row.remark && (
-          <span className="text-foreground/85 truncate max-w-[360px]" title={row.remark}>
-            备注：{row.remark}
+          <span className="text-foreground/85 truncate max-w-[360px]" title={td(row.remark)}>
+            {tf('备注：{remark}', 'Note: {remark}', { remark: td(row.remark) })}
           </span>
         )}
       </div>
 
       {row.statusChange && (
         <div className="flex items-center gap-1.5 text-[10.5px] px-2 py-1 rounded-sm bg-muted/40 border border-border/50 w-fit">
-          <span className="text-muted-foreground">状态流转：</span>
-          <span className="text-muted-foreground">{row.statusChange.from ? '启用' : '停用'}</span>
+          <span className="text-muted-foreground">{t('状态流转：', 'Status: ')}</span>
+          <span className="text-muted-foreground">{row.statusChange.from ? t('启用', 'Enabled') : t('停用', 'Disabled')}</span>
           <ArrowRight className="w-3 h-3 text-muted-foreground" />
-          <span className="font-semibold text-foreground">{row.statusChange.to ? '启用' : '停用'}</span>
+          <span className="font-semibold text-foreground">{row.statusChange.to ? t('启用', 'Enabled') : t('停用', 'Disabled')}</span>
         </div>
       )}
 
@@ -371,14 +375,15 @@ const SizeCurveHistoryRowCard: React.FC<{
         <div className="flex flex-wrap items-center gap-1">
           {row.ratioDiffs.map((diff) => {
             const oldStr = diff.oldRatio === null ? '-' : `${formatCurvePercent(diff.oldRatio * 100)}%`;
-            const newStr = diff.newRatio === null ? '已删' : `${formatCurvePercent(diff.newRatio * 100)}%`;
+            const newStr = diff.newRatio === null ? t('已删', 'Removed') : `${formatCurvePercent(diff.newRatio * 100)}%`;
             const deltaStr = `${diff.deltaPp >= 0 ? '+' : ''}${formatCurvePercent(diff.deltaPp)}pp`;
+            const sizeLabel = diff.size === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: diff.size });
             return (
               <span
                 key={diff.size}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-muted/40 border border-border/60 font-mono text-[10px]"
               >
-                <span className="font-semibold text-foreground">{diff.size}码</span>
+                <span className="font-semibold text-foreground">{sizeLabel}</span>
                 <span className="text-muted-foreground">{oldStr}</span>
                 <ArrowRight className="w-2.5 h-2.5 text-muted-foreground" />
                 <span className="text-foreground">{newStr}</span>
@@ -399,13 +404,13 @@ const SizeCurveHistoryRowCard: React.FC<{
             className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline w-fit cursor-pointer"
           >
             {isExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-            {isExpanded ? '收起完整比例快照' : `查看当时完整比例 (${ratioEntries.length}码)`}
+            {isExpanded ? t('收起完整比例快照', 'Collapse Full Snapshot') : tf('查看当时完整比例 ({count}码)', 'View Full Snapshot ({count} sizes)', { count: ratioEntries.length })}
           </button>
           {isExpanded && (
             <div className="flex flex-wrap items-center gap-1 p-1.5 rounded-sm bg-muted/30 border border-border/50">
               {ratioEntries.map(([sz, r]) => (
                 <span key={sz} className="px-1.5 py-0.5 rounded-sm bg-background border border-border/60 font-mono text-[10px]">
-                  {sz.replace(/码$/, '')}码: <strong>{formatCurvePercent(Number(r) * 100)}%</strong>
+                  {sz === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: sz.replace(/码$/, '') })}: <strong>{formatCurvePercent(Number(r) * 100)}%</strong>
                 </span>
               ))}
             </div>
@@ -417,17 +422,23 @@ const SizeCurveHistoryRowCard: React.FC<{
 };
 
 export function renderSmoothedEmptyReason(refOutput: SmoothedSizeCurveReferenceOutput | null): string {
-  if (!refOutput) return '7 日平滑参考加载中或暂未返回数据，可继续手动维护。';
+  if (!refOutput) return tStatic('7 日平滑参考加载中或暂未返回数据，可继续手动维护。', '7D smoothed reference is loading or unavailable; manual editing remains available.');
   if (refOutput.status === 'table_not_ready') {
-    return refOutput.message || '尺码曲线每日原始归档表尚未就绪，暂展示现行模板。';
+    return refOutput.message
+      ? tdStatic(refOutput.message)
+      : tStatic('尺码曲线每日原始归档表尚未就绪，暂展示现行模板。', 'Daily size-curve archive table is not ready yet; showing active templates.');
   }
   if (refOutput.status === 'degraded') {
-    return refOutput.message || '7 日平滑参考暂不可用，不影响当前模板维护。';
+    return refOutput.message
+      ? tdStatic(refOutput.message)
+      : tStatic('7 日平滑参考暂不可用，不影响当前模板维护。', '7D smoothed reference unavailable; template editing is unaffected.');
   }
   if (refOutput.status === 'empty') {
-    return refOutput.message || '暂无 7 日平滑归档数据（需先累计每日快照归档）。';
+    return refOutput.message
+      ? tdStatic(refOutput.message)
+      : tStatic('暂无 7 日平滑归档数据（需先累计每日快照归档）。', 'No 7D smoothed archive data yet (requires daily snapshot accumulation).');
   }
-  return '当前条件暂无对应的 7 日平滑参考项。';
+  return tStatic('当前条件暂无对应的 7 日平滑参考项。', 'No matching 7D smoothed reference for current criteria.');
 }
 
 export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
@@ -437,6 +448,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
   onApplyCurveToSpu,
   currentTemplateId,
 }) => {
+  const { t, tf, td, tc } = useLocale();
   const [activeCountry, setActiveCountry] = useState<DecisionCountryName>(selectedCountry);
   const [curves, setCurves] = useState<CountrySizeCurvePreset[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -581,7 +593,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       }
       setCurves([]);
       setLoadState('error');
-      setLoadError((err as Error).message || '尺码曲线加载失败');
+      const errMsg = (err as Error).message;
+      setLoadError(errMsg ? tdStatic(errMsg) : tStatic('尺码曲线加载失败', 'Failed to load size curves'));
       return [];
     }
   }, []);
@@ -601,7 +614,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       if (reqId !== allHistoryReqIdRef.current || country !== activeCountryRef.current) {
         return;
       }
-      setAllHistoryError((err as Error).message || '全部历史流水读取失败');
+      const errMsg = (err as Error).message;
+      setAllHistoryError(errMsg ? tdStatic(errMsg) : tStatic('全部历史流水读取失败', 'Failed to load full history'));
     } finally {
       if (reqId === allHistoryReqIdRef.current && country === activeCountryRef.current) {
         setAllHistoryLoading(false);
@@ -652,12 +666,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
   // 新建自定义曲线（统一走码段模板同步表契约）
   const handleCreateNew = useCallback(() => {
     if (!isAdmin) {
-      toast.error('仅管理员具备新建或修改尺码曲线模板的权限');
+      toast.error(t('仅管理员具备新建或修改尺码曲线模板的权限', 'Only admins can create or modify size curve templates'));
       return;
     }
     const newCurve: CountrySizeCurvePreset = {
       id: `custom-curve-${Date.now()}`,
-      name: `自定义 ${activeCountry} 尺码曲线`,
+      name: tf('自定义 {country} 尺码曲线', 'Custom {country} Size Curve', { country: tc(activeCountry) }),
       country: activeCountry,
       category: '女鞋',
       sizeSegment: '35-40',
@@ -669,12 +683,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
     };
     setEditingRemark('');
     setEditingCurve(newCurve);
-  }, [activeCountry, isAdmin]);
+  }, [activeCountry, isAdmin, t, tf, tc]);
 
   // 开始编辑已有曲线；运营提交审批，管理员直接保存。
   const handleStartEdit = useCallback((curve: CountrySizeCurvePreset) => {
     if (!canSubmit) {
-      toast.error('当前账号权限不足，无法提交尺码模板变更');
+      toast.error(t('当前账号权限不足，无法提交尺码模板变更', 'Insufficient permissions to submit size curve changes'));
       return;
     }
     const pctRatios = toPercentRatios(curve.ratios);
@@ -684,7 +698,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       ...curve,
       ratios: pctRatios,
     });
-  }, [canSubmit]);
+  }, [canSubmit, t]);
 
   // 仅将 7 日平滑参考比例载入编辑草稿与输入缓冲，严禁自动保存或绕过审批链路
   const handleLoadSmoothedToDraft = useCallback(
@@ -696,9 +710,9 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       );
       setEditingCurve(nextCurve);
       setSizeInputDrafts(nextInputDrafts);
-      toast.info('已将 7 日平滑参考比例载入草稿，请核对后提交');
+      toast.info(t('已将 7 日平滑参考比例载入草稿，请核对后提交', 'Loaded 7D smoothed reference into draft. Review before submitting.'));
     },
-    [editingCurve],
+    [editingCurve, t],
   );
 
   // 动态添加尺码
@@ -709,7 +723,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
     const num = parseFloat(raw.replace(/[^\d.]/g, ''));
     const sName = Number.isFinite(num) && num > 0 ? String(num) : raw.replace(/码$/, '');
     if (editingCurve.ratios[sName] !== undefined || editingCurve.ratios[`${sName}码`] !== undefined) {
-      toast.error(`尺码【${sName}】已存在`);
+      toast.error(tf('尺码【{size}】已存在', 'Size [{size}] already exists', { size: sName }));
       return;
     }
     const nextRatios = {
@@ -726,14 +740,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       ...(isAutoCustomSegment ? { sizeSegment: deriveSizeSegmentFromRatios(nextRatios, editingCurve.sizeSegment) } : {}),
     });
     setNewSizeName('');
-  }, [editingCurve, newSizeName]);
+  }, [editingCurve, newSizeName, tf]);
 
   // 删除单个尺码
   const handleRemoveSize = useCallback((sz: string) => {
     if (!editingCurve) return;
     const keys = Object.keys(editingCurve.ratios);
     if (keys.length <= 1) {
-      toast.error('尺码曲线至少需要保留 1 个有效尺码');
+      toast.error(t('尺码曲线至少需要保留 1 个有效尺码', 'Size curve must retain at least 1 active size'));
       return;
     }
     const next = { ...editingCurve.ratios };
@@ -747,7 +761,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       ratios: next,
       ...(isAutoCustomSegment ? { sizeSegment: deriveSizeSegmentFromRatios(next, editingCurve.sizeSegment) } : {}),
     });
-  }, [editingCurve]);
+  }, [editingCurve, t]);
 
   // 一键配平到 100%（采用万分比最大余数法均匀消差，避免尾差集中到最后一码；并清空输入草稿缓冲）
   const handleAutoBalance = useCallback(() => {
@@ -782,8 +796,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       ...editingCurve,
       ratios: nextRatios,
     });
-    toast.success('已自动按比例配平为 100%');
-  }, [editingCurve]);
+    toast.success(t('已自动按比例配平为 100%', 'Auto-balanced proportionally to 100%'));
+  }, [editingCurve, t]);
 
   const handleOpenHistory = useCallback(async (curve: CountrySizeCurvePreset) => {
     const reqId = ++curveHistoryReqIdRef.current;
@@ -812,7 +826,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
       ) {
         return;
       }
-      setHistoryError((err as Error).message || '历史版本读取失败');
+      const errMsg = (err as Error).message;
+      setHistoryError(errMsg ? tdStatic(errMsg) : tStatic('历史版本读取失败', 'Failed to load version history'));
     } finally {
       if (
         reqId === curveHistoryReqIdRef.current &&
@@ -828,12 +843,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
   const handleSaveEditing = useCallback(async () => {
     if (!editingCurve) return;
     if (!canSubmit) {
-      toast.error('当前账号权限不足，无法提交尺码模板变更');
+      toast.error(t('当前账号权限不足，无法提交尺码模板变更', 'Insufficient permissions to submit size curve changes'));
       return;
     }
     const sumPct = Object.values(editingCurve.ratios).reduce((acc, v) => acc + (Number(v) || 0), 0);
     if (Math.abs(sumPct - 100) > 0.01) {
-      toast.error(`尺码比例之和当前为 ${formatCurvePercent(sumPct)}%，必须配平为 100% 才能保存`);
+      toast.error(tf('尺码比例之和当前为 {pct}%，必须配平为 100% 才能保存', 'Size ratios sum to {pct}%; must equal 100% to save', { pct: formatCurvePercent(sumPct) }));
       return;
     }
     // 保存时不改变尺码键名，只把百分比换算回 0~1，避免键名重写引入重复尺码
@@ -855,12 +870,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
     setPendingAction('save');
     try {
       const receipt = await saveCustomSizeCurve(finalCurve, remarkText);
-      if (receipt.mode === 'collecting') throw new Error('变更仍在收集，尚未提交审批');
+      if (receipt.mode === 'collecting') throw new Error(t('变更仍在收集，尚未提交审批', 'Changes are still collecting and not yet submitted for approval'));
       setEditingCurve(null);
       setEditingRemark('');
       setSizeInputDrafts({});
       if (receipt.mode === 'pending') {
-        toast.info('已提交尺码模板变更审批，审批通过后生效');
+        toast.info(t('已提交尺码模板变更审批，审批通过后生效', 'Submitted size curve change for approval; takes effect once approved'));
         return;
       }
       if (activeCountryRef.current === targetCountry) {
@@ -877,19 +892,19 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
           void loadAllHistory(targetCountry);
         }
       }
-      toast.success(MAINTENANCE_SAVED_MESSAGE);
+      toast.success(td(MAINTENANCE_SAVED_MESSAGE));
     } catch (err) {
-      toast.error('提交失败，草稿已保留：' + (err as Error).message);
+      toast.error(tf('提交失败，草稿已保留：{msg}', 'Submit failed (draft preserved): {msg}', { msg: td((err as Error).message) }));
     } finally {
       setPendingAction(null);
     }
-  }, [editingCurve, editingRemark, canSubmit, activeCountry, reload, handleOpenHistory, allHistoryOpen, loadAllHistory]);
+  }, [editingCurve, editingRemark, canSubmit, activeCountry, reload, handleOpenHistory, allHistoryOpen, loadAllHistory, t, tf, td]);
 
   // 删除自定义模板
   const handleDelete = useCallback(async (curve: CountrySizeCurvePreset, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAdmin) {
-      toast.error('仅管理员具备删除模板权限');
+      toast.error(t('仅管理员具备删除模板权限', 'Only admins can delete templates'));
       return;
     }
     const targetCountry = activeCountry;
@@ -909,19 +924,19 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
           void loadAllHistory(targetCountry);
         }
       }
-      toast.info(canApplyDirectly ? MAINTENANCE_SAVED_MESSAGE : '已提交删除尺码模板的变更');
+      toast.info(canApplyDirectly ? td(MAINTENANCE_SAVED_MESSAGE) : t('已提交删除尺码模板的变更', 'Submitted request to delete size curve template'));
     } catch (err) {
-      toast.error('删除失败：' + (err as Error).message);
+      toast.error(tf('删除失败：{msg}', 'Delete failed: {msg}', { msg: td((err as Error).message) }));
     } finally {
       setPendingAction(null);
     }
-  }, [activeCountry, isAdmin, canApplyDirectly, reload, allHistoryOpen, loadAllHistory]);
+  }, [activeCountry, isAdmin, canApplyDirectly, reload, allHistoryOpen, loadAllHistory, t, tf, td]);
 
   // 设为默认基准
   const handleSetDefault = useCallback(async (curve: CountrySizeCurvePreset, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!canSubmit) {
-      toast.error('当前账号权限不足，无法变更默认基准');
+      toast.error(t('当前账号权限不足，无法变更默认基准', 'Insufficient permissions to change default baseline'));
       return;
     }
     const targetCountry = activeCountry;
@@ -932,16 +947,16 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
         await reload(targetCountry, true);
       }
       if (canApplyDirectly) {
-        toast.success(`已将【${curve.name}】设为 ${curve.category} 默认基准`);
+        toast.success(tf('已将【{name}】设为 {category} 默认基准', 'Set [{name}] as default baseline for {category}', { name: td(curve.name), category: td(curve.category) }));
       } else {
-        toast.info('已提交设为默认基准的审批申请');
+        toast.info(t('已提交设为默认基准的审批申请', 'Submitted approval request to set default baseline'));
       }
     } catch (err) {
-      toast.error('设为默认基准失败：' + (err as Error).message);
+      toast.error(tf('设为默认基准失败：{msg}', 'Failed to set default baseline: {msg}', { msg: td((err as Error).message) }));
     } finally {
       setPendingAction(null);
     }
-  }, [activeCountry, canSubmit, canApplyDirectly, reload]);
+  }, [activeCountry, canSubmit, canApplyDirectly, reload, t, tf, td]);
 
   // 确认后执行的重置 / 启停 / 回退
   const handleConfirmPendingAction = useCallback(async () => {
@@ -953,18 +968,18 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
     try {
       if (confirmAction.type === 'reset') {
         await resetOfficialSizeCurve(curve, remarkText);
-        toast.info(canApplyDirectly ? MAINTENANCE_SAVED_MESSAGE : '已提交重置模板审批，保存后待下一次定时快照用于计算');
+        toast.info(canApplyDirectly ? td(MAINTENANCE_SAVED_MESSAGE) : t('已提交重置模板审批，保存后待下一次定时快照用于计算', 'Submitted template reset for approval; takes effect on next snapshot update'));
       } else if (confirmAction.type === 'toggle') {
         await setSizeCurveActive(curve, confirmAction.isActive, remarkText);
-        toast.info(canApplyDirectly ? MAINTENANCE_SAVED_MESSAGE : confirmAction.isActive ? '已提交启用该码段模板的变更' : '已提交停用该码段模板的变更');
+        toast.info(canApplyDirectly ? td(MAINTENANCE_SAVED_MESSAGE) : confirmAction.isActive ? t('已提交启用该码段模板的变更', 'Submitted request to enable template') : t('已提交停用该码段模板的变更', 'Submitted request to disable template'));
       } else {
         const versionParam =
           typeof confirmAction.version === 'number' && Number.isFinite(confirmAction.version) && confirmAction.version > 0
             ? confirmAction.version
             : undefined;
         await restoreSizeCurveVersion(curve, versionParam, remarkText, confirmAction.auditId ?? undefined);
-        const label = versionParam ? `v${versionParam}` : '历史快照';
-        toast.info(canApplyDirectly ? MAINTENANCE_SAVED_MESSAGE : `已提交回退到 ${label} 的审批，保存后待下一次定时快照用于计算`);
+        const label = versionParam ? `v${versionParam}` : t('历史快照', 'historical snapshot');
+        toast.info(canApplyDirectly ? td(MAINTENANCE_SAVED_MESSAGE) : tf('已提交回退到 {label} 的审批，保存后待下一次定时快照用于计算', 'Submitted rollback to {label} for approval; takes effect on next snapshot update', { label }));
       }
       setConfirmAction(null);
       setActionRemark('');
@@ -983,11 +998,11 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
         }
       }
     } catch (err) {
-      toast.error('提交失败：' + (err as Error).message);
+      toast.error(tf('提交失败：{msg}', 'Submit failed: {msg}', { msg: td((err as Error).message) }));
     } finally {
       setPendingAction(null);
     }
-  }, [confirmAction, pendingAction, actionRemark, canApplyDirectly, activeCountry, reload, handleOpenHistory, allHistoryOpen, loadAllHistory]);
+  }, [confirmAction, pendingAction, actionRemark, canApplyDirectly, activeCountry, reload, handleOpenHistory, allHistoryOpen, loadAllHistory, t, tf, td]);
 
   const editingSumPct = useMemo(() => {
     if (!editingCurve) return 0;
@@ -1028,26 +1043,26 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
           <div className="flex items-center gap-2 min-w-0">
             <Layers className="w-4 h-4 text-primary shrink-0" />
             <h2 id="size-curve-drawer-title" className="text-sm font-semibold text-foreground m-0 shrink-0">
-              标准尺码曲线模板库
+              {t('标准尺码曲线模板库', 'Standard Size Curve Templates')}
             </h2>
             <span className="text-[11px] text-muted-foreground font-mono truncate">
-              {activeCountry} · {curves.length} 个模板
+              {tf('{country} · {count} 个模板', '{country} · {count} templates', { country: tc(activeCountry), count: curves.length })}
             </span>
             {!canApplyDirectly && (
               <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0">
                 {!canSubmit && <Lock aria-hidden="true" className="w-2.5 h-2.5" />}
-                {access.loading ? '核验权限中' : canSubmit ? '可提审' : '只读'}
+                {access.loading ? t('核验权限中', 'Checking access') : canSubmit ? t('可提审', 'Can Submit') : t('只读', 'Read-only')}
               </span>
             )}
             <UniversalLink
               to="https://example.invalid/opsgrid/sources/size-curves"
               target="_blank"
               rel="noopener noreferrer"
-              title="打开在线多维表格【标准尺码曲线】底座数据表"
+              title={t('打开在线多维表格【标准尺码曲线】底座数据表', 'Open online base table [Standard Size Curves]')}
               className="ml-auto shrink-0 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary transition-colors"
             >
               <ExternalLink className="w-3 h-3" />
-              底座表
+              {t('底座表', 'Base Sheet')}
             </UniversalLink>
           </div>
           <Button
@@ -1057,7 +1072,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
               e.stopPropagation();
               handleClose();
             }}
-            aria-label="关闭抽屉"
+            aria-label={t('关闭抽屉', 'Close drawer')}
             className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
           >
             <X className="w-4 h-4" />
@@ -1072,7 +1087,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="搜索模板名称或尺码段..."
+              placeholder={t('搜索模板名称或尺码段...', 'Search template name or size range...')}
               className="w-full h-8 text-xs pl-8 pr-7 bg-background border border-border rounded-sm focus:outline-none focus:ring-1 focus:ring-primary"
             />
             {searchTerm && (
@@ -1084,8 +1099,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   e.stopPropagation();
                 }}
                 onClick={() => setSearchTerm('')}
-                aria-label="清空搜索"
-                title="清空搜索"
+                aria-label={t('清空搜索', 'Clear search')}
+                title={t('清空搜索', 'Clear search')}
               >
                 <X size={12} />
               </button>
@@ -1096,8 +1111,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
             value={activeCountry}
             options={ALLOCATION_COUNTRIES.map((c) => ({ key: c, label: c }))}
             onChange={(val) => setActiveCountry(val as DecisionCountryName)}
-            label="国家:"
-            title="销售国家切换"
+            label={t('国家:', 'Site:')}
+            title={t('销售国家切换', 'Switch Sales Market')}
             allKey=""
             showIcon={false}
           />
@@ -1107,10 +1122,10 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
             variant={allHistoryOpen ? 'default' : 'outline'}
             onClick={() => setAllHistoryOpen((prev) => !prev)}
             className="h-8 text-xs px-2.5 gap-1 rounded-[var(--radius-sm,6px)] font-medium shrink-0"
-            title="查看当前国家尺码曲线的全部修改、启停与多维表同步流水"
+            title={t('查看当前国家尺码曲线的全部修改、启停与多维表同步流水', 'View all size curve edits, status changes & sheet sync logs')}
           >
             <History className="w-3.5 h-3.5" />
-            全部历史
+            {t('全部历史', 'All History')}
           </Button>
 
           {isAdmin && canSubmit && (
@@ -1121,7 +1136,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
               className="h-8 text-xs px-2.5 gap-1 text-primary hover:text-primary hover:bg-primary/10 border-primary/40 rounded-[var(--radius-sm,6px)] font-medium shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              新建曲线
+              {t('新建曲线', 'New Curve')}
             </Button>
           )}
         </div>
@@ -1143,7 +1158,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                 <div
                   role="dialog"
                   aria-modal="true"
-                  aria-label="编辑尺码模板"
+                  aria-label={t('编辑尺码模板', 'Edit size curve template')}
                   onClick={(e) => e.stopPropagation()}
                   className="glass-modal-panel w-[min(680px,94vw)] max-h-[88vh] overflow-y-auto p-0 border border-border/80 rounded-xl bg-card text-foreground flex flex-col shadow-2xl"
                 >
@@ -1155,14 +1170,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-foreground tracking-tight">
-                      编辑尺码曲线模板
+                      {t('编辑尺码曲线模板', 'Edit Size Curve Template')}
                     </div>
                     <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
-                      <span>{editingCurve.country}</span>
+                      <span>{tc(editingCurve.country)}</span>
                       <span>•</span>
-                      <span>{editingCurve.category}</span>
+                      <span>{td(editingCurve.category)}</span>
                       <span>•</span>
-                      <span className="font-mono text-primary font-medium">{editingCurve.name}</span>
+                      <span className="font-mono text-primary font-medium">{td(editingCurve.name)}</span>
                     </div>
                   </div>
                 </div>
@@ -1180,16 +1195,16 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                 {/* 模板基本属性卡片 */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-muted/30 border border-border/50 rounded-lg">
                   <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">模板名称</label>
+                    <label className="text-[11px] font-medium text-foreground block mb-1">{t('模板名称', 'Template Name')}</label>
                     <Input
                       value={editingCurve.name}
                       onChange={(e) => setEditingCurve({ ...editingCurve, name: e.target.value })}
                       className="h-8 text-xs bg-background"
-                      placeholder="输入模板名称，如：印度尼西亚 女鞋 35-41"
+                      placeholder={t('输入模板名称，如：印度尼西亚 女鞋 35-41', "Enter name, e.g., Indonesia Women's 35-41")}
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">品类属性</label>
+                    <label className="text-[11px] font-medium text-foreground block mb-1">{t('品类属性', 'Category')}</label>
                     <Select
                       value={editingCurve.category}
                       onValueChange={(value) => setEditingCurve({ ...editingCurve, category: value as CountrySizeCurvePreset['category'] })}
@@ -1198,20 +1213,20 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="frosted-popover">
-                        <SelectItem value="女鞋">女鞋</SelectItem>
-                        <SelectItem value="男鞋">男鞋</SelectItem>
-                        <SelectItem value="童鞋">童鞋</SelectItem>
-                        <SelectItem value="通用">通用</SelectItem>
+                        <SelectItem value="女鞋">{td('女鞋')}</SelectItem>
+                        <SelectItem value="男鞋">{td('男鞋')}</SelectItem>
+                        <SelectItem value="童鞋">{td('童鞋')}</SelectItem>
+                        <SelectItem value="通用">{td('通用')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-foreground block mb-1">尺码段</label>
+                    <label className="text-[11px] font-medium text-foreground block mb-1">{t('尺码段', 'Size Range')}</label>
                     <Input
                       value={editingCurve.sizeSegment || ''}
                       onChange={(e) => setEditingCurve({ ...editingCurve, sizeSegment: e.target.value })}
                       className="h-8 text-xs bg-background font-mono"
-                      placeholder="如 35-41"
+                      placeholder={t('如 35-41', 'e.g. 35-41')}
                     />
                   </div>
                 </div>
@@ -1230,9 +1245,9 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                         <span className="flex items-center gap-1 font-medium text-foreground">
                           <BarChart3 className="w-3.5 h-3.5 text-primary" />
-                          实时曲线分布预览
+                          {t('实时曲线分布预览', 'Live Curve Preview')}
                         </span>
-                        <span className="text-[10px]">柱高依比例自适应联动</span>
+                        <span className="text-[10px]">{t('柱高依比例自适应联动', 'Bar heights scale with ratios')}</span>
                       </div>
                       <div className="flex items-end justify-between gap-1.5 h-20 pt-2 px-2 border-b border-border/30">
                         {sortedEntries.map(([sz, val]) => {
@@ -1272,11 +1287,11 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                         <BarChart3 className="w-3.5 h-3.5 text-primary shrink-0" />
-                        V10 7 日平滑参考
+                        {t('V10 7 日平滑参考', 'V10 7D Smoothed Reference')}
                       </span>
                       {editingMatchedSmoothed && (
                         <span className="px-1.5 py-0.5 rounded-sm text-[10.5px] font-mono bg-primary/10 text-primary font-medium">
-                          {editingMatchedSmoothed.sourceLabel}
+                          {td(editingMatchedSmoothed.sourceLabel)}
                         </span>
                       )}
                     </div>
@@ -1289,7 +1304,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                         className="h-[30px] min-h-[30px] text-xs px-3 gap-1.5 rounded-[var(--radius-sm,6px)] border-primary/40 text-primary hover:bg-primary/10 shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        载入 7 日参考到草稿
+                        {t('载入 7 日参考到草稿', 'Load 7D Ref to Draft')}
                       </Button>
                     )}
                   </div>
@@ -1297,19 +1312,21 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   {smoothedLoading && !smoothedRef ? (
                     <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                      <span>正在读取近 7 日平滑参考数据…</span>
+                      <span>{t('正在读取近 7 日平滑参考数据…', 'Loading 7D smoothed reference…')}</span>
                     </div>
                   ) : editingMatchedSmoothed && editingSmoothedDiff ? (
                     <>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground font-mono">
-                        <span>参与 {editingMatchedSmoothed.participatingDays} 天</span>
-                        <span>样本 {editingMatchedSmoothed.latestSampleSkuCount} SKU</span>
+                        <span>{tf('参与 {days} 天', '{days}d included', { days: editingMatchedSmoothed.participatingDays })}</span>
+                        <span>{tf('样本 {count} SKU', 'Sample {count} SKUs', { count: editingMatchedSmoothed.latestSampleSkuCount })}</span>
                         <span>
                           {editingSmoothedDiff.maxDeviation && editingSmoothedDiff.maxDeviation.absDiffPct > 0.01
-                            ? `最大偏移：${editingSmoothedDiff.maxDeviation.size}码 (${
-                                editingSmoothedDiff.maxDeviation.diffPct >= 0 ? '+' : ''
-                              }${formatCurvePercent(editingSmoothedDiff.maxDeviation.diffPct)}%)`
-                            : '当前草稿与 7 日平滑一致'}
+                            ? tf('最大偏移：{size} ({sign}{diff}%)', 'Max offset: {size} ({sign}{diff}%)', {
+                              size: editingSmoothedDiff.maxDeviation.size === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: editingSmoothedDiff.maxDeviation.size }),
+                              sign: editingSmoothedDiff.maxDeviation.diffPct >= 0 ? '+' : '',
+                              diff: formatCurvePercent(editingSmoothedDiff.maxDeviation.diffPct),
+                            })
+                            : t('当前草稿与 7 日平滑一致', 'Draft matches 7D smoothed curve')}
                         </span>
                       </div>
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
@@ -1327,11 +1344,11 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               }`}
                             >
                               <div className="flex items-center justify-between text-foreground font-semibold">
-                                <span>{dev.size}码</span>
+                                <span>{dev.size === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: dev.size })}</span>
                                 <span className="text-primary">{formatCurvePercent(dev.smoothedPct)}%</span>
                               </div>
                               <div className="text-[10px] text-muted-foreground flex items-center justify-between">
-                                <span>草稿 {formatCurvePercent(dev.draftPct)}%</span>
+                                <span>{tf('草稿 {pct}%', 'Draft {pct}%', { pct: formatCurvePercent(dev.draftPct) })}</span>
                                 <span>
                                   {dev.diffPct >= 0 ? '+' : ''}
                                   {formatCurvePercent(dev.diffPct)}%
@@ -1366,12 +1383,15 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     )}
                     <div className="text-xs">
                       <span className="font-semibold">
-                        当前合计: {formatCurvePercent(editingSumPct)}%
+                        {tf('当前合计: {pct}%', 'Current Total: {pct}%', { pct: formatCurvePercent(editingSumPct) })}
                       </span>
                       <span className="ml-2 font-mono text-[11px] opacity-80">
                         {isEditingBalanced
-                          ? '(完全配平 100%)'
-                          : `(偏差 ${100 - editingSumPct > 0 ? '少 ' : '多 '}${formatCurvePercent(Math.abs(100 - editingSumPct))}%)`}
+                          ? t('(完全配平 100%)', '(Balanced 100%)')
+                          : tf('(偏差 {dir} {diff}%)', '(Diff {dir} {diff}%)', {
+                            dir: 100 - editingSumPct > 0 ? t('少', '-') : t('多', '+'),
+                            diff: formatCurvePercent(Math.abs(100 - editingSumPct)),
+                          })}
                       </span>
                     </div>
                   </div>
@@ -1388,15 +1408,15 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    一键配平到100%
+                    {t('一键配平到100%', 'Balance to 100%')}
                   </Button>
                 </div>
 
                 {/* 尺码比例输入网格 (按自然尺码升序卡片化) */}
                 <div className="flex flex-col gap-2">
                   <div className="text-xs font-medium text-foreground flex items-center justify-between">
-                    <span>尺码比例列表 (百分比 %)</span>
-                    <span className="text-[11px] text-muted-foreground font-normal">支持步进微调与直接输入</span>
+                    <span>{t('尺码比例列表 (百分比 %)', 'Size Ratio List (%)')}</span>
+                    <span className="text-[11px] text-muted-foreground font-normal">{t('支持步进微调与直接输入', 'Step or type ratios')}</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -1416,13 +1436,13 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                           >
                             <div className="flex items-center justify-between">
                               <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-primary/10 text-primary">
-                                {sz.replace(/码$/, '')}码
+                                {sz === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: sz.replace(/码$/, '') })}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleRemoveSize(sz)}
                                 className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                title={`删除 ${sz}`}
+                                title={tf('删除 {sz}', 'Remove {sz}', { sz: sz === '均码' ? t('均码', 'One Size') : td(sz) })}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -1447,7 +1467,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                                   });
                                 }}
                                 className="w-5 h-7 rounded border border-border text-muted-foreground hover:bg-muted flex items-center justify-center text-[10px] shrink-0"
-                                title="减少 0.5%"
+                                title={t('减少 0.5%', 'Decrease 0.5%')}
                               >
                                 <Minus className="w-2.5 h-2.5" />
                               </button>
@@ -1501,7 +1521,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                                   });
                                 }}
                                 className="w-5 h-7 rounded border border-border text-muted-foreground hover:bg-muted flex items-center justify-center text-[10px] shrink-0"
-                                title="增加 0.5%"
+                                title={t('增加 0.5%', 'Increase 0.5%')}
                               >
                                 <Plus className="w-2.5 h-2.5" />
                               </button>
@@ -1515,8 +1535,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                 {/* 增加尺码与快捷加码 */}
                 <div className="p-3 bg-muted/20 border border-border/40 rounded-lg flex flex-col gap-2">
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>添加其他尺码</span>
-                    <span>点击快捷添加常见尺码</span>
+                    <span>{t('添加其他尺码', 'Add Other Size')}</span>
+                    <span>{t('点击快捷添加常见尺码', 'Quick-add common sizes')}</span>
                   </div>
 
                   {/* 快捷推荐常用码 */}
@@ -1535,7 +1555,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                             className="h-6 px-2 rounded border border-dashed border-border/80 hover:border-primary/60 hover:bg-primary/5 text-[11px] font-mono text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                           >
                             <Plus className="w-2.5 h-2.5" />
-                            {sz}码
+                            {tf('{sz}码', 'Size {sz}', { sz })}
                           </button>
                         ))}
                       </div>
@@ -1544,7 +1564,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
 
                   <div className="flex items-center gap-2 mt-0.5">
                     <Input
-                      placeholder="输入任意自定义尺码，如: 42 或 42码"
+                      placeholder={t('输入任意自定义尺码，如: 42 或 42码', 'Enter custom size, e.g. 42')}
                       value={newSizeName}
                       onChange={(e) => setNewSizeName(e.target.value)}
                       className="h-8 text-xs max-w-[240px] bg-background"
@@ -1560,7 +1580,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                       className="h-8 text-xs px-3 gap-1"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      添加尺码
+                      {t('添加尺码', 'Add Size')}
                     </Button>
                   </div>
                 </div>
@@ -1572,12 +1592,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   <Input
                     value={editingRemark}
                     onChange={(e) => setEditingRemark(e.target.value)}
-                    placeholder="变更原因或备注（可选）..."
+                    placeholder={t('变更原因或备注（可选）...', 'Change reason or note (optional)...')}
                     className="h-7 text-xs bg-background max-w-[260px]"
                   />
                   {!isEditingBalanced && (
                     <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium shrink-0">
-                      提示: 比例和需配平为 100% 才能保存
+                      {t('提示: 比例和需配平为 100% 才能保存', 'Note: Total must equal 100% to save')}
                     </span>
                   )}
                 </div>
@@ -1589,7 +1609,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     disabled={pendingAction === 'save'}
                     className="h-8 text-xs px-3"
                   >
-                    取消
+                    {t('取消', 'Cancel')}
                   </Button>
                   <Button
                     size="sm"
@@ -1600,12 +1620,12 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     {pendingAction === 'save' ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        {canApplyDirectly ? '保存中…' : '提交中…'}
+                        {canApplyDirectly ? t('保存中…', 'Saving…') : t('提交中…', 'Submitting…')}
                       </>
                     ) : (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        {canApplyDirectly ? '保存模板' : '提交审批'}
+                        {canApplyDirectly ? t('保存模板', 'Save Template') : t('提交审批', 'Submit Approval')}
                       </>
                     )}
                   </Button>
@@ -1621,14 +1641,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
             {loadState === 'loading' && curves.length === 0 && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground p-3 border border-border rounded-sm bg-muted/20">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-                正在加载服务端尺码曲线…
+                {t('正在加载服务端尺码曲线…', 'Loading server size curves…')}
               </div>
             )}
             {loadState === 'error' && (
               <div className="flex items-center justify-between gap-2 text-xs p-3 border border-destructive/40 rounded-sm bg-destructive/5">
                 <span className="text-destructive flex items-center gap-1.5 min-w-0">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">曲线加载失败：{loadError}</span>
+                  <span className="truncate">{tf('曲线加载失败：{err}', 'Failed to load curves: {err}', { err: loadError ? td(loadError) : '' })}</span>
                 </span>
                 <Button
                   variant="outline"
@@ -1636,13 +1656,13 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   className="h-7 text-xs shrink-0"
                   onClick={() => void reload(activeCountry, true)}
                 >
-                  重试
+                  {t('重试', 'Retry')}
                 </Button>
               </div>
             )}
             {loadState === 'ready' && curves.length === 0 && (
               <div className="text-xs text-muted-foreground p-3 border border-border rounded-sm bg-muted/20">
-                该国家暂无尺码曲线模板，请由管理员新增或等待权威源导入。
+                {t('该国家暂无尺码曲线模板，请由管理员新增或等待权威源导入。', 'No size curve templates for this site yet. Ask an admin to create or import them.')}
               </div>
             )}
 
@@ -1658,9 +1678,9 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
             {smoothedRef?.status === 'ready' && smoothedRef.sourceLabel && (
               <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground px-3 py-1.5 border border-border/60 rounded-sm bg-muted/20 font-mono">
                 <span className="text-foreground font-medium">
-                  V10 平滑参考：{smoothedRef.sourceLabel}
+                  {tf('V10 平滑参考：{label}', 'V10 Smoothed Ref: {label}', { label: td(smoothedRef.sourceLabel) })}
                 </span>
-                <span>近 {smoothedRef.participatingDays} 天归档</span>
+                <span>{tf('近 {days} 天归档', '{days}D archive', { days: smoothedRef.participatingDays })}</span>
               </div>
             )}
 
@@ -1672,17 +1692,21 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <History className="w-3.5 h-3.5 text-primary" />
-                    <span>{activeCountry} · 全部修改与启停历史</span>
+                    <span>{tf('{country} · 全部修改与启停历史', '{country} · All Edit & Status History', { country: tc(activeCountry) })}</span>
                     <span className="text-[10.5px] font-mono text-muted-foreground font-normal">
-                      (已加载 {allHistoryRows.length} / 共 {Math.max(allHistoryTotal, allHistoryRows.length)} 条，筛选命中 {filterHistoryEntries(allHistoryRows, allHistoryFilter).length} 条)
+                      {tf('(已加载 {loaded} / 共 {total} 条，筛选命中 {matched} 条)', '(Loaded {loaded} / {total}, {matched} matched)', {
+                        loaded: allHistoryRows.length,
+                        total: Math.max(allHistoryTotal, allHistoryRows.length),
+                        matched: filterHistoryEntries(allHistoryRows, allHistoryFilter).length,
+                      })}
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
                     {([
-                      ['all', '全部'],
-                      ['ratio', '比例修改'],
-                      ['status', '启停变更'],
-                      ['bitable_sync', '多维表同步'],
+                      ['all', t('全部', 'All')],
+                      ['ratio', t('比例修改', 'Ratios')],
+                      ['status', t('启停变更', 'Status')],
+                      ['bitable_sync', t('多维表同步', 'Sheet Sync')],
                     ] as const).map(([key, label]) => (
                       <button
                         key={key}
@@ -1704,7 +1728,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                       onClick={() => void loadAllHistory(activeCountry)}
                       disabled={allHistoryLoading}
                       className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                      title="刷新历史流水"
+                      title={t('刷新历史流水', 'Refresh history')}
                     >
                       <RefreshCw className={`w-3 h-3 ${allHistoryLoading ? 'animate-spin' : ''}`} />
                     </Button>
@@ -1712,7 +1736,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                       type="button"
                       onClick={() => setAllHistoryOpen(false)}
                       className="text-muted-foreground hover:text-foreground p-0.5"
-                      aria-label="收起全部历史"
+                      aria-label={t('收起全部历史', 'Close all history')}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1721,14 +1745,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                 {allHistoryLoading && allHistoryRows.length === 0 && (
                   <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 py-2">
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    正在读取全量修改与同步历史…
+                    {t('正在读取全量修改与同步历史…', 'Loading full edit & sync history…')}
                   </div>
                 )}
                 {allHistoryError && (
-                  <span className="text-[11px] text-destructive">历史读取失败：{allHistoryError}</span>
+                  <span className="text-[11px] text-destructive">{tf('历史读取失败：{err}', 'Failed to load history: {err}', { err: td(allHistoryError) })}</span>
                 )}
                 {!allHistoryLoading && !allHistoryError && filterHistoryEntries(allHistoryRows, allHistoryFilter).length === 0 && (
-                  <span className="text-[11px] text-muted-foreground py-1">当前筛选条件下暂无变更记录。</span>
+                  <span className="text-[11px] text-muted-foreground py-1">{t('当前筛选条件下暂无变更记录。', 'No history entries match current filter.')}</span>
                 )}
                 <div className="flex flex-col gap-1.5 max-h-[340px] overflow-y-auto pr-0.5">
                   {filterHistoryEntries(allHistoryRows, allHistoryFilter).map((row) => (
@@ -1757,7 +1781,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                         onClick={() => setAllHistoryLimit((prev) => prev + 120)}
                         className="h-7 text-[11px] px-3"
                       >
-                        加载更多历史（还有 {allHistoryTotal - allHistoryRows.length} 条）
+                        {tf('加载更多历史（还有 {count} 条）', 'Load more ({count} remaining)', { count: allHistoryTotal - allHistoryRows.length })}
                       </Button>
                     </div>
                   )}
@@ -1800,29 +1824,29 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                   <div className="flex items-start justify-between gap-2 text-xs">
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-semibold text-foreground text-xs truncate">{curve.name}</span>
+                        <span className="font-semibold text-foreground text-xs truncate">{td(curve.name)}</span>
                         {isCurrentHit && (
                           <span className="shrink-0 inline-flex items-center text-[10px] leading-4 px-1.5 rounded-sm bg-primary text-primary-foreground font-medium">
-                            当前命中
+                            {t('当前命中', 'Matched')}
                           </span>
                         )}
                         {curve.isActive === false && (
                           <span className="shrink-0 text-[10px] leading-4 px-1.5 rounded-sm border border-border text-muted-foreground">
-                            已停用
+                            {t('已停用', 'Disabled')}
                           </span>
                         )}
                         {isOfficialModified && (
                           <span className="shrink-0 inline-flex items-center gap-0.5 text-[10px] leading-4 px-1.5 rounded-sm border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
                             <AlertCircle className="w-2.5 h-2.5" />
-                            已调整
+                            {t('已调整', 'Modified')}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono truncate">
                         {curve.sizeSegment && <span>{curve.sizeSegment}</span>}
-                        <span>{curve.kind === 'segment' ? '码段模板' : curve.isOfficial817 ? '尺码模板' : '自定义'}</span>
+                        <span>{curve.kind === 'segment' ? t('码段模板', 'Segment Template') : curve.isOfficial817 ? t('尺码模板', 'Size Template') : t('自定义', 'Custom')}</span>
                         <span className="opacity-40">/</span>
-                        <span>{curve.category}</span>
+                        <span>{td(curve.category)}</span>
                         {typeof curve.sourceRevision === 'number' && (
                           <>
                             <span className="opacity-40">/</span>
@@ -1840,13 +1864,13 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                           size="sm"
                           onClick={() => {
                             onApplyCurveToSpu(curve);
-                            toast.success(`已选择【${curve.name}】尺码曲线`);
+                            toast.success(tf('已选择【{name}】尺码曲线', 'Selected [{name}] size curve', { name: td(curve.name) }));
                           }}
                           className="h-6 text-[11px] px-2 text-primary hover:text-primary hover:bg-primary/10 gap-1"
-                          title="套用到当前款"
+                          title={t('套用到当前款', 'Apply to current style')}
                         >
                           <Sparkles className="w-3 h-3" />
-                          套用
+                          {t('套用', 'Apply')}
                         </Button>
                       )}
                       <Button
@@ -1865,7 +1889,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                           }
                         }}
                         className={`h-6 w-6 hover:bg-muted ${historyCurve?.id === curve.id ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground'}`}
-                        title="查看修改、启停与多维表同步历史"
+                        title={t('查看修改、启停与多维表同步历史', 'View edit, status, and sheet sync history')}
                       >
                         <History className="w-3 h-3" />
                       </Button>
@@ -1877,8 +1901,8 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                             size="icon"
                             onClick={() => handleStartEdit(curve)}
                             className="h-6 w-6 text-muted-foreground hover:text-primary hover:bg-muted"
-                            aria-label={`修改模板：${curve.name}`}
-                            title={canApplyDirectly ? '修改模板' : '编辑并提交审批'}
+                            aria-label={tf('修改模板：{name}', 'Edit template: {name}', { name: td(curve.name) })}
+                            title={canApplyDirectly ? t('修改模板', 'Edit template') : t('编辑并提交审批', 'Edit & submit for approval')}
                           >
                             <Sliders aria-hidden="true" className="w-3 h-3" />
                           </Button>
@@ -1892,7 +1916,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               }}
                               disabled={pendingAction !== null}
                               className="h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-muted"
-                              title={curve.isActive === false ? '启用该码段模板' : '停用该码段模板'}
+                              title={curve.isActive === false ? t('启用该码段模板', 'Enable template') : t('停用该码段模板', 'Disable template')}
                             >
                               {curve.isActive === false ? (
                                 <CheckCircle2 className="w-3 h-3" />
@@ -1907,7 +1931,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               size="icon"
                               onClick={() => {
                                 if (!isOfficialModified) {
-                                  toast.info('当前模板未作修改，无需重置');
+                                  toast.info(t('当前模板未作修改，无需重置', 'Template is unmodified; no reset needed'));
                                   return;
                                 }
                                 setActionRemark('');
@@ -1915,7 +1939,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               }}
                               disabled={pendingAction !== null || !isOfficialModified}
                               className="h-6 w-6 text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10 disabled:opacity-30"
-                              title={isOfficialModified ? '重置为初始标准模板比例' : '当前模板未修改，无需重置'}
+                              title={isOfficialModified ? t('重置为初始标准模板比例', 'Reset to initial baseline ratios') : t('当前模板未修改，无需重置', 'Unmodified; no reset needed')}
                             >
                               <RotateCcw className="w-3 h-3" />
                             </Button>
@@ -1927,7 +1951,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               onClick={(e) => void handleDelete(curve, e)}
                               disabled={pendingAction !== null}
                               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                              title="删除自定义模板"
+                              title={t('删除自定义模板', 'Delete custom template')}
                             >
                               <Trash2 className="w-3 h-3" />
                             </Button>
@@ -1948,9 +1972,9 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                     return (
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-muted-foreground">柱高 = 占总份额（满格 100%）</span>
+                          <span className="text-muted-foreground">{t('柱高 = 占总份额（满格 100%）', 'Bar height = share of total (100% scale)')}</span>
                           <span className={`font-mono ${isBalanced ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}`}>
-                            合计 {formatCurvePercent(total * 100)}%{isBalanced ? '' : ' · 未配平'}
+                            {tf('合计 {pct}%', 'Total {pct}%', { pct: formatCurvePercent(total * 100) })}{isBalanced ? '' : t(' · 未配平', ' · Unbalanced')}
                           </span>
                         </div>
                         <div className="flex items-end gap-1.5 px-1 pb-1 border-b border-border/70">
@@ -1960,7 +1984,11 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               <div
                                 key={size}
                                 className="flex-1 flex flex-col items-center gap-1 group cursor-default min-w-0"
-                                title={`${size.replace('码', '')}码：占 ${formatCurvePercent(share * 100)}%（原始比例 ${formatCurvePercent((Number(ratio) || 0) * 100)}%）`}
+                                title={tf('{sz}码：占 {share}%（原始比例 {raw}%）', 'Size {sz}: {share}% share (raw {raw}%)', {
+                                  sz: size.replace('码', ''),
+                                  share: formatCurvePercent(share * 100),
+                                  raw: formatCurvePercent((Number(ratio) || 0) * 100),
+                                })}
                               >
                                 <span className="text-[10px] font-mono text-muted-foreground group-hover:text-foreground transition-colors">
                                   {formatCurvePercent(share * 100)}%
@@ -1983,13 +2011,15 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                           <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-sm bg-muted/30 border border-border/50 text-[10.5px] font-mono text-muted-foreground">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <span className="text-primary font-medium">
-                                {matchedSmoothed.sourceLabel}
+                                {td(matchedSmoothed.sourceLabel)}
                               </span>
-                              <span>参与 {matchedSmoothed.participatingDays} 天</span>
-                              <span>样本 {matchedSmoothed.latestSampleSkuCount} SKU</span>
+                              <span>{tf('参与 {days} 天', '{days}d included', { days: matchedSmoothed.participatingDays })}</span>
+                              <span>{tf('样本 {count} SKU', 'Sample {count} SKUs', { count: matchedSmoothed.latestSampleSkuCount })}</span>
                               {matchedSmoothed.maxDeviation && (
                                 <span>
-                                  最大偏移 {matchedSmoothed.maxDeviation.size}码{' '}
+                                  {tf('最大偏移 {size} ', 'Max offset {size} ', {
+                                    size: matchedSmoothed.maxDeviation.size === '均码' ? t('均码', 'One Size') : tf('{sz}码', 'Size {sz}', { sz: matchedSmoothed.maxDeviation.size }),
+                                  })}
                                   {matchedSmoothed.maxDeviation.diffPct >= 0 ? '+' : ''}
                                   {formatCurvePercent(matchedSmoothed.maxDeviation.diffPct)}%
                                 </span>
@@ -2003,7 +2033,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                                 onClick={() => handleStartEdit(curve)}
                                 className="h-[22px] min-h-[22px] px-2 text-[10.5px] rounded-[var(--radius-sm,4px)] shrink-0"
                               >
-                                编辑载入参考
+                                {t('编辑载入参考', 'Edit & Load Ref')}
                               </Button>
                             )}
                           </div>
@@ -2017,14 +2047,17 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                       <div className="flex flex-col gap-2 p-2.5 border border-amber-500/40 rounded-sm bg-amber-500/10 text-[11px]">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-amber-700 dark:text-amber-300 font-medium">
-                            {confirmAction.type === 'reset' && `确认将【${confirmAction.curve.name}】重置为初始标准模板比例？`}
-                            {confirmAction.type === 'toggle' && `确认${confirmAction.isActive ? '启用' : '停用'}【${confirmAction.curve.name}】？`}
+                            {confirmAction.type === 'reset' && tf('确认将【{name}】重置为初始标准模板比例？', 'Reset [{name}] to initial baseline ratios?', { name: td(confirmAction.curve.name) })}
+                            {confirmAction.type === 'toggle' && (confirmAction.isActive
+                              ? tf('确认启用【{name}】？', 'Enable [{name}]?', { name: td(confirmAction.curve.name) })
+                              : tf('确认停用【{name}】？', 'Disable [{name}]?', { name: td(confirmAction.curve.name) }))}
                             {confirmAction.type === 'restore' &&
-                              `确认将【${confirmAction.curve.name}】回退到 ${
-                                typeof confirmAction.version === 'number' && confirmAction.version > 0
+                              tf('确认将【{name}】回退到 {ver} 快照（同时恢复比例与启停状态）？', 'Rollback [{name}] to {ver} snapshot (restores ratios & status)?', {
+                                name: td(confirmAction.curve.name),
+                                ver: typeof confirmAction.version === 'number' && confirmAction.version > 0
                                   ? `v${confirmAction.version}`
-                                  : '该条历史'
-                              } 快照（同时恢复比例与启停状态）？`}
+                                  : t('该条历史', 'this historical'),
+                              })}
                           </span>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <Button
@@ -2037,7 +2070,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                                 setActionRemark('');
                               }}
                             >
-                              取消
+                              {t('取消', 'Cancel')}
                             </Button>
                             <Button
                               size="sm"
@@ -2045,14 +2078,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                               disabled={pendingAction !== null}
                               onClick={() => void handleConfirmPendingAction()}
                             >
-                              {pendingAction === 'confirm' ? '提交中…' : '确认提交'}
+                              {pendingAction === 'confirm' ? t('提交中…', 'Submitting…') : t('确认提交', 'Confirm')}
                             </Button>
                           </div>
                         </div>
                         <Input
                           value={actionRemark}
                           onChange={(e) => setActionRemark(e.target.value)}
-                          placeholder="填写变更备注（可选）..."
+                          placeholder={t('填写变更备注（可选）...', 'Add note (optional)...')}
                           className="h-6 text-[11px] bg-background"
                         />
                       </div>
@@ -2064,13 +2097,13 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
                           <span className="text-primary flex items-center gap-1.5">
                             <History className="w-3.5 h-3.5" />
-                            历史变更记录 · {historyCurve.name}
+                            {tf('历史变更记录 · {name}', 'Change History · {name}', { name: td(historyCurve.name) })}
                           </span>
                           <div className="flex items-center gap-1 font-normal">
                             {([
-                              ['all', '全部'],
-                              ['ratio', '比例修改'],
-                              ['status', '启停变更'],
+                              ['all', t('全部', 'All')],
+                              ['ratio', t('比例修改', 'Ratios')],
+                              ['status', t('启停变更', 'Status')],
                             ] as const).map(([key, label]) => (
                               <button
                                 key={key}
@@ -2096,7 +2129,7 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                                 setHistoryLoading(false);
                               }}
                               className="text-muted-foreground hover:text-foreground p-0.5 ml-1"
-                              aria-label="关闭历史版本"
+                              aria-label={t('关闭历史版本', 'Close history')}
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -2105,14 +2138,14 @@ export const SizeCurveDrawer: React.FC<SizeCurveDrawerProps> = memo(({
                         {historyLoading && (
                           <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                             <Loader2 className="w-3 h-3 animate-spin" />
-                            正在读取修改、启停与多维表同步历史…
+                            {t('正在读取修改、启停与多维表同步历史…', 'Loading edit, status & sheet sync history…')}
                           </span>
                         )}
                         {historyError && (
-                          <span className="text-[11px] text-destructive">历史版本读取失败：{historyError}</span>
+                          <span className="text-[11px] text-destructive">{tf('历史版本读取失败：{err}', 'Failed to load history: {err}', { err: td(historyError) })}</span>
                         )}
                         {!historyLoading && !historyError && filterHistoryEntries(historyRows, historyFilter).length === 0 && (
-                          <span className="text-[11px] text-muted-foreground">暂无符合条件的变更历史记录。</span>
+                          <span className="text-[11px] text-muted-foreground">{t('暂无符合条件的变更历史记录。', 'No matching history records.')}</span>
                         )}
                         {filterHistoryEntries(historyRows, historyFilter).map((row) => {
                           const hasValidRestoreTarget =

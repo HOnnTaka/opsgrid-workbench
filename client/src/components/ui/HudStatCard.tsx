@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { num } from '../../pages/DailyInventory/types';
+import { useLocale } from '@/i18n';
 
 /**
  * 平滑无刷新数字动画
@@ -82,7 +83,7 @@ export interface HudStatCardProps {
 export const HudStatCard: React.FC<HudStatCardProps> = ({
   label,
   value,
-  unit = '件',
+  unit,
   decimals = 0,
   prefix = '',
   cardType = 'asset',
@@ -91,6 +92,8 @@ export const HudStatCard: React.FC<HudStatCardProps> = ({
   onClick,
   className = '',
 }) => {
+  const { td, t } = useLocale();
+  const displayUnit = unit === undefined ? t('件', 'pcs') : td(unit);
   return (
     <div
       className={`kpi-card kpi-card--${cardType} ${onClick ? 'is-clickable' : ''} ${className}`}
@@ -104,7 +107,7 @@ export const HudStatCard: React.FC<HudStatCardProps> = ({
       </div>
       <div className="kpi-value">
         <AnimatedNumber value={value} decimals={decimals} prefix={prefix} />
-        {unit && <small>{unit}</small>}
+        {displayUnit && <small>{displayUnit}</small>}
       </div>
       <div className="kpi-meta">
         {metaText && <span>{metaText}</span>}

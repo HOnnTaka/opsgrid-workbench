@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { SlidersHorizontal, X, RotateCcw, Check, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { useLocale } from '@/i18n';
 import type { ColorReviewRuleConfig } from './allocation-config-service';
 import { DEFAULT_COLOR_RATIO_DIVERGENCE_THRESHOLDS } from '@shared/daily-inventory-semantics';
 
@@ -19,6 +20,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
   rule,
   onSave,
 }) => {
+  const { t, tf } = useLocale();
   const [fewColorsThreshold, setFewColorsThreshold] = useState<number>(
     rule.thresholdFewColors ?? DEFAULT_COLOR_RATIO_DIVERGENCE_THRESHOLDS.thresholdFewColors,
   );
@@ -40,19 +42,19 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
   const handleReset = useCallback(() => {
     setFewColorsThreshold(DEFAULT_COLOR_RATIO_DIVERGENCE_THRESHOLDS.thresholdFewColors);
     setManyColorsThreshold(DEFAULT_COLOR_RATIO_DIVERGENCE_THRESHOLDS.thresholdManyColors);
-    toast.info('已恢复默认阈值（≤3色 10%，>3色 5%），点击保存后生效');
-  }, []);
+    toast.info(t('已恢复默认阈值（≤3色 10%，>3色 5%），点击保存后生效', 'Default thresholds restored (<=3 colors 10%, >3 colors 5%). Click Save to apply.'));
+  }, [t]);
 
   const handleSave = useCallback(() => {
     const few = Number(fewColorsThreshold);
     const many = Number(manyColorsThreshold);
 
     if (!Number.isFinite(few) || few < 1 || few > 100) {
-      toast.error('单款3色内偏离阈值必须在 1% 至 100% 之间');
+      toast.error(t('单款3色内偏离阈值必须在 1% 至 100% 之间', 'Divergence threshold for <=3 colors must be between 1% and 100%'));
       return;
     }
     if (!Number.isFinite(many) || many < 1 || many > 100) {
-      toast.error('单款3色以上偏离阈值必须在 1% 至 100% 之间');
+      toast.error(t('单款3色以上偏离阈值必须在 1% 至 100% 之间', 'Divergence threshold for >3 colors must be between 1% and 100%'));
       return;
     }
 
@@ -60,9 +62,9 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
       thresholdFewColors: few,
       thresholdManyColors: many,
     });
-    toast.success(`偏离阈值已保存生效：≤3色 ${few}%，>3色 ${many}%`);
+    toast.success(tf('偏离阈值已保存生效：≤3色 {few}%，>3色 {many}%', 'Divergence thresholds saved: <=3 colors {few}%, >3 colors {many}%', { few, many }));
     onClose();
-  }, [fewColorsThreshold, manyColorsThreshold, onSave, onClose]);
+  }, [fewColorsThreshold, manyColorsThreshold, onSave, onClose, t, tf]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -88,10 +90,10 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
             </div>
             <div>
               <h3 id="threshold-dialog-title" className="text-base font-semibold leading-tight">
-                30d 比例偏差告警阈值设置
+                {t('30d 比例偏差告警阈值设置', '30D Ratio Divergence Alert Thresholds')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                根据单款颜色数量动态匹配告警偏离阈值
+                {t('根据单款颜色数量动态匹配告警偏离阈值', 'Dynamically match alert thresholds by color count per style')}
               </p>
             </div>
           </div>
@@ -99,7 +101,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
             type="button"
             onClick={onClose}
             className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            aria-label="关闭弹窗"
+            aria-label={t('关闭弹窗', 'Close dialog')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -110,14 +112,14 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
           <div className="rounded-lg border border-border bg-muted/10 p-3.5 space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="few-colors-threshold" className="text-sm font-medium text-foreground">
-                单款 3 色及以内（≤3色）偏离阈值
+                {t('单款 3 色及以内（≤3色）偏离阈值', 'Styles with <= 3 Colors Threshold')}
               </label>
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                默认 10%
+                {t('默认 10%', 'Default 10%')}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              适用于颜色数 ≤ 3 的款式，当颜色 30d 比例偏差绝对值达到此阈值时预警。
+              {t('适用于颜色数 ≤ 3 的款式，当颜色 30d 比例偏差绝对值达到此阈值时预警。', 'Applies to styles with <= 3 colors; alerts when |30D ratio divergence| reaches this threshold.')}
             </p>
             <div className="flex items-center gap-2 pt-1">
               <div className="relative flex-1">
@@ -136,7 +138,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
                 </span>
               </div>
               <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
-                (即 ±{(fewColorsThreshold || 0).toFixed(1)}pp)
+                {tf('(即 ±{val}pp)', '(i.e. ±{val}pp)', { val: (fewColorsThreshold || 0).toFixed(1) })}
               </span>
             </div>
           </div>
@@ -144,14 +146,14 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
           <div className="rounded-lg border border-border bg-muted/10 p-3.5 space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="many-colors-threshold" className="text-sm font-medium text-foreground">
-                单款 3 色以上（&gt;3色）偏离阈值
+                {t('单款 3 色以上（>3色）偏离阈值', 'Styles with > 3 Colors Threshold')}
               </label>
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                默认 5%
+                {t('默认 5%', 'Default 5%')}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              适用于多颜色款式（4色及以上），当颜色 30d 比例偏差绝对值达到此阈值时预警。
+              {t('适用于多颜色款式（4色及以上），当颜色 30d 比例偏差绝对值达到此阈值时预警。', 'Applies to multi-color styles (4+ colors); alerts when |30D ratio divergence| reaches this threshold.')}
             </p>
             <div className="flex items-center gap-2 pt-1">
               <div className="relative flex-1">
@@ -170,7 +172,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
                 </span>
               </div>
               <span className="text-xs text-muted-foreground font-mono whitespace-nowrap">
-                (即 ±{(manyColorsThreshold || 0).toFixed(1)}pp)
+                {tf('(即 ±{val}pp)', '(i.e. ±{val}pp)', { val: (manyColorsThreshold || 0).toFixed(1) })}
               </span>
             </div>
           </div>
@@ -178,12 +180,16 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
           <div className="flex items-start gap-2 p-3 rounded-md bg-primary/5 border border-primary/20 text-xs text-muted-foreground leading-relaxed">
             <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium text-foreground">生效规则与逻辑口径说明：</p>
+              <p className="font-medium text-foreground">{t('生效规则与逻辑口径说明：', 'Calculation & Alert Rules:')}</p>
               <p className="mt-0.5">
-                • 偏离计算：<span className="font-mono text-foreground font-medium">30d 比例偏差 = 当前确认比例 − 30d 销量参考比例</span>。
+                {t('• 偏离计算：', '• Formula: ')}
+                <span className="font-mono text-foreground font-medium">
+                  {t('30d 比例偏差 = 当前确认比例 − 30d 销量参考比例', '30D Ratio Divergence = Confirmed Ratio − 30D Sales Ref Ratio')}
+                </span>
+                .
               </p>
               <p className="mt-0.5">
-                • 预警效果：超出阈值的颜色在“比例偏差”列标红预警，并纳入顶部状态筛选中的“30d偏离款”。
+                {t('• 预警效果：超出阈值的颜色在“比例偏差”列标红预警，并纳入顶部状态筛选中的“30d偏离款”。', '• Alert behavior: Colors exceeding the threshold are highlighted red in "Ratio Divergence" and included in the "30D Divergent" status filter.')}
               </p>
             </div>
           </div>
@@ -199,7 +205,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
             className="text-xs gap-1.5 text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            恢复默认
+            {t('恢复默认', 'Reset Defaults')}
           </Button>
 
           <div className="flex items-center gap-2">
@@ -210,7 +216,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
               onClick={onClose}
               className="text-xs"
             >
-              取消
+              {t('取消', 'Cancel')}
             </Button>
             <Button
               type="button"
@@ -219,7 +225,7 @@ export const ColorRatioThresholdDialog: React.FC<ColorRatioThresholdDialogProps>
               className="text-xs gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
-              保存并生效
+              {t('保存并生效', 'Save & Apply')}
             </Button>
           </div>
         </div>

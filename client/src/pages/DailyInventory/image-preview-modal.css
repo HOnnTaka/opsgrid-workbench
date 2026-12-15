@@ -5,7 +5,7 @@
 .raw-image-modal-toolbar button:hover { background: rgba(255,255,255,.18); }
 .raw-image-modal-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .raw-image-modal-stage:active { cursor: grabbing; }
-.raw-image-modal-stage img { max-width: min(88vw, 1280px); max-height: calc(100vh - 120px); object-fit: contain; transform-origin: center; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; cursor: grab; }
+.raw-image-modal-stage img { max-width: min(calc(var(--app-vw) * 0.88), 1280px); max-height: calc(var(--app-vh) - 120px); object-fit: contain; transform-origin: center; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; cursor: grab; }
 .raw-image-modal-stage img:active { cursor: grabbing; }
 .raw-image-modal-error { display: grid; gap: 8px; place-items: center; padding: 24px; color: rgba(255,255,255,.84); text-align: center; }
 .raw-image-modal-error strong { color: var(--lt-color-white); font-size: 15px; }

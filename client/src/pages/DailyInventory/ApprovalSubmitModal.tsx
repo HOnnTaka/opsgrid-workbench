@@ -1,5 +1,6 @@
 import { X, Send, PlusCircle } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { useLocale } from '@/i18n';
 import type {
   InventoryApprovalField,
   InventoryApprovalWorkflow,
@@ -30,6 +31,7 @@ export default function ApprovalSubmitModal({
   onSubmit,
   submitting,
 }: ApprovalSubmitModalProps) {
+  const { t, tf, td } = useLocale();
   if (!isOpen || !workflow) return null;
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
   if (!portalTarget) return null;
@@ -51,15 +53,19 @@ export default function ApprovalSubmitModal({
               <PlusCircle size={18} />
             </div>
             <div>
-              <strong id="submit-modal-title">发起审批申请</strong>
-              <p>当前流程：{workflow.name}（填写表单字段并提交流转）</p>
+              <strong id="submit-modal-title">{t('发起审批申请', 'New Approval Request')}</strong>
+              <p>
+                {tf('当前流程：{name}（填写表单字段并提交流转）', 'Workflow: {name} (fill out form fields to submit)', {
+                  name: td(workflow.name),
+                })}
+              </p>
             </div>
           </div>
           <button
             type="button"
             className="approval-modal-close"
             onClick={onClose}
-            title="关闭弹窗"
+            title={t('关闭弹窗', 'Close dialog')}
           >
             <X size={16} />
           </button>
@@ -69,75 +75,79 @@ export default function ApprovalSubmitModal({
           <div className="approval-submit-form-container">
             <label className="approval-form-field">
               <span className="approval-form-label">
-                审批单标题 <em>*</em>
+                {t('审批单标题', 'Request Title')} <em>*</em>
               </span>
               <input
                 className="approval-form-input"
                 value={submitTitle}
                 onChange={(e) => setSubmitTitle(e.target.value)}
-                placeholder="例如：AST-101 补货申请"
+                placeholder={t('例如：AST-101 补货申请', 'e.g., AST-101 Replenishment Request')}
               />
             </label>
 
-            {fields.map((field) => (
-              <label className="approval-form-field" key={field.key}>
-                <span className="approval-form-label">
-                  {field.label || field.key}
-                  {field.required && <em> *</em>}
-                </span>
-                {field.type === 'textarea' ? (
-                  <textarea
-                    className="approval-form-textarea"
-                    rows={3}
-                    value={String(submitForm[field.key] ?? '')}
-                    onChange={(e) =>
-                      setSubmitForm((current) => ({
-                        ...current,
-                        [field.key]: e.target.value,
-                      }))
-                    }
-                    placeholder={`请输入${field.label || field.key}`}
-                  />
-                ) : field.type === 'number' ? (
-                  <input
-                    type="number"
-                    className="approval-form-input"
-                    value={String(submitForm[field.key] ?? '')}
-                    onChange={(e) =>
-                      setSubmitForm((current) => ({
-                        ...current,
-                        [field.key]: e.target.value ? Number(e.target.value) : null,
-                      }))
-                    }
-                    placeholder={`请输入${field.label || field.key}`}
-                  />
-                ) : field.type === 'date' ? (
-                  <input
-                    type="date"
-                    className="approval-form-input"
-                    value={String(submitForm[field.key] ?? '')}
-                    onChange={(e) =>
-                      setSubmitForm((current) => ({
-                        ...current,
-                        [field.key]: e.target.value || null,
-                      }))
-                    }
-                  />
-                ) : (
-                  <input
-                    className="approval-form-input"
-                    value={String(submitForm[field.key] ?? '')}
-                    onChange={(e) =>
-                      setSubmitForm((current) => ({
-                        ...current,
-                        [field.key]: e.target.value,
-                      }))
-                    }
-                    placeholder={`请输入${field.label || field.key}`}
-                  />
-                )}
-              </label>
-            ))}
+            {fields.map((field) => {
+              const fieldLabel = td(field.label || field.key);
+              const inputPlaceholder = tf('请输入{label}', 'Enter {label}', { label: fieldLabel });
+              return (
+                <label className="approval-form-field" key={field.key}>
+                  <span className="approval-form-label">
+                    {fieldLabel}
+                    {field.required && <em> *</em>}
+                  </span>
+                  {field.type === 'textarea' ? (
+                    <textarea
+                      className="approval-form-textarea"
+                      rows={3}
+                      value={String(submitForm[field.key] ?? '')}
+                      onChange={(e) =>
+                        setSubmitForm((current) => ({
+                          ...current,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                      placeholder={inputPlaceholder}
+                    />
+                  ) : field.type === 'number' ? (
+                    <input
+                      type="number"
+                      className="approval-form-input"
+                      value={String(submitForm[field.key] ?? '')}
+                      onChange={(e) =>
+                        setSubmitForm((current) => ({
+                          ...current,
+                          [field.key]: e.target.value ? Number(e.target.value) : null,
+                        }))
+                      }
+                      placeholder={inputPlaceholder}
+                    />
+                  ) : field.type === 'date' ? (
+                    <input
+                      type="date"
+                      className="approval-form-input"
+                      value={String(submitForm[field.key] ?? '')}
+                      onChange={(e) =>
+                        setSubmitForm((current) => ({
+                          ...current,
+                          [field.key]: e.target.value || null,
+                        }))
+                      }
+                    />
+                  ) : (
+                    <input
+                      className="approval-form-input"
+                      value={String(submitForm[field.key] ?? '')}
+                      onChange={(e) =>
+                        setSubmitForm((current) => ({
+                          ...current,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                      placeholder={inputPlaceholder}
+                    />
+                  )}
+                </label>
+              );
+            })}
           </div>
         </div>
 
@@ -147,7 +157,7 @@ export default function ApprovalSubmitModal({
             className="hud-btn hud-btn-ghost"
             onClick={onClose}
           >
-            取消
+            {t('取消', 'Cancel')}
           </button>
           <button
             type="button"
@@ -156,7 +166,7 @@ export default function ApprovalSubmitModal({
             onClick={() => void onSubmit()}
           >
             <Send size={14} />
-            {submitting ? '提交中…' : '确认提交审批'}
+            {submitting ? t('提交中…', 'Submitting…') : t('确认提交审批', 'Submit Request')}
           </button>
         </div>
       </div>

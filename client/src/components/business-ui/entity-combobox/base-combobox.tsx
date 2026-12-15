@@ -7,6 +7,7 @@ import { BaseComboboxList } from '@client/src/components/business-ui/entity-comb
 import { BaseComboboxLoading } from '@client/src/components/business-ui/entity-combobox/base-combobox-loading';
 import { BaseComboboxSearch } from '@client/src/components/business-ui/entity-combobox/base-combobox-search';
 import { EntityCombobox } from '@client/src/components/business-ui/entity-combobox/entity-combobox';
+import { useLocale } from '@/i18n';
 import { PopoverWrapper } from '@client/src/components/business-ui/entity-combobox/popover-wrapper';
 import type {
   BaseComboboxProps,
@@ -35,10 +36,10 @@ export function BaseCombobox<
     showSearch = true,
     renderItem,
     renderTag,
-    placeholder = '请选择',
+    placeholder,
     searchPlaceholder = '',
-    emptyText = '没有匹配结果，换个关键词试试吧',
-    loadingText = '加载中...',
+    emptyText,
+    loadingText,
     className,
     classNames = {},
     tagClosable = true,
@@ -71,12 +72,17 @@ export function BaseCombobox<
     children,
   } = props;
 
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择', 'Select...');
+  const resolvedEmptyText = emptyText ?? t('没有匹配结果，换个关键词试试吧', 'No matching results found');
+  const resolvedLoadingText = loadingText ?? t('加载中...', 'Loading...');
+
   // 浮层包装组件的通用 props
   const popoverProps = {
     size,
     triggerType,
     renderTrigger,
-    placeholder,
+    placeholder: resolvedPlaceholder,
     maxTagCount,
     maxTagTextLength,
     tagClosable,
@@ -91,8 +97,8 @@ export function BaseCombobox<
     renderTag,
     getItemValue,
     getOptionDisabled,
-    emptyText,
-    loadingText,
+    emptyText: resolvedEmptyText,
+    loadingText: resolvedLoadingText,
     onFocus,
     onBlur,
     slotProps,

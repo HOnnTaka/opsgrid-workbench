@@ -1,3 +1,4 @@
+import { tStatic } from '@/i18n';
 import { INVENTORY_SCOPE_FIELDS } from '@shared/daily-inventory-fields';
 import {
   aggregateFourCountryReplenishmentWideCells,
@@ -139,13 +140,13 @@ export type SingleCountryMetrics = {
 };
 
 const formatV9StockoutDate = (v9: V9CellDecision): string => {
-  if (v9.currentStockout) return '已缺货';
+  if (v9.currentStockout) return tStatic('已缺货', 'Out of Stock');
   if (v9.firstStockoutDate) return v9.firstStockoutDate;
-  if (v9.riskStatus === 'ELIMINATED') return '已淘汰';
-  if (v9.riskStatus === 'HOLD') return '特殊封存';
-  if (v9.riskStatus === 'NO_SALES') return '无销量';
-  if (v9.riskStatus === 'UNCLASSIFIED') return '无定位';
-  return '不断货';
+  if (v9.riskStatus === 'ELIMINATED') return tStatic('已淘汰', 'Discontinued');
+  if (v9.riskStatus === 'HOLD') return tStatic('特殊封存', 'Special Hold');
+  if (v9.riskStatus === 'NO_SALES') return tStatic('无销量', 'No Sales');
+  if (v9.riskStatus === 'UNCLASSIFIED') return tStatic('无定位', 'Unclassified');
+  return tStatic('不断货', 'No Stockout');
 };
 
 const num = (item: Item, key?: string): number => {

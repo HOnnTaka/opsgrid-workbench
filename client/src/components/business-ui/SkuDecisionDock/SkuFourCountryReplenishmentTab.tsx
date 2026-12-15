@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getInstanceByDom } from 'echarts';
+import { tdStatic, tfStatic, tStatic, useLocale } from '@/i18n';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -161,7 +162,7 @@ const formatDaily = (val: number | null | undefined): string => formatBoardNumbe
 const formatDays = (val: number | null | undefined): string =>
   val === null || val === undefined || !Number.isFinite(val)
     ? '—'
-    : `${val >= 400 ? '≥400' : formatInt(val)}天`;
+    : tfStatic('{val}天', '{val}d', { val: val >= 400 ? '≥400' : formatInt(val) });
 
 const warningToneClass = (warning: string): string => {
   if (warning === '紧急发货' || warning === '紧急补货') return 'is-urgent';
@@ -196,12 +197,14 @@ function resolveGroupRhythmTrack(
   if (tracks.length === 1) {
     return {
       track: tracks[0],
-      label: fourCountryReplenishmentTrackLabel(tracks[0]),
+      label: tdStatic(fourCountryReplenishmentTrackLabel(tracks[0])),
     };
   }
   return {
     track: tracks[0],
-    label: `多轨（${tracks.slice(0, 2).map((t) => fourCountryReplenishmentTrackLabel(t)).join('/')}）`,
+    label: tfStatic('多轨（{tracks}）', 'Multi ({tracks})', {
+      tracks: tracks.slice(0, 2).map((itemTrack) => tdStatic(fourCountryReplenishmentTrackLabel(itemTrack))).join('/'),
+    }),
   };
 }
 
@@ -261,51 +264,60 @@ function resolveCountryStatusBadge(
   metrics: FourCountryReplenishmentBoardMetrics,
   country: ReplenishmentV9CountryCode,
   projection?: FourCountryReplenishmentBoardGroup,
-): { label: string; variant: StatusVariant } {
+): { rawLabel: string; label: string; variant: StatusVariant } {
   if (rows.length === 1) {
     const state = rows[0].countries[country];
-    if (state.risk.status === 'ELIMINATED') return { label: '已淘汰', variant: 'neutral' };
-    if (state.risk.status === 'HOLD') return { label: '特殊封存', variant: 'neutral' };
-    if (state.risk.status === 'NO_SALES') return { label: '无销量', variant: 'neutral' };
-    if (state.risk.status === 'UNCLASSIFIED') return { label: '无定位', variant: 'neutral' };
-    if (state.currentStockout) return { label: '当前缺货', variant: 'alarm' };
-    if (state.risk.warnings.includes('SKU断货')) return { label: 'SKU断货', variant: 'alarm' };
-    if (state.risk.warnings.includes('紧急补货')) return { label: '紧急补货', variant: 'alarm' };
-    if (state.risk.warnings.includes('紧急发货')) return { label: '紧急发货', variant: 'alarm' };
-    if (state.risk.warnings.includes('补货预警')) return { label: '补货预警', variant: 'warning' };
-    if (state.risk.warnings.includes('发货预警')) return { label: '发货预警', variant: 'warning' };
-    if (state.risk.status === 'REVIEW_REQUIRED') return { label: '待复核', variant: 'below' };
+    if (state.risk.status === 'ELIMINATED') return { rawLabel: '已淘汰', label: tStatic('已淘汰', 'Discontinued'), variant: 'neutral' };
+    if (state.risk.status === 'HOLD') return { rawLabel: '特殊封存', label: tStatic('特殊封存', 'Special Hold'), variant: 'neutral' };
+    if (state.risk.status === 'NO_SALES') return { rawLabel: '无销量', label: tStatic('无销量', 'No Sales'), variant: 'neutral' };
+    if (state.risk.status === 'UNCLASSIFIED') return { rawLabel: '无定位', label: tStatic('无定位', 'Unclassified'), variant: 'neutral' };
+    if (state.currentStockout) return { rawLabel: '当前缺货', label: tStatic('当前缺货', 'Out of Stock'), variant: 'alarm' };
+    if (state.risk.warnings.includes('SKU断货')) return { rawLabel: 'SKU断货', label: tdStatic('SKU断货'), variant: 'alarm' };
+    if (state.risk.warnings.includes('紧急补货')) return { rawLabel: '紧急补货', label: tdStatic('紧急补货'), variant: 'alarm' };
+    if (state.risk.warnings.includes('紧急发货')) return { rawLabel: '紧急发货', label: tdStatic('紧急发货'), variant: 'alarm' };
+    if (state.risk.warnings.includes('补货预警')) return { rawLabel: '补货预警', label: tdStatic('补货预警'), variant: 'warning' };
+    if (state.risk.warnings.includes('发货预警')) return { rawLabel: '发货预警', label: tdStatic('发货预警'), variant: 'warning' };
+    if (state.risk.status === 'REVIEW_REQUIRED') return { rawLabel: '待复核', label: tdStatic('待复核'), variant: 'below' };
     if (state.packageStatus === '断货' || state.packageStatus === '断货预警') {
-      return { label: state.packageStatus, variant: 'below' };
+      return { rawLabel: state.packageStatus, label: tdStatic(state.packageStatus), variant: 'below' };
     }
-    return { label: state.packageStatus || '库存充足', variant: 'safe' };
+    const rawPkg = state.packageStatus || '库存充足';
+    return { rawLabel: rawPkg, label: tdStatic(rawPkg), variant: 'safe' };
   }
 
   const allHold = isFourCountryReplenishmentActionJudgmentPaused(rows, country);
-  if (allHold) return { label: '特殊封存', variant: 'neutral' };
-  if (metrics.retainedSkuCount === 0) return { label: '全部淘汰', variant: 'neutral' };
-  if (metrics.realDaily <= 0) return { label: '无销量', variant: 'neutral' };
+  if (allHold) return { rawLabel: '特殊封存', label: tStatic('特殊封存', 'Special Hold'), variant: 'neutral' };
+  if (metrics.retainedSkuCount === 0) return { rawLabel: '全部淘汰', label: tStatic('全部淘汰', 'All Discontinued'), variant: 'neutral' };
+  if (metrics.realDaily <= 0) return { rawLabel: '无销量', label: tStatic('无销量', 'No Sales'), variant: 'neutral' };
   if (metrics.currentStockoutCount > 0) {
-    return { label: `当前缺货(${metrics.currentStockoutCount}码)`, variant: 'alarm' };
+    return {
+      rawLabel: `当前缺货(${metrics.currentStockoutCount}码)`,
+      label: tfStatic('当前缺货({count}码)', 'Out ({count} sizes)', { count: metrics.currentStockoutCount }),
+      variant: 'alarm',
+    };
   }
   const complete = fourCountryReplenishmentIsCompleteGroup(rows, projection);
   if (complete && projection?.colorRisk) {
-    if (projection.colorRisk === '该色断货') return { label: '该色断货', variant: 'alarm' };
-    if (projection.colorRisk === '该色断码') return { label: '该色断码', variant: 'warning' };
+    if (projection.colorRisk === '该色断货') return { rawLabel: '该色断货', label: tdStatic('该色断货'), variant: 'alarm' };
+    if (projection.colorRisk === '该色断码') return { rawLabel: '该色断码', label: tdStatic('该色断码'), variant: 'warning' };
   }
   if ((metrics.warnings['紧急补货'] ?? 0) > 0 || (metrics.warnings['紧急发货'] ?? 0) > 0) {
-    return { label: '紧急预警', variant: 'alarm' };
+    return { rawLabel: '紧急预警', label: tStatic('紧急预警', 'Urgent Alert'), variant: 'alarm' };
   }
   if ((metrics.warnings['补货预警'] ?? 0) > 0 || (metrics.warnings['发货预警'] ?? 0) > 0) {
-    return { label: '补货预警', variant: 'warning' };
+    return { rawLabel: '补货预警', label: tdStatic('补货预警'), variant: 'warning' };
   }
   if (metrics.cannotReachCutCount > 0) {
-    return { label: `到仓前断(${metrics.cannotReachCutCount}码)`, variant: 'below' };
+    return {
+      rawLabel: `到仓前断(${metrics.cannotReachCutCount}码)`,
+      label: tfStatic('到仓前断({count}码)', 'Pre-Arrival Out ({count})', { count: metrics.cannotReachCutCount }),
+      variant: 'below',
+    };
   }
   if (rows.some((r) => r.countries[country].risk.status === 'REVIEW_REQUIRED')) {
-    return { label: '含待复核', variant: 'below' };
+    return { rawLabel: '含待复核', label: tStatic('含待复核', 'Has Review'), variant: 'below' };
   }
-  return { label: '能卖过到仓日', variant: 'safe' };
+  return { rawLabel: '能卖过到仓日', label: tdStatic('能卖过到仓日'), variant: 'safe' };
 }
 
 export interface SkuFourCountryReplenishmentTabProps {
@@ -339,6 +351,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
   onSelectColor,
   onSelectSku,
 }) => {
+  const { isEn, locale, t, tf, td, tc } = useLocale();
   const [hoveredArrivalDate, setHoveredArrivalDate] = useState<string | null>(null);
   const [activeKpiKey, setActiveKpiKey] = useState<FcrKpiKey | null>(null);
   const [copiedFormula, setCopiedFormula] = useState(false);
@@ -352,12 +365,13 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
   const v9Country = V9_COUNTRY_BY_SCOPE[activeCountry] ?? null;
   const displaySpu = formatDisplayStyleCode(spuCode) || spuCode;
   const displaySkuProp = formatDisplaySkuCode(skuCode) || skuCode;
+  const displayColorName = colorName ? td(colorName) : '—';
   const dimensionLabel =
     mode === 'spu'
-      ? `全款汇总 · ${displaySpu || '—'}`
+      ? tf('全款汇总 · {code}', 'Style · {code}', { code: displaySpu || '—' })
       : mode === 'color'
-        ? `颜色组：${colorName || '—'}`
-        : `单码：${displaySkuProp || '—'}`;
+        ? tf('颜色组：{color}', 'Color: {color}', { color: displayColorName })
+        : tf('单码：{sku}', 'SKU: {sku}', { sku: displaySkuProp || '—' });
 
   const wideDecision = useMemo(
     () => resolveV9CellDecision(effectiveCells, activeCountry),
@@ -463,7 +477,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         primaryWaterfall,
       };
     });
-  }, [hasReadyMatch, matchedRows, boardStyle, mode, activeColorName]);
+  }, [hasReadyMatch, matchedRows, boardStyle, mode, activeColorName, locale]);
 
   const activeSummary = useMemo(
     () => (v9Country ? countrySummaries.find((entry) => entry.cc === v9Country) ?? null : null),
@@ -497,9 +511,14 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         rhythmDaily,
         rhythmStockoutDate,
         dailySource: singleState?.dailySource,
-        fifthLabel: '覆盖天数',
+        fifthLabel: t('覆盖天数', 'Coverage Days'),
         fifthValue: `${formatDays(metrics.shippingCoverageDays)} / ${formatDays(metrics.fullCoverageDays)}`,
-        fifthSub: `${metrics.firstStockoutDate ? `首缺 ${metrics.firstStockoutDate.slice(5)}` : '不断货'} · 丢单 ${formatInt(metrics.cutLostSales)}`,
+        fifthSub: tf('{out} · 丢单 {lost}', '{out} · Lost {lost}', {
+          out: metrics.firstStockoutDate
+            ? tf('首缺 {d}', '1st Out {d}', { d: metrics.firstStockoutDate.slice(5) })
+            : t('不断货', 'No Stockout'),
+          lost: formatInt(metrics.cutLostSales),
+        }),
         orderQuantity: metrics.orderQuantity,
         p0Count: metrics.p0OrderSkuCount,
         nextOrderDate: metrics.nextOrderDate,
@@ -540,16 +559,22 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       rhythmDaily: sumMetric((m) => m.rhythmDaily ?? m.realDaily),
       rhythmStockoutDate: rhythmDates[0] ?? null,
       dailySource: undefined,
-      fifthLabel: '到仓前总丢单',
-      fifthValue: `${formatInt(sumMetric((m) => m.cutLostSales))} 双`,
-      fifthSub: `${firstDates[0] ? `首缺 ${firstDates[0].slice(5)}` : '窗口不断货'} · 断码 ${sumMetric((m) => m.cannotReachCutCount)}/${sumMetric((m) => m.retainedSkuCount)}`,
+      fifthLabel: t('到仓前总丢单', 'Pre-Arrival Lost Sales'),
+      fifthValue: tf('{qty} 双', '{qty} prs', { qty: formatInt(sumMetric((m) => m.cutLostSales)) }),
+      fifthSub: tf('{out} · 断码 {cut}/{retained}', '{out} · Out {cut}/{retained}', {
+        out: firstDates[0]
+          ? tf('首缺 {d}', '1st Out {d}', { d: firstDates[0].slice(5) })
+          : t('窗口不断货', 'No Stockout'),
+        cut: sumMetric((m) => m.cannotReachCutCount),
+        retained: sumMetric((m) => m.retainedSkuCount),
+      }),
       orderQuantity: sumMetric((m) => m.orderQuantity),
       p0Count: sumMetric((m) => m.p0OrderSkuCount),
       nextOrderDate: nextOrderDates[0] ?? null,
       isPaused: false,
       singlePriority: undefined,
     };
-  }, [hasReadyMatch, activeSummary, countrySummaries, matchedRows]);
+  }, [hasReadyMatch, activeSummary, countrySummaries, matchedRows, t, tf]);
 
   const headerWarnings = useMemo(() => {
     if (!hasReadyMatch) return [];
@@ -557,10 +582,13 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       return V9_WARNING_PRIORITY_ORDER.flatMap((warning) => {
         const count = activeSummary.metrics.warnings[warning] ?? 0;
         if (count <= 0) return [];
+        const dispWarn = td(warning);
         return [{
           warning,
           count,
-          label: matchedRows.length === 1 ? warning : `${warning} ${count}码`,
+          label: matchedRows.length === 1
+            ? dispWarn
+            : tf('{warn} {count}码', '{warn} {count} sz', { warn: dispWarn, count }),
         }];
       });
     }
@@ -570,13 +598,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         0,
       );
       if (count <= 0) return [];
+      const dispWarn = td(warning);
       return [{
         warning,
         count,
-        label: matchedRows.length === 1 ? warning : `${warning} ${count}项`,
+        label: matchedRows.length === 1
+          ? dispWarn
+          : tf('{warn} {count}项', '{warn} {count}', { warn: dispWarn, count }),
       }];
     });
-  }, [hasReadyMatch, activeSummary, countrySummaries, matchedRows.length]);
+  }, [hasReadyMatch, activeSummary, countrySummaries, matchedRows.length, td, tf]);
 
   const summaryStripCharts = useMemo(() => {
     if (!hasReadyMatch || !snapshot || v9Country !== null) return null;
@@ -638,7 +669,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         }),
       };
     });
-  }, [hasReadyMatch, mode, matchedRows, boardStyle]);
+  }, [hasReadyMatch, mode, matchedRows, boardStyle, locale]);
 
   const sortedColorRows = useMemo(() => {
     if (!hasReadyMatch || mode !== 'color') return [];
@@ -710,6 +741,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
     singleCountryBatches.length,
     wideDecision,
     effectiveCells,
+    locale,
   ]);
 
   const handleToggleKpi = (key: FcrKpiKey) => {
@@ -735,7 +767,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
     const judgmentDate = fourCountryReplenishmentJudgmentDate(snapshot, v9Country);
     const hasHold = matchedRows.some((r) => r.countries[v9Country]?.risk.status === 'HOLD');
     return {
-      name: countryInfo.name,
+      name: tc(countryInfo.name),
       tiers: activeSummary.metrics.tiers,
       logisticsDays,
       safetyDays,
@@ -743,7 +775,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       judgmentDate,
       hasHold,
     };
-  }, [hasReadyMatch, v9Country, activeSummary, matchedRows, snapshot]);
+  }, [hasReadyMatch, v9Country, activeSummary, matchedRows, snapshot, tc]);
 
   const renderHeaderLinks = () => (
     <div className="sku-fcr-inline-badges">
@@ -751,18 +783,18 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         <Link
           to={replenishmentHref}
           className="sku-fcr-expand-link"
-          title="前往四国补货控制塔查看完整详情"
+          title={t('前往四国补货控制塔查看完整详情', 'View full details in 4-Site Replenishment Control Tower')}
         >
-          <span>展开完整补货页</span>
+          <span>{t('展开完整补货页', 'Open Full Page')}</span>
           <ArrowUpRight size={12} />
         </Link>
       )}
       <Link
         to={INVENTORY_ROUTES.replenishmentWorkflow}
         className="sku-fcr-expand-link"
-        title="前往补货下单全流程工作台"
+        title={t('前往补货下单全流程工作台', 'Go to Replenishment Order Workflow')}
       >
-        <span>补货下单</span>
+        <span>{t('补货下单', 'Order Flow')}</span>
         <ArrowUpRight size={12} />
       </Link>
     </div>
@@ -776,7 +808,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
           <div className="sku-fcr-header-top">
             <div className="sku-fcr-title-group">
               <span className="sku-fcr-dim-pill">{dimensionLabel}</span>
-              <span className="sku-fcr-country-pill">越南站</span>
+              <span className="sku-fcr-country-pill">{t('越南站', 'Vietnam')}</span>
             </div>
             {renderHeaderLinks()}
           </div>
@@ -785,9 +817,12 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         <div className="sku-fcr-empty-card" role="status">
           <AlertCircle size={18} className="text-muted-foreground shrink-0" />
           <div className="sku-fcr-empty-body">
-            <strong>越南站点暂不参与四国补货测算</strong>
+            <strong>{t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-Site Replenishment')}</strong>
             <p>
-              当前阶段四国补货引擎（生产池 6 档瀑布分货、全周期不拆单下单与双轨库存模拟）仅覆盖泰国、菲律宾、印度尼西亚与马来西亚四国。
+              {t(
+                '当前阶段四国补货引擎（生产池 6 档瀑布分货、全周期不拆单下单与双轨库存模拟）仅覆盖泰国、菲律宾、印度尼西亚与马来西亚四国。',
+                'In the current phase, the 4-site replenishment engine (6-tier production pool waterfall, full-horizon ordering, and dual-track simulation) covers Thailand, Philippines, Indonesia, and Malaysia only.',
+              )}
             </p>
             <div className="sku-fcr-empty-actions">
               <Button
@@ -795,7 +830,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                 size="sm"
                 onClick={() => onSelectCountry('summary')}
               >
-                切换回汇总视图
+                {t('切换回汇总视图', 'Switch to Summary')}
               </Button>
             </div>
           </div>
@@ -814,14 +849,17 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
   // 2. 无完整快照或未匹配到行时的降级视图
   if (!hasReadyMatch || !snapshot || !kpiData) {
     const emptyTitle = !snapshot
-      ? '四国补货逐日快照加载中或未挂载'
+      ? t('四国补货逐日快照加载中或未挂载', '4-site replenishment daily snapshot loading or unmounted')
       : snapshot.status !== 'ready'
-        ? '四国补货快照计算未就绪'
-        : '当前维度暂无四国补货明细行';
+        ? t('四国补货快照计算未就绪', '4-site replenishment snapshot calculation not ready')
+        : t('当前维度暂无四国补货明细行', 'No 4-site replenishment rows for current selection');
     const emptyDesc =
       snapshot?.status === 'failed' && snapshot.issues.length > 0
-        ? snapshot.issues.join('；')
-        : '以下展示宽表摘要与生产池分货结果；完整双轨模拟曲线与补货计划需在快照就绪且包含该 SKU 时展示。';
+        ? snapshot.issues.map((itemIssue) => td(itemIssue)).join(t('；', '; '))
+        : t(
+            '以下展示宽表摘要与生产池分货结果；完整双轨模拟曲线与补货计划需在快照就绪且包含该 SKU 时展示。',
+            'Showing wide-table summary and production allocation below; full dual-track simulation and order plan display once snapshot includes this SKU.',
+          );
 
     return (
       <div className="sku-fcr-tab">
@@ -830,14 +868,14 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             <div className="sku-fcr-title-group">
               <span className="sku-fcr-dim-pill">{dimensionLabel}</span>
               <span className="sku-fcr-country-pill">
-                {v9Country ? decisionCountryByCode(v9Country).name : '四国汇总'}
+                {v9Country ? tc(decisionCountryByCode(v9Country).name) : t('四国汇总', '4-Site Summary')}
               </span>
               {wideDecision.ready && (
                 <HudStatusBadge
                   status={wideDecision.primaryStatus}
                   variant={rankToVariant(wideDecision.statusRank)}
                 >
-                  {wideDecision.primaryStatus}
+                  {td(wideDecision.primaryStatus)}
                 </HudStatusBadge>
               )}
             </div>
@@ -851,15 +889,15 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'dailySales' ? 'is-selected' : ''}`}
                   onClick={() => handleToggleKpi('dailySales')}
                   aria-expanded={activeKpiKey === 'dailySales'}
-                  title="点击查看真实日均计算过程"
+                  title={t('点击查看真实日均计算过程', 'Click to view True Daily Sales calculation')}
                 >
                   <span className="sku-fcr-kpi-head">
-                    <span>真实日均</span>
+                    <span>{t('真实日均', 'True Daily')}</span>
                     <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
                   </span>
                   <strong>{formatDaily(wideDecision.realDaily)}</strong>
                   <small>
-                    月销{' '}
+                    {t('月销', 'Monthly')}{' '}
                     {formatInt(
                       calculateFourCountryReplenishmentMonthlySales(
                         wideDecision.realDaily,
@@ -872,10 +910,10 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'coverageOrLost' ? 'is-selected' : ''}`}
                   onClick={() => handleToggleKpi('coverageOrLost')}
                   aria-expanded={activeKpiKey === 'coverageOrLost'}
-                  title="点击查看覆盖天数计算过程"
+                  title={t('点击查看覆盖天数计算过程', 'Click to view coverage days calculation')}
                 >
                   <span className="sku-fcr-kpi-head">
-                    <span>覆盖天数</span>
+                    <span>{t('覆盖天数', 'Coverage Days')}</span>
                     <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
                   </span>
                   <strong>
@@ -886,8 +924,8 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   </strong>
                   <small>
                     {wideDecision.firstStockoutDate
-                      ? `首缺 ${wideDecision.firstStockoutDate.slice(5)}`
-                      : '暂不断货'}
+                      ? tf('首缺 {d}', '1st Out {d}', { d: wideDecision.firstStockoutDate.slice(5) })
+                      : t('暂不断货', 'No Stockout')}
                   </small>
                 </button>
                 <button
@@ -895,10 +933,10 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   className={`sku-fcr-kpi-cell is-highlight is-interactive ${activeKpiKey === 'orderQuantity' ? 'is-selected' : ''}`}
                   onClick={() => handleToggleKpi('orderQuantity')}
                   aria-expanded={activeKpiKey === 'orderQuantity'}
-                  title="点击查看建议下单总量计算过程"
+                  title={t('点击查看建议下单总量计算过程', 'Click to view suggested order calculation')}
                 >
                   <span className="sku-fcr-kpi-head">
-                    <span>建议下单总量</span>
+                    <span>{t('建议下单总量', 'Suggested Order')}</span>
                     <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
                   </span>
                   <strong>
@@ -908,8 +946,8 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   </strong>
                   <small>
                     {wideDecision.nextOrderDate
-                      ? `首单 ${wideDecision.nextOrderDate.slice(5)}`
-                      : '无需下单'}
+                      ? tf('首单 {d}', '1st {d}', { d: wideDecision.nextOrderDate.slice(5) })
+                      : t('无需下单', 'No Order')}
                   </small>
                 </button>
               </div>
@@ -963,7 +1001,8 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
   const primaryBadge = activeSummary
     ? activeSummary.statusBadge
     : {
-        label: wideDecision.ready ? wideDecision.primaryStatus : '已就绪',
+        rawLabel: wideDecision.ready ? wideDecision.primaryStatus : '已就绪',
+        label: wideDecision.ready ? td(wideDecision.primaryStatus) : t('已就绪', 'Ready'),
         variant: rankToVariant(wideDecision.statusRank),
       };
 
@@ -991,6 +1030,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
     ? singleChartDates.indexOf(hoveredArrivalDate)
     : -1;
 
+  const anchorNoteDisplay = v10Meta?.shipmentAnchorNote
+    ? (isEn && v10Meta.shipmentAnchorNote.includes('缺省下单日+40')
+        ? 'T5B Ship = Est. Ship (Order + 40d fallback)'
+        : td(v10Meta.shipmentAnchorNote))
+    : '';
+  const indonesiaHoldNoteDisplay =
+    isEn && FOUR_COUNTRY_INDONESIA_HOLD_NOTE.includes('印尼')
+      ? 'Indonesia site is currently on Special Hold; replenishment ordering is paused.'
+      : td(FOUR_COUNTRY_INDONESIA_HOLD_NOTE);
+
   return (
     <div className="sku-fcr-tab">
       {/* 1. 顶部决策头 */}
@@ -1006,18 +1055,18 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                 ))}
               </>
             ) : (
-              <span className="sku-fcr-country-pill">四国汇总</span>
+              <span className="sku-fcr-country-pill">{t('四国汇总', '4-Site Summary')}</span>
             )}
-            <HudStatusBadge status={primaryBadge.label} variant={primaryBadge.variant}>
+            <HudStatusBadge status={primaryBadge.rawLabel} variant={primaryBadge.variant}>
               {primaryBadge.label}
             </HudStatusBadge>
             {anyTargetTooLow && (
               <HudStatusBadge
                 variant="below"
                 status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
-                title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+                title={td(FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION)}
               >
-                {FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
+                {td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}
               </HudStatusBadge>
             )}
             {activeSummary?.primaryWaterfall && (
@@ -1033,14 +1082,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                 )}
                 title={
                   activeSummary.primaryWaterfall.leveledEndDate
-                    ? `瀑布档位：${fourCountryReplenishmentWaterfallLabel(activeSummary.primaryWaterfall.level)} · 拉平终点 ${activeSummary.primaryWaterfall.leveledEndDate}`
-                    : `瀑布档位：${fourCountryReplenishmentWaterfallLabel(activeSummary.primaryWaterfall.level)}`
+                    ? tf('瀑布档位：{tier} · 拉平终点 {d}', 'Waterfall: {tier} · Leveled to {d}', {
+                        tier: td(fourCountryReplenishmentWaterfallLabel(activeSummary.primaryWaterfall.level)),
+                        d: activeSummary.primaryWaterfall.leveledEndDate,
+                      })
+                    : tf('瀑布档位：{tier}', 'Waterfall: {tier}', {
+                        tier: td(fourCountryReplenishmentWaterfallLabel(activeSummary.primaryWaterfall.level)),
+                      })
                 }
               >
-                {fourCountryReplenishmentWaterfallLabel(
+                {td(fourCountryReplenishmentWaterfallLabel(
                   activeSummary.primaryWaterfall.level,
                   { short: true },
-                )}
+                ))}
               </HudStatusBadge>
             )}
           </div>
@@ -1050,17 +1104,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         <div className="sku-fcr-meta-line">
           {singleCountryMeta ? (
             <span className="font-mono">
-              生产 {REPLENISHMENT_V9_PARAMETERS.productionDays}天 · 物流{' '}
-              {singleCountryMeta.logisticsDays}天
+              {tf('生产 {p}天 · 物流 {l}天', 'Prod {p}d · Transit {l}d', {
+                p: REPLENISHMENT_V9_PARAMETERS.productionDays,
+                l: singleCountryMeta.logisticsDays,
+              })}
               {singleCountryMeta.safetyDays !== undefined
-                ? ` · 安全 ${singleCountryMeta.safetyDays}天`
+                ? tf(' · 安全 {d}天', ' · Safety {d}d', { d: singleCountryMeta.safetyDays })
                 : ''}
               {singleCountryMeta.cycleDays !== undefined
-                ? ` · 全周期 ${singleCountryMeta.cycleDays}天`
+                ? tf(' · 全周期 {d}天', ' · Cycle {d}d', { d: singleCountryMeta.cycleDays })
                 : ''}
-              {` · 判断日 ${singleCountryMeta.judgmentDate.slice(5)}`}
+              {tf(' · 判断日 {d}', ' · Cutoff {d}', { d: singleCountryMeta.judgmentDate.slice(5) })}
               {activeSummary?.rhythmTrackInfo.label
-                ? ` · 节奏轨 ${activeSummary.rhythmTrackInfo.label}`
+                ? tf(' · 节奏轨 {track}', ' · Track {track}', { track: activeSummary.rhythmTrackInfo.label })
                 : ''}
             </span>
           ) : (
@@ -1068,26 +1124,26 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
               {countrySummaries
                 .map(
                   (entry) =>
-                    `${COUNTRY_SHORT_LABEL[entry.cc]} ${entry.metrics.tiers.join('/')}`,
+                    `${tc(COUNTRY_SHORT_LABEL[entry.cc], true)} ${entry.metrics.tiers.map((tier) => td(tier)).join('/')}`,
                 )
                 .join(' · ')}{' '}
-              | 基准 {snapshot.baseDate} ~ {snapshot.endDate}
+              | {tf('基准 {start} ~ {end}', 'Window {start} ~ {end}', { start: snapshot.baseDate, end: snapshot.endDate })}
             </span>
           )}
           {v10Meta && (
             <span className="font-mono">
-              {v10Meta.isV10DualTrack ? 'V10 双轨引擎' : '历史单轨兼容'} ·{' '}
-              {v10Meta.shipmentAnchorNote}
+              {v10Meta.isV10DualTrack ? t('V10 双轨引擎', 'V10 Dual-Track') : t('历史单轨兼容', 'Legacy Single-Track')} ·{' '}
+              {anchorNoteDisplay}
             </span>
           )}
         </div>
 
         {singleCountryMeta?.hasHold && v9Country === 'ID' && (
-          <div className="sku-fcr-note-strip">{FOUR_COUNTRY_INDONESIA_HOLD_NOTE}</div>
+          <div className="sku-fcr-note-strip">{indonesiaHoldNoteDisplay}</div>
         )}
 
         {headerWarnings.length > 0 && (
-          <div className="sku-fcr-warning-row" aria-label="非零操作预警">
+          <div className="sku-fcr-warning-row" aria-label={t('非零操作预警', 'Active Action Alerts')}>
             {headerWarnings.map((item) => (
               <span
                 key={item.warning}
@@ -1106,17 +1162,17 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'localStock' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('localStock')}
             aria-expanded={activeKpiKey === 'localStock'}
-            title="点击查看本地保留口径与构成"
+            title={t('点击查看本地保留口径与构成', 'Click to view Local Reserve breakdown')}
           >
             <span className="sku-fcr-kpi-head">
-              <span>本地保留</span>
+              <span>{t('本地保留', 'Local Reserve')}</span>
               <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
             </span>
             <strong>{formatInt(kpiData.localStock)}</strong>
             <small>
               {kpiData.eliminatedLocal > 0
-                ? `另含淘汰 ${formatInt(kpiData.eliminatedLocal)}`
-                : '可售保留库存'}
+                ? tf('另含淘汰 {qty}', 'Incl. Disc {qty}', { qty: formatInt(kpiData.eliminatedLocal) })
+                : t('可售保留库存', 'Sellable Local Stock')}
             </small>
           </button>
           <button
@@ -1124,17 +1180,17 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'transitQty' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('transitQty')}
             aria-expanded={activeKpiKey === 'transitQty'}
-            title="点击查看海外在途口径与明细"
+            title={t('点击查看海外在途口径与明细', 'Click to view Overseas Transit details')}
           >
             <span className="sku-fcr-kpi-head">
-              <span>海外在途</span>
+              <span>{t('海外在途', 'Overseas Transit')}</span>
               <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
             </span>
             <strong>{formatInt(kpiData.transitQty)}</strong>
             <small>
               {kpiData.eliminatedTransit > 0
-                ? `另含淘汰 ${formatInt(kpiData.eliminatedTransit)}`
-                : '已发货+待发占用'}
+                ? tf('另含淘汰 {qty}', 'Incl. Disc {qty}', { qty: formatInt(kpiData.eliminatedTransit) })
+                : t('已发货+待发占用', 'Shipped + Pending')}
             </small>
           </button>
           <button
@@ -1142,24 +1198,24 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'allocated' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('allocated')}
             aria-expanded={activeKpiKey === 'allocated'}
-            title="点击查看分到生产瀑布分配计算过程"
+            title={t('点击查看分到生产瀑布分配计算过程', 'Click to view Allocated Prod waterfall')}
           >
             <span className="sku-fcr-kpi-head">
-              <span>分到生产</span>
+              <span>{t('分到生产', 'Allocated Prod')}</span>
               <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
             </span>
             <strong>{formatInt(kpiData.allocated)}</strong>
-            <small>共享余池 {formatInt(kpiData.unallocatedPool)}</small>
+            <small>{tf('共享余池 {qty}', 'Pool {qty}', { qty: formatInt(kpiData.unallocatedPool) })}</small>
           </button>
           <button
             type="button"
             className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'dailySales' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('dailySales')}
             aria-expanded={activeKpiKey === 'dailySales'}
-            title="点击查看真实日均与节奏日均计算过程"
+            title={t('点击查看真实日均与节奏日均计算过程', 'Click to view True & Rhythm Daily formula')}
           >
             <span className="sku-fcr-kpi-head">
-              <span>真实日均 / 节奏日均</span>
+              <span>{t('真实日均 / 节奏日均', 'True / Rhythm Daily')}</span>
               <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
             </span>
             <strong>
@@ -1170,12 +1226,12 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                 : ''}
             </strong>
             <small>
-              月销{' '}
+              {t('月销', 'Mo')}{' '}
               {formatInt(
                 calculateFourCountryReplenishmentMonthlySales(kpiData.realDaily),
               )}
               {kpiData.dailySource && kpiData.dailySource !== '—'
-                ? ` · ${kpiData.dailySource}`
+                ? ` · ${td(kpiData.dailySource)}`
                 : ''}
             </small>
           </button>
@@ -1184,7 +1240,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             className={`sku-fcr-kpi-cell is-interactive ${activeKpiKey === 'coverageOrLost' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('coverageOrLost')}
             aria-expanded={activeKpiKey === 'coverageOrLost'}
-            title={`点击查看${kpiData.fifthLabel}计算过程`}
+            title={tf('点击查看{label}计算过程', 'Click to view {label} formula', { label: kpiData.fifthLabel })}
           >
             <span className="sku-fcr-kpi-head">
               <span>{kpiData.fifthLabel}</span>
@@ -1194,7 +1250,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             <small>
               {kpiData.fifthSub}
               {kpiData.rhythmStockoutDate
-                ? ` · 节奏断 ${kpiData.rhythmStockoutDate.slice(5)}`
+                ? tf(' · 节奏断 {d}', ' · Rhythm {d}', { d: kpiData.rhythmStockoutDate.slice(5) })
                 : ''}
             </small>
           </button>
@@ -1203,10 +1259,10 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             className={`sku-fcr-kpi-cell is-highlight is-interactive ${activeKpiKey === 'orderQuantity' ? 'is-selected' : ''}`}
             onClick={() => handleToggleKpi('orderQuantity')}
             aria-expanded={activeKpiKey === 'orderQuantity'}
-            title="点击查看建议下单总量推演过程"
+            title={t('点击查看建议下单总量推演过程', 'Click to view Suggested Order derivation')}
           >
             <span className="sku-fcr-kpi-head">
-              <span>建议下单总量</span>
+              <span>{t('建议下单总量', 'Suggested Order')}</span>
               <span className="sku-fcr-kpi-fx" aria-hidden="true">fx</span>
             </span>
             <strong>
@@ -1216,16 +1272,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             </strong>
             <small>
               {kpiData.singlePriority === 'P0必下'
-                ? 'P0必下'
+                ? t('P0必下', 'P0 Must Order')
                 : kpiData.p0Count > 0
-                  ? `P0必下 ${kpiData.p0Count}码`
+                  ? tf('P0必下 {count}码', 'P0 {count} sizes', { count: kpiData.p0Count })
                   : kpiData.isPaused
-                    ? '暂停下单'
+                    ? t('暂停下单', 'Paused')
                     : kpiData.orderQuantity > 0
-                      ? '按期下单'
-                      : '当前无需下单'}
+                      ? t('按期下单', 'Scheduled')
+                      : t('当前无需下单', 'No Order Needed')}
               {kpiData.nextOrderDate
-                ? ` · 首单 ${kpiData.nextOrderDate.slice(5)}`
+                ? tf(' · 首单 {d}', ' · 1st {d}', { d: kpiData.nextOrderDate.slice(5) })
                 : ''}
             </small>
           </button>
@@ -1246,8 +1302,8 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         {v9Country === null && summaryStripCharts ? (
           <>
             <div className="sku-fcr-section-head">
-              <strong>四国库存时间带矩阵</strong>
-              <span>点击任意国家切入单国双轨模拟</span>
+              <strong>{t('四国库存时间带矩阵', '4-Site Stock Timeline Matrix')}</strong>
+              <span>{t('点击任意国家切入单国双轨模拟', 'Click a site to view dual-track simulation')}</span>
             </div>
             <div className="sku-fcr-strip-matrix">
               {summaryStripCharts.map((entry) => {
@@ -1261,18 +1317,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   primaryWaterfall,
                 } = entry;
                 const countryMeta = decisionCountryByCode(cc);
+                const countryDisplay = tc(countryMeta.name);
                 return (
                   <button
                     key={cc}
                     type="button"
                     className="sku-fcr-country-strip-row"
                     onClick={() => onSelectCountry(SCOPE_BY_V9_COUNTRY[cc])}
-                    title={`点击切换至${countryMeta.name}视图并查看双轨模拟曲线`}
+                    title={tf('点击切换至{country}视图并查看双轨模拟曲线', 'Switch to {country} dual-track simulation', { country: countryDisplay })}
                   >
                     <div className="sku-fcr-strip-country">
-                      <strong>{COUNTRY_SHORT_LABEL[cc]}</strong>
+                      <strong>{tc(COUNTRY_SHORT_LABEL[cc], true)}</strong>
                       <span className="sku-fcr-tier-mini">
-                        {metrics.tiers.join('/')}
+                        {metrics.tiers.map((tier) => td(tier)).join('/')}
                       </span>
                     </div>
                     <div className="sku-fcr-strip-bar">
@@ -1285,16 +1342,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                     <div className="sku-fcr-strip-risk">
                       <span className="sku-fcr-strip-status">
                         {statusBadge.label}
-                        {targetTooLow ? ` · ${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}` : ''}
+                        {targetTooLow ? ` · ${td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}` : ''}
                       </span>
                       <small className="font-mono">
                         {metrics.firstStockoutDate
-                          ? `首缺 ${metrics.firstStockoutDate.slice(5)}`
+                          ? tf('首缺 {d}', '1st Out {d}', { d: metrics.firstStockoutDate.slice(5) })
                           : metrics.retainedSkuCount > 0 && metrics.realDaily > 0
-                            ? `${metrics.cannotReachCutCount}/${metrics.retainedSkuCount}码`
+                            ? tf('{cut}/{ret}码', '{cut}/{ret} sz', { cut: metrics.cannotReachCutCount, ret: metrics.retainedSkuCount })
                             : '—'}
                         {primaryWaterfall
-                          ? ` · ${fourCountryReplenishmentWaterfallLabel(primaryWaterfall.level, { short: true })}`
+                          ? ` · ${td(fourCountryReplenishmentWaterfallLabel(primaryWaterfall.level, { short: true }))}`
                           : ''}
                         {rhythmTrackInfo.label ? ` · ${rhythmTrackInfo.label}` : ''}
                       </small>
@@ -1315,8 +1372,10 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
           <div className="sku-fcr-simulation-box" ref={simBoxRef}>
             {hoveredArrivalDate && hoveredArrivalIdx >= 0 && singleChart && (
               <div className="sku-fcr-hover-banner font-mono">
-                到仓日 {hoveredArrivalDate} · 日末库存{' '}
-                {formatInt(singleChart.stock[hoveredArrivalIdx])} 双
+                {tf('到仓日 {d} · 日末库存 {qty} 双', 'Arrival {d} · EOD Stock {qty} prs', {
+                  d: hoveredArrivalDate,
+                  qty: formatInt(singleChart.stock[hoveredArrivalIdx]),
+                })}
               </div>
             )}
             {canRenderSingleSimulation && singleChart && activeSummary ? (
@@ -1334,11 +1393,14 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                 active
                 compact
                 highlightedArrivalDate={hoveredArrivalDate}
-                label={`${decisionCountryByCode(v9Country!).name} · ${dimensionLabel} 双轨库存模拟`}
+                label={tf('{country} · {dim} 双轨库存模拟', '{country} · {dim} Dual-Track Sim', {
+                  country: tc(decisionCountryByCode(v9Country!).name),
+                  dim: dimensionLabel,
+                })}
               />
             ) : (
               <div className="sku-fcr-muted-box">
-                当前选中范围全为淘汰或不参与个体库存模拟测算。
+                {t('当前选中范围全为淘汰或不参与个体库存模拟测算。', 'All items in selection are discontinued or excluded from simulation.')}
               </div>
             )}
           </div>
@@ -1349,20 +1411,20 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       {mode === 'spu' && v9Country === null && (
         <section className="sku-fcr-section-card">
           <div className="sku-fcr-section-head">
-            <strong>颜色 × 四国风险与建议下单矩阵</strong>
-            <span>点击任意颜色切换至颜色维度</span>
+            <strong>{t('颜色 × 四国风险与建议下单矩阵', 'Color × 4-Site Risk & Order Matrix')}</strong>
+            <span>{t('点击任意颜色切换至颜色维度', 'Click any color to drill down')}</span>
           </div>
           <div className="sku-fcr-table-scroll">
             <table className="sku-fcr-table">
               <thead>
                 <tr>
-                  <th>颜色</th>
+                  <th>{t('颜色', 'Color')}</th>
                   {REPLENISHMENT_V9_COUNTRIES.map((cc) => (
                     <th key={cc} className="text-right">
-                      {COUNTRY_SHORT_LABEL[cc]}
+                      {tc(COUNTRY_SHORT_LABEL[cc], true)}
                     </th>
                   ))}
-                  <th className="text-right">合计下单</th>
+                  <th className="text-right">{t('合计下单', 'Total')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1371,17 +1433,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                     (sum, item) => sum + item.metrics.orderQuantity,
                     0,
                   );
+                  const cLabel =
+                    group.colorName === '未录颜色' ? t('未录颜色', 'Unrecorded') : td(group.colorName);
                   return (
                     <tr
                       key={group.colorName}
                       className={onSelectColor ? 'is-clickable' : undefined}
                       onClick={() => onSelectColor?.(group.colorName)}
-                      title={`点击切换至颜色【${group.colorName}】`}
+                      title={tf('点击切换至颜色【{color}】', 'Switch to color [{color}]', { color: cLabel })}
                     >
                       <td>
                         <div className="sku-fcr-color-cell">
-                          <strong>{group.colorName}</strong>
-                          <small>{group.rows.length} 码</small>
+                          <strong>{cLabel}</strong>
+                          <small>{tf('{count} 码', '{count} sz', { count: group.rows.length })}</small>
                         </div>
                       </td>
                       {group.perCountry.map(({ cc, metrics, status, targetTooLow, waterfall }) => (
@@ -1394,12 +1458,12 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                               {metrics.orderQuantity > 0
                                 ? `+${formatInt(metrics.orderQuantity)}`
                                 : metrics.allocated > 0
-                                  ? `分${formatInt(metrics.allocated)}`
+                                  ? tf('分{qty}', 'Alloc {qty}', { qty: formatInt(metrics.allocated) })
                                   : '0'}
                               {waterfall
-                                ? ` · ${fourCountryReplenishmentWaterfallLabel(waterfall.level, { short: true })}`
+                                ? ` · ${td(fourCountryReplenishmentWaterfallLabel(waterfall.level, { short: true }))}`
                                 : ''}
-                              {targetTooLow ? ` · ${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}` : ''}
+                              {targetTooLow ? ` · ${td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}` : ''}
                             </small>
                           </div>
                         </td>
@@ -1421,33 +1485,39 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       {mode === 'spu' && v9Country !== null && (
         <section className="sku-fcr-section-card">
           <div className="sku-fcr-section-head">
-            <strong>{decisionCountryByCode(v9Country).name} · 各颜色补货与断码一览</strong>
-            <span>点击任意颜色下钻查看尺码</span>
+            <strong>
+              {tf('{country} · 各颜色补货与断码一览', '{country} · Color Replenishment & Stockout', {
+                country: tc(decisionCountryByCode(v9Country).name),
+              })}
+            </strong>
+            <span>{t('点击任意颜色下钻查看尺码', 'Click color to view sizes')}</span>
           </div>
           <div className="sku-fcr-table-scroll">
             <table className="sku-fcr-table">
               <thead>
                 <tr>
-                  <th>颜色</th>
-                  <th>定性 / 档位</th>
-                  <th className="text-right">本地/在途/分到</th>
-                  <th className="text-right">会断码</th>
-                  <th className="text-right">建议下单</th>
+                  <th>{t('颜色', 'Color')}</th>
+                  <th>{t('定性 / 档位', 'Status / Tier')}</th>
+                  <th className="text-right">{t('本地/在途/分到', 'Loc/Trn/Alc')}</th>
+                  <th className="text-right">{t('会断码', 'At Risk')}</th>
+                  <th className="text-right">{t('建议下单', 'Order')}</th>
                 </tr>
               </thead>
               <tbody>
                 {colorGroups.map((group) => {
                   const entry = group.perCountry.find((c) => c.cc === v9Country)!;
                   const m = entry.metrics;
+                  const cLabel =
+                    group.colorName === '未录颜色' ? t('未录颜色', 'Unrecorded') : td(group.colorName);
                   return (
                     <tr
                       key={group.colorName}
                       className={onSelectColor ? 'is-clickable' : undefined}
                       onClick={() => onSelectColor?.(group.colorName)}
-                      title={`点击切换至颜色【${group.colorName}】`}
+                      title={tf('点击切换至颜色【{color}】', 'Switch to color [{color}]', { color: cLabel })}
                     >
                       <td>
-                        <strong>{group.colorName}</strong>
+                        <strong>{cLabel}</strong>
                       </td>
                       <td>
                         <div className="sku-fcr-inline-badges">
@@ -1463,18 +1533,18 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                               }`}
                               title={
                                 entry.waterfall.leveledEndDate
-                                  ? `拉平终点 ${entry.waterfall.leveledEndDate}`
+                                  ? tf('拉平终点 {d}', 'Leveled to {d}', { d: entry.waterfall.leveledEndDate })
                                   : undefined
                               }
                             >
-                              {fourCountryReplenishmentWaterfallLabel(entry.waterfall.level, {
+                              {td(fourCountryReplenishmentWaterfallLabel(entry.waterfall.level, {
                                 short: true,
-                              })}
+                              }))}
                             </span>
                           )}
                           {entry.targetTooLow && (
                             <span className="sku-fcr-mini-tone tone-below">
-                              {FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
+                              {td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}
                             </span>
                           )}
                         </div>
@@ -1503,20 +1573,20 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       {mode === 'color' && v9Country === null && (
         <section className="sku-fcr-section-card">
           <div className="sku-fcr-section-head">
-            <strong>{activeColorName} · 尺码 × 四国状态矩阵</strong>
-            <span>点击任意尺码切换至单 SKU 详情</span>
+            <strong>{tf('{color} · 尺码 × 四国状态矩阵', '{color} · Size × 4-Site Status Matrix', { color: td(activeColorName) })}</strong>
+            <span>{t('点击任意尺码切换至单 SKU 详情', 'Click any size for SKU details')}</span>
           </div>
           <div className="sku-fcr-table-scroll">
             <table className="sku-fcr-table">
               <thead>
                 <tr>
-                  <th>尺码</th>
+                  <th>{t('尺码', 'Size')}</th>
                   {REPLENISHMENT_V9_COUNTRIES.map((cc) => (
                     <th key={cc} className="text-right">
-                      {COUNTRY_SHORT_LABEL[cc]}
+                      {tc(COUNTRY_SHORT_LABEL[cc], true)}
                     </th>
                   ))}
-                  <th className="text-right">合计下单</th>
+                  <th className="text-right">{t('合计下单', 'Total')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1536,11 +1606,11 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                       key={row.sku}
                       className={onSelectSku ? 'is-clickable' : undefined}
                       onClick={() => onSelectSku?.(row.sku)}
-                      title={`点击切换至单码 ${displaySku}`}
+                      title={tf('点击切换至单码 {sku}', 'Switch to SKU {sku}', { sku: displaySku })}
                     >
                       <td>
                         <div className="sku-fcr-color-cell">
-                          <strong>{row.size || displaySku}</strong>
+                          <strong>{row.size ? td(row.size) : displaySku}</strong>
                           <small className="font-mono">{displaySku}</small>
                         </div>
                       </td>
@@ -1561,7 +1631,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                               </span>
                               <small className="font-mono">
                                 {orderQty > 0 ? `+${formatInt(orderQty)}` : '0'}
-                                {targetTooLow ? ` · ${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}` : ''}
+                                {targetTooLow ? ` · ${td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}` : ''}
                               </small>
                             </div>
                           </td>
@@ -1585,22 +1655,25 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
         <section className="sku-fcr-section-card">
           <div className="sku-fcr-section-head">
             <strong>
-              {decisionCountryByCode(v9Country).name} · {activeColorName} 尺码明细
+              {tf('{country} · {color} 尺码明细', '{country} · {color} Size Breakdown', {
+                country: tc(decisionCountryByCode(v9Country).name),
+                color: td(activeColorName),
+              })}
             </strong>
-            <span>点击尺码行查看单 SKU 补货计划</span>
+            <span>{t('点击尺码行查看单 SKU 补货计划', 'Click row for SKU order plan')}</span>
           </div>
           <div className="sku-fcr-table-scroll">
             <table className="sku-fcr-table">
               <thead>
                 <tr>
-                  <th>尺码</th>
-                  <th>定性 / V10标签</th>
-                  <th className="text-right">本地</th>
-                  <th className="text-right">在途</th>
-                  <th className="text-right">分到 / 瀑布</th>
-                  <th className="text-right">日均</th>
-                  <th>首缺日</th>
-                  <th className="text-right">下单</th>
+                  <th>{t('尺码', 'Size')}</th>
+                  <th>{t('定性 / V10标签', 'Status / V10')}</th>
+                  <th className="text-right">{t('本地', 'Loc')}</th>
+                  <th className="text-right">{t('在途', 'Trn')}</th>
+                  <th className="text-right">{t('分到 / 瀑布', 'Alloc / Tier')}</th>
+                  <th className="text-right">{t('日均', 'Daily')}</th>
+                  <th>{t('首缺日', '1st Out')}</th>
+                  <th className="text-right">{t('下单', 'Order')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1625,11 +1698,11 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                       key={row.sku}
                       className={onSelectSku ? 'is-clickable' : undefined}
                       onClick={() => onSelectSku?.(row.sku)}
-                      title={`点击切换至单码 ${displaySku}`}
+                      title={tf('点击切换至单码 {sku}', 'Switch to SKU {sku}', { sku: displaySku })}
                     >
                       <td>
                         <div className="sku-fcr-color-cell">
-                          <strong>{row.size || displaySku}</strong>
+                          <strong>{row.size ? td(row.size) : displaySku}</strong>
                           <small className="font-mono">{displaySku}</small>
                         </div>
                       </td>
@@ -1642,16 +1715,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                             {targetTooLow && (
                               <span
                                 className="sku-fcr-mini-tone tone-below"
-                                title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+                                title={td(FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION)}
                               >
-                                {FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
+                                {td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}
                               </span>
                             )}
                           </div>
                           <small>
-                            {fourCountryReplenishmentTrackLabel(rowRhythmTrack)}
+                            {td(fourCountryReplenishmentTrackLabel(rowRhythmTrack))}
                             {state.risk.warnings.length > 0
-                              ? ` · ${state.risk.warnings.join('、')}`
+                              ? ` · ${state.risk.warnings.map((w) => td(w)).join(t('、', ', '))}`
                               : ''}
                           </small>
                         </div>
@@ -1662,19 +1735,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                         {formatInt(row.production.allocated[v9Country])}
                         {wf && wf.level !== 'NO_NEED' && (
                           <small
-                            title={wf.leveledEndDate ? `拉平终点 ${wf.leveledEndDate}` : undefined}
+                            title={wf.leveledEndDate ? tf('拉平终点 {d}', 'Leveled to {d}', { d: wf.leveledEndDate }) : undefined}
                           >
-                            {fourCountryReplenishmentWaterfallLabel(wf.level, { short: true })}
+                            {td(fourCountryReplenishmentWaterfallLabel(wf.level, { short: true }))}
                           </small>
                         )}
                       </td>
                       <td className="text-right font-mono">{formatDaily(state.realDaily)}</td>
                       <td className="font-mono">
                         {state.currentStockout
-                          ? '已缺货'
+                          ? t('已缺货', 'Out')
                           : state.risk.firstStockoutDate
                             ? state.risk.firstStockoutDate.slice(5)
-                            : '不断货'}
+                            : t('不断货', 'None')}
                       </td>
                       <td
                         className={`text-right font-mono font-semibold ${orderQty > 0 ? 'text-primary' : 'text-muted-foreground'}`}
@@ -1693,19 +1766,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
       {mode === 'sku' && v9Country === null && singleSkuRow && (
         <section className="sku-fcr-section-card">
           <div className="sku-fcr-section-head">
-            <strong>单 SKU 四国横向补货对比</strong>
-            <span>点击国家行切入单国补货计划与双轨曲线</span>
+            <strong>{t('单 SKU 四国横向补货对比', 'SKU 4-Site Replenishment Matrix')}</strong>
+            <span>{t('点击国家行切入单国补货计划与双轨曲线', 'Click a site for plan & dual-track curve')}</span>
           </div>
           <div className="sku-fcr-table-scroll">
             <table className="sku-fcr-table">
               <thead>
                 <tr>
-                  <th>国家</th>
-                  <th>定位 / V10状态</th>
-                  <th className="text-right">本地/在途/分货</th>
-                  <th className="text-right">日均</th>
-                  <th>首缺 / 覆盖</th>
-                  <th className="text-right">下单</th>
+                  <th>{t('国家', 'Site')}</th>
+                  <th>{t('定位 / V10状态', 'Tier / V10')}</th>
+                  <th className="text-right">{t('本地/在途/分货', 'Loc/Trn/Alc')}</th>
+                  <th className="text-right">{t('日均', 'Daily')}</th>
+                  <th>{t('首缺 / 覆盖', 'Out / Cover')}</th>
+                  <th className="text-right">{t('下单', 'Order')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1713,15 +1786,16 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   ({ cc, metrics, statusBadge, targetTooLow, rhythmTrackInfo, primaryWaterfall }) => {
                     const state = singleSkuRow.countries[cc];
                     const priority = state?.orderPlan?.priority;
+                    const siteDisplay = tc(decisionCountryByCode(cc).name);
                     return (
                       <tr
                         key={cc}
                         className="is-clickable"
                         onClick={() => onSelectCountry(SCOPE_BY_V9_COUNTRY[cc])}
-                        title={`点击切换至${decisionCountryByCode(cc).name}详情`}
+                        title={tf('点击切换至{country}详情', 'Switch to {country} details', { country: siteDisplay })}
                       >
                         <td>
-                          <strong>{decisionCountryByCode(cc).name}</strong>
+                          <strong>{siteDisplay}</strong>
                         </td>
                         <td>
                           <div className="sku-fcr-cell-stack">
@@ -1733,9 +1807,9 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                               {targetTooLow && (
                                 <span
                                   className="sku-fcr-mini-tone tone-below"
-                                  title={FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION}
+                                  title={td(FOUR_COUNTRY_TARGET_TOO_LOW_DESCRIPTION)}
                                 >
-                                  {FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}
+                                  {td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}
                                 </span>
                               )}
                               {primaryWaterfall && (
@@ -1746,9 +1820,9 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                                       : 'tone-neutral'
                                   }`}
                                 >
-                                  {fourCountryReplenishmentWaterfallLabel(primaryWaterfall.level, {
+                                  {td(fourCountryReplenishmentWaterfallLabel(primaryWaterfall.level, {
                                     short: true,
-                                  })}
+                                  }))}
                                 </span>
                               )}
                             </div>
@@ -1756,7 +1830,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                               <small>
                                 {[
                                   rhythmTrackInfo.label,
-                                  state.risk.warnings.join('、'),
+                                  state.risk.warnings.map((w) => td(w)).join(t('、', ', ')),
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')}
@@ -1771,10 +1845,10 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                         <td className="text-right font-mono">{formatDaily(metrics.realDaily)}</td>
                         <td className="font-mono">
                           {state.currentStockout
-                            ? '已缺货'
+                            ? t('已缺货', 'Out')
                             : metrics.firstStockoutDate
                               ? metrics.firstStockoutDate.slice(5)
-                              : '不断货'}
+                              : t('不断货', 'None')}
                           <small>
                             {formatDays(metrics.shippingCoverageDays)}/
                             {formatDays(metrics.fullCoverageDays)}
@@ -1789,7 +1863,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                                 ? `+${formatInt(metrics.orderQuantity)}`
                                 : '0'}
                             </strong>
-                            {priority && <small>{priority}</small>}
+                            {priority && <small>{td(priority)}</small>}
                           </div>
                         </td>
                       </tr>
@@ -1809,35 +1883,37 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             <div className="sku-fcr-section-head">
               <strong>
                 <CalendarClock size={12} className="inline mr-1" />
-                补货下单计划
+                {t('补货下单计划', 'Replenishment Order Plan')}
               </strong>
               <span className="font-mono">
-                {singleSkuCountryState.orderPlan.priority} ·{' '}
-                {fourCountryReplenishmentTrackLabel(singleSkuRhythmTrack)}
+                {td(singleSkuCountryState.orderPlan.priority)} ·{' '}
+                {td(fourCountryReplenishmentTrackLabel(singleSkuRhythmTrack))}
                 {isEntryTargetTooLow(singleSkuRow, v9Country)
-                  ? ` · ${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL}`
+                  ? ` · ${td(FOUR_COUNTRY_TARGET_TOO_LOW_LABEL)}`
                   : ''}
               </span>
             </div>
             {singleSkuCountryState.orderPlan.priority === '暂停' && (
               <div className="sku-fcr-note-strip is-warning">
-                建议暂停下单：{fourCountryReplenishmentPauseReason(singleSkuCountryState)}
+                {tf('建议暂停下单：{reason}', 'Order Paused: {reason}', {
+                  reason: td(fourCountryReplenishmentPauseReason(singleSkuCountryState)),
+                })}
               </div>
             )}
             <div className="sku-fcr-plan-meta font-mono">
               <span>
-                顺延损失：{formatInt(singleSkuCountryState.orderPlan.delayLostSales)} 双
+                {tf('顺延损失：{qty} 双', 'Delay Lost: {qty} prs', { qty: formatInt(singleSkuCountryState.orderPlan.delayLostSales) })}
               </span>
               <span>
-                目标份额：
+                {t('目标份额：', 'Target Share: ')}
                 {singleSkuCountryState.skuShare === null ||
                 singleSkuCountryState.skuShare === undefined
-                  ? '待确认'
+                  ? t('待确认', 'Pending')
                   : `${formatInt(singleSkuCountryState.skuShare * 100)}%`}
               </span>
               {singleSkuCountryState.rhythmMetrics?.rhythmStockoutDate && (
                 <span>
-                  节奏首断：{singleSkuCountryState.rhythmMetrics.rhythmStockoutDate}
+                  {tf('节奏首断：{d}', 'Rhythm Out: {d}', { d: singleSkuCountryState.rhythmMetrics.rhythmStockoutDate })}
                 </span>
               )}
             </div>
@@ -1847,27 +1923,27 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                   <div className="sku-fcr-order-card" key={order.orderDate}>
                     <div className="sku-fcr-order-card-head">
                       <div className="sku-fcr-order-card-main font-mono">
-                        <strong>{order.orderDate} 下单</strong>
+                        <strong>{tf('{d} 下单', 'Order {d}', { d: order.orderDate })}</strong>
                         <span
                           className={`sku-fcr-order-qty-pill ${order.quantity > 0 ? 'is-positive' : 'is-zero'}`}
                         >
-                          +{formatInt(order.quantity)} 双
+                          {tf('+{qty} 双', '+{qty} prs', { qty: formatInt(order.quantity) })}
                         </span>
                       </div>
                       <span className="sku-fcr-order-pool-pill font-mono">
-                        余池抵扣 {formatInt(order.poolDeduction)} 双
+                        {tf('余池抵扣 {qty} 双', 'Pool -{qty} prs', { qty: formatInt(order.poolDeduction) })}
                       </span>
                     </div>
                     <div className="sku-fcr-order-card-dates font-mono">
-                      <span>预计 {order.arrivalDate} 到仓</span>
+                      <span>{tf('预计 {d} 到仓', 'ETA {d}', { d: order.arrivalDate })}</span>
                       <span className="sku-fcr-order-date-sep" aria-hidden="true">·</span>
-                      <span>覆盖至 {order.windowEndDate}</span>
+                      <span>{tf('覆盖至 {d}', 'Covers -> {d}', { d: order.windowEndDate })}</span>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="sku-fcr-muted-box">当前排期窗口无建议下单计划</div>
+              <div className="sku-fcr-muted-box">{t('当前排期窗口无建议下单计划', 'No suggested orders in planning window')}</div>
             )}
           </section>
 
@@ -1876,16 +1952,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             <div className="sku-fcr-section-head">
               <strong>
                 <PackageCheck size={12} className="inline mr-1" />
-                缺货与恢复段 · 操作建议
+                {t('缺货与恢复段 · 操作建议', 'Stockout Segments & Action Advice')}
               </strong>
             </div>
             {singleSkuCountryState.risk.stockoutSegments.length > 0 ? (
               <ul className="sku-fcr-segments-list font-mono">
                 {singleSkuCountryState.risk.stockoutSegments.map((seg) => (
                   <li key={seg.startDate}>
-                    <strong>{seg.startDate}</strong> → {seg.resumedDate || '预测期内未恢复'}
+                    <strong>{seg.startDate}</strong> → {seg.resumedDate || t('预测期内未恢复', 'Unrecovered in horizon')}
                     <span>
-                      {seg.days} 天 · 损失 {formatInt(seg.lostSales)} 双
+                      {tf('{days} 天 · 损失 {lost} 双', '{days}d · Lost {lost} prs', {
+                        days: seg.days,
+                        lost: formatInt(seg.lostSales),
+                      })}
                     </span>
                   </li>
                 ))}
@@ -1893,33 +1972,33 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
             ) : (
               <p className="sku-fcr-muted-line">
                 {singleSkuCountryState.realDaily > 0
-                  ? '预测期内没有缺货段'
-                  : '无有效销量，不能据此判定库存充足'}
+                  ? t('预测期内没有缺货段', 'No stockout segments in forecast horizon')
+                  : t('无有效销量，不能据此判定库存充足', 'No valid demand; cannot confirm sufficient stock')}
               </p>
             )}
             {singleSkuCountryState.rhythmMetrics &&
               singleSkuCountryState.rhythmMetrics.rhythmStockoutSegments.length > 0 && (
                 <p className="fcr-rhythm-segment-line font-mono">
-                  节奏轨缺段：
+                  {t('节奏轨缺段：', 'Rhythm Stockouts: ')}
                   {singleSkuCountryState.rhythmMetrics.rhythmStockoutSegments
                     .map(
                       (s) =>
-                        `${s.startDate.slice(5)}→${s.resumedDate ? s.resumedDate.slice(5) : '未恢复'}(${s.days}天)`,
+                        `${s.startDate.slice(5)}→${s.resumedDate ? s.resumedDate.slice(5) : t('未恢复', 'Unrec')}(${s.days}${t('天', 'd')})`,
                     )
-                    .join('；')}
+                    .join(t('；', '; '))}
                 </p>
               )}
             <ul className="sku-fcr-advice-list">
               {fourCountryReplenishmentWarningAdvice(singleSkuRow, v9Country).map(
                 (advice) => (
-                  <li key={advice}>{advice}</li>
+                  <li key={advice}>{td(advice)}</li>
                 ),
               )}
             </ul>
             {singleSkuCountryState.issues.length > 0 && (
               <div className="sku-fcr-note-strip">
-                <strong>输入与估算提示：</strong>
-                {singleSkuCountryState.issues.join('；')}
+                <strong>{t('输入与估算提示：', 'Input & Estimation Notes: ')}</strong>
+                {singleSkuCountryState.issues.map((issue) => td(issue)).join(t('；', '; '))}
               </div>
             )}
           </section>
@@ -1939,19 +2018,19 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
           <div className="sku-fcr-section-head">
             <strong>
               <Layers size={12} className="inline mr-1" />
-              生产分货批次 · 出货日 → 到仓日
+              {t('生产分货批次 · 出货日 → 到仓日', 'Allocated Prod Batches · Ship → Arrival')}
             </strong>
-            <span>悬停批次高亮上方曲线</span>
+            <span>{t('悬停批次高亮上方曲线', 'Hover row to highlight curve')}</span>
           </div>
           {singleCountryBatches.length > 0 ? (
             <div className="sku-fcr-table-scroll">
               <table className="sku-fcr-table">
                 <thead>
                   <tr>
-                    <th>出货日</th>
-                    <th>到仓日</th>
-                    <th className="text-right">分到数量</th>
-                    <th className="text-right">距基准</th>
+                    <th>{t('出货日', 'Ship Date')}</th>
+                    <th>{t('到仓日', 'Arrival Date')}</th>
+                    <th className="text-right">{t('分到数量', 'Allocated')}</th>
+                    <th className="text-right">{t('距基准', 'vs Base')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1974,7 +2053,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                         <td className="font-mono">
                           <strong>{batch.shipmentDate}</strong>
                           {dayDiff < 0 && (
-                            <span className="sku-fcr-shipped-tag">已出货</span>
+                            <span className="sku-fcr-shipped-tag">{t('已出货', 'Shipped')}</span>
                           )}
                         </td>
                         <td className="font-mono text-primary font-semibold">
@@ -1986,8 +2065,8 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
                         <td className="text-right font-mono text-muted-foreground">
                           {Number.isFinite(dayDiff)
                             ? dayDiff <= 0
-                              ? `早 ${-dayDiff}天`
-                              : `${dayDiff}天后`
+                              ? tf('早 {d}天', '{d}d early', { d: -dayDiff })
+                              : tf('{d}天后', '+{d}d', { d: dayDiff })
                             : '—'}
                         </td>
                       </tr>
@@ -1997,7 +2076,7 @@ export const SkuFourCountryReplenishmentTab: React.FC<SkuFourCountryReplenishmen
               </table>
             </div>
           ) : (
-            <div className="sku-fcr-muted-box">该维度在当前国家暂无分到的生产批次</div>
+            <div className="sku-fcr-muted-box">{t('该维度在当前国家暂无分到的生产批次', 'No allocated production batches for this selection')}</div>
           )}
         </section>
       )}

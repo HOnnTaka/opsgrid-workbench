@@ -5,10 +5,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
+import { useLocale } from '@/i18n';
 import {
-  PRODUCT_STATUSES,
   PRODUCT_STATUS_CONFIGS,
-  type ProductStatus,
+  getProductStatusDesc,
+  getProductStatusLabel,
 } from './style-position-service';
 
 export interface ProductStatusSelectorProps {
@@ -31,32 +32,22 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
     disabled = false,
     mini = false,
     className = '',
-    titlePrefix = '商品状态',
+    titlePrefix,
   }) => {
     const [open, setOpen] = useState(false);
+    const { locale, t, tf, td } = useLocale();
+    const resolvedTitlePrefix = titlePrefix ? td(titlePrefix) : t('商品状态', 'Product Status');
 
     const normVal = (value || '').trim();
     const isDiscontinued = normVal === '停售';
-    const config = isDiscontinued
-      ? PRODUCT_STATUS_CONFIGS['停售']
-      : (PRODUCT_STATUS_CONFIGS['在售'] || {
-          label: '在售',
-          desc: '正常在售商品',
-          color: 'var(--success)',
-          bg: 'var(--success-bg, rgba(16, 185, 129, 0.12))',
-          border: 'var(--success-border, rgba(16, 185, 129, 0.3))',
-          badgeClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30 font-medium',
-          dotClass: 'bg-emerald-500',
-        });
+    const currentKey = isDiscontinued ? '停售' : '在售';
+    const config = PRODUCT_STATUS_CONFIGS[currentKey];
+    const currentLabel = getProductStatusLabel(currentKey, locale);
+    const currentDesc = getProductStatusDesc(currentKey, locale);
 
     const origVal = (originalValue || '').trim();
-    const isOrigDiscontinued = origVal === '停售';
-    const origConfig = isOrigDiscontinued
-      ? PRODUCT_STATUS_CONFIGS['停售']
-      : {
-          label: '在售',
-          desc: '正常在售商品',
-        };
+    const origKey = origVal === '停售' ? '停售' : '在售';
+    const origLabel = getProductStatusLabel(origKey, locale);
 
     const handleSelect = (status: string | null) => {
       onChange(status);
@@ -78,8 +69,11 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
             } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
             title={
               isDraft && originalValue !== undefined
-                ? `待保存修改：原【${origConfig.label}】 → 现【${config.label}】`
-                : `${titlePrefix}: ${config.label} (${config.desc})`
+                ? tf('待保存修改：原【{old}】 → 现【{next}】', 'Pending edit: {old} -> {next}', {
+                    old: origLabel,
+                    next: currentLabel,
+                  })
+                : `${resolvedTitlePrefix}: ${currentLabel} (${currentDesc})`
             }
           >
             <div className="flex items-center gap-1 min-w-0">
@@ -88,7 +82,7 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
                   isDraft ? 'animate-pulse' : ''
                 }`}
               />
-              <span className="truncate font-medium">{config.label}</span>
+              <span className="truncate font-medium">{currentLabel}</span>
             </div>
 
             <ChevronDown
@@ -101,7 +95,7 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
             {isDraft && (
               <span
                 className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-background"
-                title="待保存状态草稿"
+                title={t('待保存状态草稿', 'Unsaved status draft')}
               />
             )}
           </button>
@@ -110,16 +104,16 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
         <PopoverContent
           align="start"
           sideOffset={4}
-          className="w-36 p-1 frosted-popover border shadow-xl rounded-lg animate-in fade-in-50 zoom-in-95"
+          className="w-40 p-1 frosted-popover border shadow-xl rounded-lg animate-in fade-in-50 zoom-in-95"
         >
           <div className="px-2 py-1 border-b mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
             <span className="font-semibold text-foreground flex items-center gap-1">
               <Tag className="w-3 h-3 text-primary" />
-              设置{titlePrefix}
+              {tf('设置{prefix}', 'Set {prefix}', { prefix: resolvedTitlePrefix })}
             </span>
             {isDraft && (
               <span className="text-amber-600 dark:text-amber-400 text-[10px]">
-                原: {origConfig.label}
+                {tf('原: {old}', 'Orig: {old}', { old: origLabel })}
               </span>
             )}
           </div>
@@ -137,7 +131,7 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
             >
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-500" />
-                <span className="font-medium text-xs">在售</span>
+                <span className="font-medium text-xs">{t('在售', 'On Sale')}</span>
               </div>
               {!isDiscontinued && <Check size={13} className="text-primary shrink-0" />}
             </button>
@@ -154,7 +148,7 @@ export const ProductStatusSelector: React.FC<ProductStatusSelectorProps> = memo(
             >
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-2 h-2 rounded-full shrink-0 bg-rose-500" />
-                <span className="font-medium text-xs">停售</span>
+                <span className="font-medium text-xs">{t('停售', 'Discontinued')}</span>
               </div>
               {isDiscontinued && <Check size={13} className="text-primary shrink-0" />}
             </button>

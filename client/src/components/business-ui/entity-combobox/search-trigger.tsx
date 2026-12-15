@@ -21,6 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@client/src/components/ui/tooltip';
+import { useLocale } from '@/i18n';
 
 export type SearchTriggerProps = {
   size?: ComboboxSize;
@@ -52,7 +53,7 @@ export type SearchTriggerProps = {
 
 export const SearchTrigger = ({
   size = 'medium',
-  placeholder = '请选择',
+  placeholder,
   maxTagCount,
   maxTagTextLength,
   tagClosable = true,
@@ -71,6 +72,8 @@ export const SearchTrigger = ({
     open,
     disabled,
   } = useEntityComboboxContext();
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择', 'Select...');
 
   const selectedArray = Array.isArray(selectedValue) ? selectedValue : [];
 
@@ -223,7 +226,7 @@ export const SearchTrigger = ({
             )}
           </div>
         ) : (
-          <span className="text-muted-foreground">{placeholder}</span>
+          <span className="text-muted-foreground">{resolvedPlaceholder}</span>
         )}
       </div>
 

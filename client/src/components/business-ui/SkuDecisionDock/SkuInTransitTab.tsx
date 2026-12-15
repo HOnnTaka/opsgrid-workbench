@@ -1,4 +1,5 @@
 import { type FC, useEffect, useMemo, useState } from 'react';
+import { useLocale } from '@/i18n';
 import {
   Ship,
   Calendar,
@@ -109,6 +110,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
   allSpuColors,
   fallbackColorName,
 }) => {
+  const { t, tf, td, tc, nf } = useLocale();
   // 国家过滤（若在单国模式下）与有效性过滤，全量按单据最新时间倒序排列（最新提单/发运排在最前）
   const validFilteredItems = useMemo(() => {
     const list = filterInTransitItems(inTransitItems, countryScope);
@@ -203,7 +205,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
     return (
       <div className="p-8 text-center text-muted-foreground text-xs font-mono">
         <Clock size={16} className="inline-block animate-spin mr-2" />
-        正在加载海外在途明细...
+        {t('正在加载海外在途明细...', 'Loading overseas transit details...')}
       </div>
     );
   }
@@ -218,26 +220,32 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-foreground flex items-center gap-1.5 whitespace-nowrap">
-              <span>海外在途总览</span>
+              <span>{t('海外在途总览', 'Overseas Transit Overview')}</span>
               <span className="text-[10px] font-normal text-muted-foreground bg-muted/60 px-1 py-0.2 rounded border border-border/40">
-                近3个月
+                {t('近3个月', 'Last 3M')}
               </span>
             </div>
             <div
               className="text-[10px] text-muted-foreground truncate whitespace-nowrap"
               title={
                 mode === 'sku'
-                  ? `共 ${filteredItems.length} 个明细批次（展示活跃在途及近90天到货）`
-                  : `共 ${aggregatedBatches.length} 个聚合批次（含 ${filteredItems.length} 条SKU明细 · 悬浮卡片左侧看拆解）`
+                  ? tf('共 {count} 个明细批次（展示活跃在途及近90天到货）', '{count} batch lines (active transit & arrivals within 90d)', { count: filteredItems.length })
+                  : tf('共 {batches} 个聚合批次（含 {rows} 条SKU明细 · 悬浮卡片左侧看拆解）', '{batches} batches ({rows} SKU lines · hover card left for breakdown)', { batches: aggregatedBatches.length, rows: filteredItems.length })
               }
             >
               {mode === 'sku' ? (
                 <>
-                  共 <strong className="text-foreground font-mono select-all">{filteredItems.length}</strong> 个批次（活跃在途及近90天到货）
+                  {t('共 ', '')}
+                  <strong className="text-foreground font-mono select-all">{filteredItems.length}</strong>
+                  {t(' 个批次（活跃在途及近90天到货）', ' batches (active transit & arrivals in 90d)')}
                 </>
               ) : (
                 <>
-                  共 <strong className="text-foreground font-mono select-all">{aggregatedBatches.length}</strong> 批 (<span className="font-mono">{filteredItems.length}</span> 条明细) · 悬浮看拆解
+                  {t('共 ', '')}
+                  <strong className="text-foreground font-mono select-all">{aggregatedBatches.length}</strong>
+                  {t(' 批 (', ' batches (')}
+                  <span className="font-mono">{filteredItems.length}</span>
+                  {t(' 条明细) · 悬浮看拆解', ' lines) · Hover for breakdown')}
                 </>
               )}
             </div>
@@ -247,36 +255,39 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
           <div
             className="cursor-pointer hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             onClick={() => setFilterMode('all')}
-            title={`总的海外在途 = tms在途 (${totalTmsQty.toLocaleString('zh-CN')}) + 已计划发货 (${effectivePlannedQty.toLocaleString('zh-CN')})`}
+            title={tf('总的海外在途 = tms在途 ({tms}) + 已计划发货 ({planned})', 'Total Overseas Transit = TMS Transit ({tms}) + Planned Ship ({planned})', {
+              tms: nf(totalTmsQty),
+              planned: nf(effectivePlannedQty),
+            })}
           >
-            <div className="text-[10px] font-semibold text-primary whitespace-nowrap">海外在途</div>
+            <div className="text-[10px] font-semibold text-primary whitespace-nowrap">{t('海外在途', 'Overseas Transit')}</div>
             <div className="text-sm font-bold font-mono text-primary whitespace-nowrap leading-tight">
-              <span className="select-all">{totalOverseasInTransit.toLocaleString('zh-CN')}</span>
-              <span className="text-[10px] font-normal ml-0.5">件</span>
+              <span className="select-all">{nf(totalOverseasInTransit)}</span>
+              <span className="text-[10px] font-normal ml-0.5">{t('件', 'pcs')}</span>
             </div>
           </div>
           <div className="w-px h-5 bg-border/60 shrink-0" />
           <div
             className="cursor-pointer hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             onClick={() => setFilterMode('tms')}
-            title="点击仅看干线已装柜/运输中批次"
+            title={t('点击仅看干线已装柜/运输中批次', 'Click to filter loaded / in-transit TMS batches')}
           >
-            <div className="text-[10px] text-muted-foreground whitespace-nowrap">tms在途</div>
+            <div className="text-[10px] text-muted-foreground whitespace-nowrap">{t('tms在途', 'TMS Transit')}</div>
             <div className="text-xs font-bold font-mono text-foreground whitespace-nowrap leading-tight">
-              <span className="select-all">{totalTmsQty.toLocaleString('zh-CN')}</span>
-              <span className="text-[10px] font-normal ml-0.5">件</span>
+              <span className="select-all">{nf(totalTmsQty)}</span>
+              <span className="text-[10px] font-normal ml-0.5">{t('件', 'pcs')}</span>
             </div>
           </div>
           <div className="w-px h-5 bg-border/60 shrink-0" />
           <div
             className="cursor-pointer hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             onClick={() => setFilterMode('planned')}
-            title="点击仅看已计划发货批次 (FHD发货单 / XQ需求单)"
+            title={t('点击仅看已计划发货批次 (FHD发货单 / XQ需求单)', 'Click to filter planned shipments (FHD / XQ)')}
           >
-            <div className="text-[10px] text-muted-foreground whitespace-nowrap">已计划发货</div>
+            <div className="text-[10px] text-muted-foreground whitespace-nowrap">{t('已计划发货', 'Planned Ship')}</div>
             <div className="text-xs font-bold font-mono text-foreground whitespace-nowrap leading-tight">
-              <span className="select-all">{effectivePlannedQty.toLocaleString('zh-CN')}</span>
-              <span className="text-[10px] font-normal ml-0.5">件</span>
+              <span className="select-all">{nf(effectivePlannedQty)}</span>
+              <span className="text-[10px] font-normal ml-0.5">{t('件', 'pcs')}</span>
             </div>
           </div>
         </div>
@@ -292,7 +303,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
             }`}
           onClick={() => setFilterMode('all')}
         >
-          全部批次 ({aggregatedBatches.length})
+          {tf('全部批次 ({count})', 'All ({count})', { count: aggregatedBatches.length })}
         </button>
         <button
           type="button"
@@ -302,7 +313,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
             }`}
           onClick={() => setFilterMode('tms')}
         >
-          tms在途 ({aggregatedBatches.filter((b) => !b.isPlanned).length})
+          {tf('tms在途 ({count})', 'TMS ({count})', { count: aggregatedBatches.filter((b) => !b.isPlanned).length })}
         </button>
         <button
           type="button"
@@ -312,20 +323,20 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
             }`}
           onClick={() => setFilterMode('planned')}
         >
-          已计划发货 ({aggregatedBatches.filter((b) => b.isPlanned).length})
+          {tf('已计划发货 ({count})', 'Planned ({count})', { count: aggregatedBatches.filter((b) => b.isPlanned).length })}
         </button>
       </div>
 
       {displayedBatches.length === 0 ? (
         <div className="p-6 text-center text-muted-foreground text-xs">
           <Ship size={28} className="mx-auto mb-1.5 opacity-30 text-primary" />
-          <p className="font-semibold text-foreground/80 mb-0.5">当前分类暂无明细</p>
+          <p className="font-semibold text-foreground/80 mb-0.5">{t('当前分类暂无明细', 'No batches in this category')}</p>
           <p className="text-[11px] text-muted-foreground">
             {filterMode === 'planned'
-              ? '当前筛选条件下暂无已计划发货（待出库）批次。'
+              ? t('当前筛选条件下暂无已计划发货（待出库）批次。', 'No planned shipment (pending dispatch) batches under current filters.')
               : filterMode === 'tms'
-                ? '当前筛选条件下暂无干线在途批次。'
-                : `SKU ${skuCode} 当前在对应站点无在途或计划发货批次。`}
+                ? t('当前筛选条件下暂无干线在途批次。', 'No TMS in-transit batches under current filters.')
+                : tf('SKU {sku} 当前在对应站点无在途或计划发货批次。', 'No active transit or planned shipment batches for SKU {sku} at this site.', { sku: skuCode })}
           </p>
         </div>
       ) : (
@@ -333,7 +344,13 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
         <div className="in-transit-batches-list flex flex-col gap-2">
           {displayedBatches.map((batch) => {
             const item = batch.representative;
-            const countryStr = batch.countryStr;
+            const countryStr =
+              batch.countryStr === '未分配'
+                ? t('未分配', 'Unassigned')
+                : batch.countryStr
+                    .split('/')
+                    .map((part) => tc(part.trim()))
+                    .join('/');
             const isPlanned = batch.isPlanned;
             const qty = batch.totalQty;
             const showReceived = batch.isReceivedCompleted;
@@ -374,58 +391,61 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                     </span>
                     {isXq ? (
                       <span className="bg-info/15 text-info border border-info/30 text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0">
-                        需求单 XQ
+                        {t('需求单 XQ', 'Req XQ')}
                       </span>
                     ) : isFhd ? (
                       <span className="bg-primary/15 text-primary border border-primary/30 text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0">
-                        发货单 FHD
+                        {t('发货单 FHD', 'Ship FHD')}
                       </span>
                     ) : null}
                     <span
                       className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${statusBadgeColor(status)}`}
                     >
-                      {status}
+                      {td(status)}
                     </span>
                     {item.shippingMethod && (
                       <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded font-mono select-all shrink-0">
-                        {item.shippingMethod}
+                        {td(item.shippingMethod)}
                       </span>
                     )}
                     {mode === 'spu' ? (
                       <span
                         className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-mono shrink-0"
-                        title="鼠标悬浮在左侧查看按色/按码聚合明细"
+                        title={t('鼠标悬浮在左侧查看按色/按码聚合明细', 'Hover to view breakdown by color and size on the left')}
                       >
                         <Layers size={10} />
-                        {batch.colorCount}色 · {batch.skuCount}码
+                        {tf('{colors}色 · {sizes}码', '{colors} colors · {sizes} sizes', {
+                          colors: batch.colorCount,
+                          sizes: batch.skuCount,
+                        })}
                       </span>
                     ) : mode === 'color' ? (
                       <span
                         className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-mono shrink-0"
-                        title="鼠标悬浮在左侧查看按尺码聚合明细"
+                        title={t('鼠标悬浮在左侧查看按尺码聚合明细', 'Hover to view breakdown by size on the left')}
                       >
                         <Layers size={10} />
-                        {batch.skuCount}码
+                        {tf('{sizes}码', '{sizes} sizes', { sizes: batch.skuCount })}
                       </span>
                     ) : singleEntry ? (
                       <span className="text-[10px] text-muted-foreground bg-muted/70 px-1.5 py-0.5 rounded font-mono shrink-0">
-                        {singleEntry.sizeName !== '—' ? `${singleEntry.sizeName} · ` : ''}
+                        {singleEntry.sizeName !== '—' ? `${td(singleEntry.sizeName)} · ` : ''}
                         {singleEntry.sku}
                       </span>
                     ) : null}
                   </div>
                   <div className="text-right whitespace-nowrap shrink-0">
                     <span className="text-[10px] text-muted-foreground mr-1">
-                      {isPlanned ? '已计划发货' : showReceived ? '已接收' : 'tms在途'}
+                      {isPlanned ? t('已计划发货', 'Planned Ship') : showReceived ? t('已接收', 'Received') : t('tms在途', 'TMS Transit')}
                     </span>
                     <strong
                       className={`text-xs font-bold font-mono ${
                         showReceived ? 'text-success' : 'text-primary'
                       }`}
                     >
-                      +<span className="select-all">{displayQty.toLocaleString('zh-CN')}</span>
+                      +<span className="select-all">{nf(displayQty)}</span>
                     </strong>
-                    <span className="text-[10px] text-muted-foreground ml-0.5">件</span>
+                    <span className="text-[10px] text-muted-foreground ml-0.5">{t('件', 'pcs')}</span>
                   </div>
                 </div>
 
@@ -433,15 +453,15 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                 <div className="grid grid-cols-2 gap-2 text-[11px] mb-1.5">
                   <div className="flex items-baseline gap-1 min-w-0 truncate">
                     <span className="text-muted-foreground text-[10px] shrink-0">
-                      {isPlanned ? '暂定柜号:' : '柜号:'}
+                      {isPlanned ? t('暂定柜号:', 'Est. Container:') : t('柜号:', 'Container:')}
                     </span>
                     <strong className="font-mono text-foreground font-medium select-all truncate">
-                      {item.cabinetNo || (isPlanned ? '待装柜' : '—')}
+                      {item.cabinetNo || (isPlanned ? t('待装柜', 'Pending Load') : '—')}
                     </strong>
                   </div>
                   <div className="flex items-baseline gap-1 min-w-0 truncate">
                     <span className="text-muted-foreground text-[10px] shrink-0">
-                      {isXq ? '关联需求单号:' : '发货单号:'}
+                      {isXq ? t('关联需求单号:', 'Req Order No.:') : t('发货单号:', 'Shipment No.:')}
                     </span>
                     <span className="font-mono text-foreground/80 select-all truncate">
                       {item.orderNo || '—'}
@@ -455,7 +475,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                   <div className="timeline-strip bg-muted/30 rounded-md px-2 py-1.5 border border-border/30 flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex flex-col min-w-0">
                       <span className="text-muted-foreground flex items-center gap-0.5 text-[10px] whitespace-nowrap">
-                        <Clock size={10} className="shrink-0" /> 计划发货日
+                        <Clock size={10} className="shrink-0" /> {t('计划发货日', 'Planned Ship Date')}
                       </span>
                       <span className="font-mono font-medium text-foreground text-xs select-all whitespace-nowrap">
                         {formatDate(item.shipDate)}
@@ -463,7 +483,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                     </div>
                     <div className="flex flex-col min-w-0 bg-primary/10 rounded px-2 py-0.5 border border-primary/20 text-right">
                       <span className="text-primary font-semibold flex items-center justify-end gap-0.5 text-[9px] whitespace-nowrap">
-                        <Calendar size={9} className="shrink-0" /> 预计到货日
+                        <Calendar size={9} className="shrink-0" /> {t('预计到货日', 'Est. Arrival')}
                       </span>
                       <strong className="font-mono text-primary text-xs select-all whitespace-nowrap">
                         {formatDate(item.estimatedArrivalDate)}
@@ -476,7 +496,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px]">
                       <div className="flex flex-col min-w-0">
                         <span className="text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
-                          <Box size={10} className="shrink-0" /> 装柜
+                          <Box size={10} className="shrink-0" /> {t('装柜', 'Loaded')}
                         </span>
                         <span className="font-mono font-medium text-foreground text-xs select-all whitespace-nowrap">
                           {formatDate(item.zhuangGuiDate)}
@@ -485,7 +505,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
 
                       <div className="flex flex-col min-w-0">
                         <span className="text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
-                          <Truck size={10} className="shrink-0" /> 发货/出运
+                          <Truck size={10} className="shrink-0" /> {t('发货/出运', 'Shipped')}
                         </span>
                         <span className="font-mono font-medium text-foreground text-xs select-all whitespace-nowrap">
                           {formatDate(item.shipDate || item.chuYunDate)}
@@ -494,7 +514,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
 
                       <div className="flex flex-col min-w-0">
                         <span className="text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
-                          <Anchor size={10} className="shrink-0" /> 到港/站
+                          <Anchor size={10} className="shrink-0" /> {t('到港/站', 'Arrived Port')}
                         </span>
                         <span className="font-mono font-medium text-foreground text-xs select-all whitespace-nowrap">
                           {formatDate(item.portArrivalDate)}
@@ -503,7 +523,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
 
                       <div className="flex flex-col min-w-0 bg-primary/10 rounded px-1.5 py-0.5 border border-primary/20">
                         <span className="text-primary font-semibold flex items-center gap-0.5 text-[9px] whitespace-nowrap">
-                          <Calendar size={9} className="shrink-0" /> 预计到货 (+4天)
+                          <Calendar size={9} className="shrink-0" /> {t('预计到货 (+4天)', 'Est. Arrival (+4d)')}
                         </span>
                         <strong className="font-mono text-primary text-xs select-all whitespace-nowrap">
                           {formatDate(item.estimatedArrivalDate)}
@@ -514,7 +534,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                     {item.actualArrivalDate && (
                       <div className="mt-1 pt-1 border-t border-border/30 flex items-center gap-2 text-[10px] text-success font-medium">
                         <span className="flex items-center gap-1">
-                          <CheckCircle2 size={11} /> 实际入库到货时间:
+                          <CheckCircle2 size={11} /> {t('实际入库到货时间:', 'Actual Inbound Date:')}
                         </span>
                         <span className="font-mono text-xs select-all whitespace-nowrap">{formatDate(item.actualArrivalDate)}</span>
                       </div>
@@ -528,26 +548,26 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
                     {item.forwarderTrackingStatus && (
                       <div className="flex items-start gap-1.5 min-w-0">
                         <span className="text-muted-foreground text-[10px] whitespace-nowrap shrink-0">
-                          货代物流状态:
+                          {t('货代物流状态:', 'Forwarder Status:')}
                         </span>
                         <span
                           className="flex-1 min-w-0 text-foreground/80 text-[10px] truncate"
-                          title={item.forwarderTrackingStatus}
+                          title={td(item.forwarderTrackingStatus)}
                         >
-                          {item.forwarderTrackingStatus}
+                          {td(item.forwarderTrackingStatus)}
                         </span>
                       </div>
                     )}
                     {item.logisticsRemark && (
                       <div className="flex items-start gap-1.5 min-w-0">
                         <span className="text-muted-foreground text-[10px] whitespace-nowrap shrink-0">
-                          物流备注:
+                          {t('物流备注:', 'Logistics Note:')}
                         </span>
                         <span
                           className="flex-1 min-w-0 text-foreground/80 text-[10px] line-clamp-2 break-words"
-                          title={item.logisticsRemark}
+                          title={td(item.logisticsRemark)}
                         >
-                          {item.logisticsRemark}
+                          {td(item.logisticsRemark)}
                         </span>
                       </div>
                     )}
@@ -565,7 +585,7 @@ export const SkuInTransitTab: FC<SkuInTransitTabProps> = ({
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
           onClose={closeImmediately}
-          ariaLabel="海外在途批次悬浮详情"
+          ariaLabel={t('海外在途批次悬浮详情', 'Overseas Transit Batch Details')}
         >
           <InTransitBatchHoverContent batch={activeHoveredBatch} mode={mode} spuCode={skuCode} />
         </DockLeftHoverPortal>

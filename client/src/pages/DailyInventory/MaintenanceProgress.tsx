@@ -2,19 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { MAINTENANCE_DISCARDABLE_STAGES, MAINTENANCE_DISCARDED_MESSAGE, MAINTENANCE_SAVED_MESSAGE, MAINTENANCE_TERMINAL_STAGES, type MaintenanceDomain, type MaintenanceReceipt } from '@shared/maintenance-batch';
 import { MAINTENANCE_PROGRESS_EVENT, MAINTENANCE_SAVED_EVENT, announce, discardMaintenanceBatch, isMaintenanceBatchInFlight, markPendingUnregistered, markPendingCompleted, pendingMaintenance, queryMaintenanceBatch, receiptErrorText, retryMaintenanceBatch } from './maintenance-batch-service';
+import { tStatic, tfStatic, useLocale } from '@/i18n';
 
-const DOMAIN_LABELS: Record<MaintenanceDomain, string> = {
-  allocation: '返单比例',
-  'style-location': '款色定位',
-  target: '月度目标',
-  'size-curve': '尺码曲线',
-  'calculation-config': '计算配置',
+const DOMAIN_LABELS: Record<MaintenanceDomain, { zh: string; en: string }> = {
+  allocation: { zh: '返单比例', en: 'Alloc Ratios' },
+  'style-location': { zh: '款色定位', en: 'Style Positioning' },
+  target: { zh: '月度目标', en: 'Monthly Targets' },
+  'size-curve': { zh: '尺码曲线', en: 'Size Curves' },
+  'calculation-config': { zh: '计算配置', en: 'Calc Config' },
 };
 
-const STAGE_LABELS: Partial<Record<MaintenanceReceipt['stage'], string>> = {
-  queued: '排队中', validating: '校验中', writing: '写入多维表', verifying: '回读核验', committing: '提交数据库',
-  outbox_pending: '数据库已提交，等待多维表核验', outbox_failed: '多维表回写失败',
-  validation_failed: '写入前校验未通过', base_failed: '多维表未完成', database_failed: '数据库未提交', conflict: '版本或原值冲突',
+const STAGE_LABELS: Partial<Record<MaintenanceReceipt['stage'], { zh: string; en: string }>> = {
+  queued: { zh: '排队中', en: 'Queued' },
+  validating: { zh: '校验中', en: 'Validating' },
+  writing: { zh: '写入多维表', en: 'Writing to sheet' },
+  verifying: { zh: '回读核验', en: 'Verifying' },
+  committing: { zh: '提交数据库', en: 'Committing' },
+  outbox_pending: { zh: '数据库已提交，等待多维表核验', en: 'Committed, awaiting sheet verification' },
+  outbox_failed: { zh: '多维表回写失败', en: 'Sheet write-back failed' },
+  validation_failed: { zh: '写入前校验未通过', en: 'Pre-write validation failed' },
+  base_failed: { zh: '多维表未完成', en: 'Sheet write incomplete' },
+  database_failed: { zh: '数据库未提交', en: 'Database commit failed' },
+  conflict: { zh: '版本或原值冲突', en: 'Version or value conflict' },
 };
 
 // 接口异常时可能把 {error:{code,message,...}} 信封当回执返回，缺 requestId/stage 的载荷必须丢弃，否则整页崩成错误边界。
@@ -27,6 +36,7 @@ function toReceipt(value: unknown, domain: MaintenanceDomain): MaintenanceReceip
 }
 
 export function MaintenanceSaveStatus({ domain, requestId }: { domain: 'style-location' | 'target'; requestId?: string }) {
+  const { locale, t } = useLocale();
   const [receipt, setReceipt] = useState<MaintenanceReceipt | null>(null);
 
   useEffect(() => {
@@ -40,8 +50,14 @@ export function MaintenanceSaveStatus({ domain, requestId }: { domain: 'style-lo
 
   const current = receipt?.requestId === requestId ? receipt : null;
   const stage = current?.stage;
-  const name = domain === 'style-location' ? '款式定位' : '月度目标';
-  const phase = stage === 'synced' ? '正在刷新数据' : stage ? STAGE_LABELS[stage] ?? stage : '正在提交';
+  const name = domain === 'style-location' ? t('款式定位', 'Positioning') : t('月度目标', 'Monthly Targets');
+  const stageObj = stage ? STAGE_LABELS[stage] : undefined;
+  const phase =
+    stage === 'synced'
+      ? t('正在刷新数据', 'Refreshing data')
+      : stageObj
+        ? (locale === 'en' ? stageObj.en : stageObj.zh)
+        : stage || t('正在提交', 'Submitting');
   const total = current?.total ?? 0;
   const count = stage === 'writing' ? current?.written : stage === 'verifying' ? current?.verified : undefined;
 
@@ -59,6 +75,7 @@ export function MaintenanceSaveStatus({ domain, requestId }: { domain: 'style-lo
 }
 
 export function MaintenanceProgress({ domain, canManage = false, onSaved }: { domain: MaintenanceDomain; canManage?: boolean; onSaved?: () => void }) {
+  const { locale, t, tf, td } = useLocale();
   const [batches, setBatches] = useState<Record<string, MaintenanceReceipt>>({});
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -168,7 +185,7 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
             notFound.delete(requestId);
             failures.set(requestId, failCount + 1);
             if (active && failCount === 0) {
-              setError('批次进度暂不可用，未重复提交保存。');
+              setError(tStatic('批次进度暂不可用，未重复提交保存。', 'Batch progress temporarily unavailable; not resubmitted.'));
             }
           }
         }
@@ -204,15 +221,26 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
           className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-foreground">{DOMAIN_LABELS[batch.domain] || '配置保存'}</span>
+            <span className="font-medium text-foreground">
+              {DOMAIN_LABELS[batch.domain] ? (locale === 'en' ? DOMAIN_LABELS[batch.domain].en : DOMAIN_LABELS[batch.domain].zh) : t('配置保存', 'Config Save')}
+            </span>
             <span>
               {batch.stage === 'synced'
-                ? MAINTENANCE_SAVED_MESSAGE
+                ? td(MAINTENANCE_SAVED_MESSAGE)
                 : batch.stage === 'discarded'
-                  ? MAINTENANCE_DISCARDED_MESSAGE
-                  : `${STAGE_LABELS[batch.stage] || batch.stage}：已写入 ${batch.written}/${batch.total}，已核验 ${batch.verified}/${batch.total}`}
+                  ? td(MAINTENANCE_DISCARDED_MESSAGE)
+                  : tf(
+                      '{stage}：已写入 {w}/{t}，已核验 {v}/{t}',
+                      '{stage}: written {w}/{t}, verified {v}/{t}',
+                      {
+                        stage: STAGE_LABELS[batch.stage] ? (locale === 'en' ? STAGE_LABELS[batch.stage]!.en : STAGE_LABELS[batch.stage]!.zh) : batch.stage,
+                        w: batch.written,
+                        v: batch.verified,
+                        t: batch.total,
+                      },
+                    )}
             </span>
-            {batch.error && <span className="text-destructive">{batch.error}</span>}
+            {batch.error && <span className="text-destructive">{td(batch.error)}</span>}
             {canManage && batch.stage !== 'synced' && batch.stage !== 'discarded' && MAINTENANCE_TERMINAL_STAGES.includes(batch.stage) && (
               <>
                 <button
@@ -222,7 +250,7 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
                     void retryMaintenanceBatch(batch.requestId).catch((failure: Error) => setError(failure.message));
                   }}
                 >
-                  重试保存
+                  {t('重试保存', 'Retry Save')}
                 </button>
                 {batch.blocksSnapshot && batch.stage !== 'outbox_failed' && (
                   <button
@@ -232,7 +260,7 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
                       void retryMaintenanceBatch(batch.requestId, true).catch((failure: Error) => setError(failure.message));
                     }}
                   >
-                    按多维表最新值核对
+                    {t('按多维表最新值核对', 'Reconcile with Sheet')}
                   </button>
                 )}
                 {!batch.written && !batch.writeStartedAt && MAINTENANCE_DISCARDABLE_STAGES.includes(batch.stage) && (
@@ -240,22 +268,22 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
                     <button
                       type="button"
                       className="text-destructive"
-                      title="不会写入任何数据；放弃后不再重试，也不再阻塞快照更新"
+                      title={t('不会写入任何数据；放弃后不再重试，也不再阻塞快照更新', 'No writes performed; discarding stops retries and unblocks snapshots')}
                       onClick={() => {
                         setConfirming(null);
                         setError('');
                         void discardMaintenanceBatch(batch.requestId).catch((failure: Error) => setError(failure.message));
                       }}
                     >
-                      确认放弃
+                      {t('确认放弃', 'Confirm Discard')}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      title="未写入任何数据；放弃后不再重试，也不再阻塞快照"
+                      title={t('未写入任何数据；放弃后不再重试，也不再阻塞快照', 'No writes performed; discard to unblock snapshots')}
                       onClick={() => setConfirming(batch.requestId)}
                     >
-                      放弃本次记录
+                      {t('放弃本次记录', 'Discard Batch')}
                     </button>
                   )
                 )}
@@ -266,8 +294,8 @@ export function MaintenanceProgress({ domain, canManage = false, onSaved }: { do
             type="button"
             className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={() => dismissBatch(batch.requestId)}
-            title="关闭提示"
-            aria-label="关闭提示"
+            title={t('关闭提示', 'Dismiss')}
+            aria-label={t('关闭提示', 'Dismiss')}
           >
             <X size={13} />
           </button>

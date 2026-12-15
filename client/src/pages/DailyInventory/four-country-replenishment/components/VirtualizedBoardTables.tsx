@@ -22,12 +22,13 @@ import {
   formatDisplayStyleCode,
 } from '@shared/style-code-format';
 import { HudStatusBadge } from '@/components/ui/HudStatusBadge';
+import { useLocale } from '@/i18n';
 import { PositionBadge } from './TierPositionBadge';
 import {
-  FOUR_COUNTRY_TARGET_TOO_LOW_LABEL,
   fourCountryReplenishmentPauseReason,
   fourCountryReplenishmentTrackLabel,
   fourCountryReplenishmentWaterfallLabel,
+  getFourCountryTargetTooLowLabel,
   isFourCountryWaterfallDanger,
 } from '../../four-country-replenishment-display-status';
 import type {
@@ -103,8 +104,25 @@ export function GranularitySwitch({
   onChange: (next: FourCountryReplenishmentTableGranularity) => void;
   counts?: Partial<Record<FourCountryReplenishmentTableGranularity, number>>;
 }) {
+  const { t } = useLocale();
+  const granularityLabel = (key: FourCountryReplenishmentTableGranularity, fallback: string) => {
+    switch (key) {
+      case 'style':
+        return t('按款汇总', 'By Style');
+      case 'color':
+        return t('按色汇总', 'By Color');
+      case 'sku':
+        return t('按码明细', 'By SKU');
+      default:
+        return fallback;
+    }
+  };
   return (
-    <div className="four-country-replenishment-granularity-switch" role="group" aria-label="表格汇总粒度切换">
+    <div
+      className="four-country-replenishment-granularity-switch"
+      role="group"
+      aria-label={t('表格汇总粒度切换', 'Table Granularity')}
+    >
       {FOUR_COUNTRY_REPLENISHMENT_GRANULARITY_OPTIONS.map((option) => {
         const active = value === option.key;
         const count = counts?.[option.key];
@@ -117,7 +135,7 @@ export function GranularitySwitch({
             aria-pressed={active}
             onClick={() => onChange(option.key)}
           >
-            <span>{option.label}</span>
+            <span>{granularityLabel(option.key, option.label)}</span>
             {typeof count === 'number' && <small>{count}</small>}
           </button>
         );
@@ -130,9 +148,12 @@ function renderAggregatedWarningPills(
   metrics: FourCountryReplenishmentStyleTableRow['metrics'],
   warningSkuCount: number,
   allHold: boolean,
+  t: (zh: string, en: string) => string,
+  tf: (zh: string, en: string, vars: Record<string, string | number>) => string,
+  td: (text: string) => string,
 ) {
   if (allHold) {
-    return <HudStatusBadge variant="neutral" status="特殊情况 · 暂停动作" />;
+    return <HudStatusBadge variant="neutral" status={t('特殊情况 · 暂停动作', 'Special Case · Paused')} />;
   }
   const warningItems = (['紧急发货', '紧急补货', '发货预警', '补货预警', 'SKU断货'] as const)
     .map((warn) => ({ warn, count: metrics.warnings?.[warn] ?? 0 }))
@@ -146,10 +167,10 @@ function renderAggregatedWarningPills(
         <HudStatusBadge
           key={warn}
           variant={warn.includes('紧急') ? 'alarm' : warn.includes('预警') ? 'warning' : 'order'}
-          status={`${warn} ${count}码`}
+          status={tf('{warn} {count}码', '{warn} ({count})', { warn: td(warn), count })}
         />
       ))}
-      <small>{warningSkuCount} 码触发</small>
+      <small>{tf('{count} 码触发', '{count} SKUs triggered', { count: warningSkuCount })}</small>
     </div>
   );
 }
@@ -165,6 +186,7 @@ export function VirtualizedStyleSummaryTable({
     trigger: HTMLButtonElement | null,
   ) => void;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const { scrollRef, visibleRows, paddingTop, paddingBottom } = useVirtualTableRows(
     rows,
     46,
@@ -175,18 +197,18 @@ export function VirtualizedStyleSummaryTable({
       <table className="four-country-replenishment-table">
         <thead>
           <tr>
-            <th>款号 / 品类</th>
-            <th>国家 / 定位</th>
-            <th>颜色 / SKU数</th>
-            <th className="text-right">本地保留</th>
-            <th className="text-right">实际在途</th>
-            <th className="text-right">预测分货</th>
-            <th className="text-right">真实 / 节奏日均</th>
-            <th>首次缺货日</th>
-            <th className="text-right">到仓前丢单</th>
-            <th className="text-right">建议下单总量</th>
-            <th>首个下单日</th>
-            <th>预警码数</th>
+            <th>{t('款号 / 品类', 'Style / Category')}</th>
+            <th>{t('国家 / 定位', 'Site / Tier')}</th>
+            <th>{t('颜色 / SKU数', 'Colors / SKUs')}</th>
+            <th className="text-right">{t('本地保留', 'Local Stock')}</th>
+            <th className="text-right">{t('实际在途', 'In Transit')}</th>
+            <th className="text-right">{t('预测分货', 'Forecast Alloc')}</th>
+            <th className="text-right">{t('真实 / 节奏日均', 'Real / Rhythm Daily')}</th>
+            <th>{t('首次缺货日', 'First Stockout')}</th>
+            <th className="text-right">{t('到仓前丢单', 'Pre-Arrival Lost')}</th>
+            <th className="text-right">{t('建议下单总量', 'Rec. Order Qty')}</th>
+            <th>{t('首个下单日', 'First Order Date')}</th>
+            <th>{t('预警码数', 'Alerts')}</th>
           </tr>
         </thead>
         <tbody>
@@ -209,7 +231,7 @@ export function VirtualizedStyleSummaryTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开款号补货详情"
+                    title={t('点击展开款号补货详情', 'Click to expand style replenishment details')}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelectStyle(item.styleCode, item.country, event.currentTarget);
@@ -217,19 +239,22 @@ export function VirtualizedStyleSummaryTable({
                   >
                     {displayStyle}
                   </button>
-                  <small>{item.category || '未分类'}</small>
+                  <small>{item.category ? td(item.category) : t('未分类', 'Uncategorized')}</small>
                 </td>
                 <td>
                   <div className="fcr-inline-cell-stack">
-                    <span>{decisionCountryByCode(item.country).name}</span>
+                    <span>{tc(decisionCountryByCode(item.country).name)}</span>
                     <PositionBadge tier={item.tiers.join('/')} mini />
                   </div>
                 </td>
                 <td>
-                  {item.colorCount} 色 / {item.retainedSkuCount} 码
+                  {tf('{colors} 色 / {skus} 码', '{colors} colors / {skus} SKUs', {
+                    colors: item.colorCount,
+                    skus: item.retainedSkuCount,
+                  })}
                   {metrics.cannotReachCutCount > 0 && (
                     <small className="four-country-replenishment-cell-danger">
-                      会断 {metrics.cannotReachCutCount} 码
+                      {tf('会断 {count} 码', '{count} pre-arrival out', { count: metrics.cannotReachCutCount })}
                     </small>
                   )}
                 </td>
@@ -237,12 +262,14 @@ export function VirtualizedStyleSummaryTable({
                 <td className="text-right">{formatBoardNumber(metrics.transitQuantity, 1)}</td>
                 <td className="text-right">
                   {formatBoardNumber(metrics.allocated, 1)}
-                  {item.batchCount > 0 && <small>{item.batchCount} 批</small>}
+                  {item.batchCount > 0 && (
+                    <small>{tf('{count} 批', '{count} batches', { count: item.batchCount })}</small>
+                  )}
                 </td>
                 <td className="text-right">
                   {formatBoardNumber(metrics.realDaily, 1)}
                   {metrics.rhythmDaily !== undefined && (
-                    <small>节奏 {formatBoardNumber(metrics.rhythmDaily, 1)}</small>
+                    <small>{tf('节奏 {val}', 'Rhythm {val}', { val: formatBoardNumber(metrics.rhythmDaily, 1) })}</small>
                   )}
                 </td>
                 <td
@@ -254,9 +281,9 @@ export function VirtualizedStyleSummaryTable({
                         : 'four-country-replenishment-cell-ok'
                   }
                 >
-                  {metrics.firstStockoutDate || '不断货'}
+                  {metrics.firstStockoutDate || t('不断货', 'In Stock')}
                   {metrics.currentStockoutCount > 0 && (
-                    <small>当前缺 {metrics.currentStockoutCount} 码</small>
+                    <small>{tf('当前缺 {count} 码', 'Now out {count}', { count: metrics.currentStockoutCount })}</small>
                   )}
                 </td>
                 <td
@@ -274,20 +301,33 @@ export function VirtualizedStyleSummaryTable({
                   }`}
                 >
                   {formatBoardNumber(orderQty, 1)}
-                  {p0Count > 0 && <small>P0必下 {p0Count} 码</small>}
+                  {p0Count > 0 && (
+                    <small>{tf('P0必下 {count} 码', 'P0 Must {count}', { count: p0Count })}</small>
+                  )}
                 </td>
                 <td>{metrics.nextOrderDate || '—'}</td>
                 <td>
                   <div className="four-country-replenishment-cell-badges">
-                    {renderAggregatedWarningPills(metrics, item.warningSkuCount, item.allHold)}
+                    {renderAggregatedWarningPills(metrics, item.warningSkuCount, item.allHold, t, tf, td)}
                     {item.targetTooLowCount > 0 && (
-                      <HudStatusBadge variant="below" status={`${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} ${item.targetTooLowCount}码`} />
+                      <HudStatusBadge
+                        variant="below"
+                        status={`${getFourCountryTargetTooLowLabel()} ${item.targetTooLowCount}`}
+                      />
                     )}
                     {(metrics.ratioPendingCount ?? 0) > 0 && (
-                      <HudStatusBadge variant="warning" status={`比例待确认 ${metrics.ratioPendingCount}码`} />
+                      <HudStatusBadge
+                        variant="warning"
+                        status={tf('比例待确认 {count}码', 'Ratio Pending ({count})', {
+                          count: metrics.ratioPendingCount ?? 0,
+                        })}
+                      />
                     )}
                     {item.waterfallDangerCount > 0 && (
-                      <HudStatusBadge variant="alarm" status={`6档高危 ${item.waterfallDangerCount}码`} />
+                      <HudStatusBadge
+                        variant="alarm"
+                        status={tf('6档高危 {count}码', 'Critical ({count})', { count: item.waterfallDangerCount })}
+                      />
                     )}
                   </div>
                 </td>
@@ -313,6 +353,7 @@ export function VirtualizedColorSummaryTable({
     trigger: HTMLButtonElement | null,
   ) => void;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const { scrollRef, visibleRows, paddingTop, paddingBottom } = useVirtualTableRows(
     rows,
     46,
@@ -323,18 +364,18 @@ export function VirtualizedColorSummaryTable({
       <table className="four-country-replenishment-table">
         <thead>
           <tr>
-            <th>款号 / 颜色</th>
-            <th>国家 / 定位</th>
-            <th>色级定性</th>
-            <th>尺码数</th>
-            <th className="text-right">本地保留</th>
-            <th className="text-right">实际在途</th>
-            <th className="text-right">预测分货</th>
-            <th className="text-right">真实 / 节奏日均</th>
-            <th>首次缺货日</th>
-            <th className="text-right">到仓前丢单</th>
-            <th className="text-right">建议下单总量</th>
-            <th>预警码数</th>
+            <th>{t('款号 / 颜色', 'Style / Color')}</th>
+            <th>{t('国家 / 定位', 'Site / Tier')}</th>
+            <th>{t('色级定性', 'Color Risk')}</th>
+            <th>{t('尺码数', 'Sizes')}</th>
+            <th className="text-right">{t('本地保留', 'Local Stock')}</th>
+            <th className="text-right">{t('实际在途', 'In Transit')}</th>
+            <th className="text-right">{t('预测分货', 'Forecast Alloc')}</th>
+            <th className="text-right">{t('真实 / 节奏日均', 'Real / Rhythm Daily')}</th>
+            <th>{t('首次缺货日', 'First Stockout')}</th>
+            <th className="text-right">{t('到仓前丢单', 'Pre-Arrival Lost')}</th>
+            <th className="text-right">{t('建议下单总量', 'Rec. Order Qty')}</th>
+            <th>{t('预警码数', 'Alerts')}</th>
           </tr>
         </thead>
         <tbody>
@@ -365,30 +406,33 @@ export function VirtualizedColorSummaryTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开该款并聚焦此颜色"
+                    title={t('点击展开该款并聚焦此颜色', 'Click to expand style & focus color')}
                     onClick={(event) => {
                       event.stopPropagation();
                       onSelectColor(item.styleCode, item.color, item.country, event.currentTarget);
                     }}
                   >
-                    {displayStyle} · {item.color || '未录颜色'}
+                    {displayStyle} · {item.color ? td(item.color) : t('未录颜色', 'Unrecorded Color')}
                   </button>
-                  <small>{item.category || '未分类'}</small>
+                  <small>{item.category ? td(item.category) : t('未分类', 'Uncategorized')}</small>
                 </td>
                 <td>
                   <div className="fcr-inline-cell-stack">
-                    <span>{decisionCountryByCode(item.country).name}</span>
+                    <span>{tc(decisionCountryByCode(item.country).name)}</span>
                     <PositionBadge tier={item.tiers.join('/')} mini />
                   </div>
                 </td>
                 <td>
-                  <HudStatusBadge variant={colorVariant} status={item.colorRisk} />
+                  <HudStatusBadge variant={colorVariant} status={td(item.colorRisk)} />
                 </td>
                 <td>
-                  {item.retainedSkuCount} 码
+                  {tf('{count} 码', '{count} sizes', { count: item.retainedSkuCount })}
                   {metrics.cannotReachCutCount > 0 && (
                     <small className="four-country-replenishment-cell-danger">
-                      会断 {metrics.cannotReachCutCount}/{item.retainedSkuCount} 码
+                      {tf('会断 {out}/{total} 码', '{out}/{total} pre-arrival out', {
+                        out: metrics.cannotReachCutCount,
+                        total: item.retainedSkuCount,
+                      })}
                     </small>
                   )}
                 </td>
@@ -398,7 +442,7 @@ export function VirtualizedColorSummaryTable({
                 <td className="text-right">
                   {formatBoardNumber(metrics.realDaily, 1)}
                   {metrics.rhythmDaily !== undefined && (
-                    <small>节奏 {formatBoardNumber(metrics.rhythmDaily, 1)}</small>
+                    <small>{tf('节奏 {val}', 'Rhythm {val}', { val: formatBoardNumber(metrics.rhythmDaily, 1) })}</small>
                   )}
                 </td>
                 <td
@@ -410,7 +454,7 @@ export function VirtualizedColorSummaryTable({
                         : 'four-country-replenishment-cell-ok'
                   }
                 >
-                  {metrics.firstStockoutDate || '不断货'}
+                  {metrics.firstStockoutDate || t('不断货', 'In Stock')}
                 </td>
                 <td
                   className={`text-right ${
@@ -437,12 +481,20 @@ export function VirtualizedColorSummaryTable({
                 </td>
                 <td>
                   <div className="four-country-replenishment-cell-badges">
-                    {renderAggregatedWarningPills(metrics, item.warningSkuCount, item.allHold)}
+                    {renderAggregatedWarningPills(metrics, item.warningSkuCount, item.allHold, t, tf, td)}
                     {item.targetTooLowCount > 0 && (
-                      <HudStatusBadge variant="below" status={`${FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} ${item.targetTooLowCount}码`} />
+                      <HudStatusBadge
+                        variant="below"
+                        status={`${getFourCountryTargetTooLowLabel()} ${item.targetTooLowCount}`}
+                      />
                     )}
                     {(metrics.ratioPendingCount ?? 0) > 0 && (
-                      <HudStatusBadge variant="warning" status={`比例待确认 ${metrics.ratioPendingCount}码`} />
+                      <HudStatusBadge
+                        variant="warning"
+                        status={tf('比例待确认 {count}码', 'Ratio Pending ({count})', {
+                          count: metrics.ratioPendingCount ?? 0,
+                        })}
+                      />
                     )}
                   </div>
                 </td>
@@ -465,6 +517,7 @@ export function VirtualizedWarningTable({
   snapshot: FourCountryReplenishmentSnapshot;
   onSelectEntry: (entry: FourCountryReplenishmentEntry, trigger?: HTMLButtonElement | null) => void;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const { scrollRef, visibleRows, paddingTop, paddingBottom } = useVirtualTableRows(
     entries,
     60,
@@ -475,15 +528,15 @@ export function VirtualizedWarningTable({
       <table className="four-country-replenishment-table four-country-replenishment-warning-table">
         <thead>
           <tr>
-            <th>SKU / 款色码</th>
-            <th>国家 / 定位</th>
-            <th>预警与 V10 口径标签</th>
-            <th>本地 / 在途 / 分货</th>
-            <th>真实 / 节奏日均</th>
-            <th>发货 / 全供给覆盖</th>
-            <th>发货线 / 紧急线 / 全周期</th>
-            <th>首次断货 / 缺货天数</th>
-            <th>处理建议与触发依据</th>
+            <th>{t('SKU / 款色码', 'SKU / Style-Color-Size')}</th>
+            <th>{t('国家 / 定位', 'Site / Tier')}</th>
+            <th>{t('预警与 V10 口径标签', 'Alerts & V10 Tags')}</th>
+            <th>{t('本地 / 在途 / 分货', 'Local / Transit / Alloc')}</th>
+            <th>{t('真实 / 节奏日均', 'Real / Rhythm Daily')}</th>
+            <th>{t('发货 / 全供给覆盖', 'Shipped / Full Coverage')}</th>
+            <th>{t('发货线 / 紧急线 / 全周期', 'Ship / Urgent / Cycle Days')}</th>
+            <th>{t('首次断货 / 缺货天数', 'First Out / Out Days')}</th>
+            <th>{t('处理建议与触发依据', 'Actions & Triggers')}</th>
           </tr>
         </thead>
         <tbody>
@@ -505,18 +558,18 @@ export function VirtualizedWarningTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开详情与双轨轨迹"
+                    title={t('点击展开详情与双轨轨迹', 'Click to open details & dual-track chart')}
                     onClick={(event) => onSelectEntry(entry, event.currentTarget)}
                   >
                     {displaySku}
                   </button>
                   <small>
-                    {displayStyle} · {row.color} · {row.size}
+                    {displayStyle} · {td(row.color)} · {row.size}
                   </small>
                 </td>
                 <td>
                   <div className="fcr-inline-cell-stack">
-                    <span>{decisionCountryByCode(country).name}</span>
+                    <span>{tc(decisionCountryByCode(country).name)}</span>
                     <PositionBadge tier={value.tier} mini />
                   </div>
                 </td>
@@ -534,14 +587,14 @@ export function VirtualizedWarningTable({
                                 ? 'neutral'
                                 : 'order'
                         }
-                        status={w}
+                        status={td(w)}
                       />
                     ))}
                     {targetTooLow && (
-                      <HudStatusBadge variant="below" status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} />
+                      <HudStatusBadge variant="below" status={getFourCountryTargetTooLowLabel()} />
                     )}
                     {value.ratioPendingConfirmation && (
-                      <HudStatusBadge variant="warning" status="比例待确认" />
+                      <HudStatusBadge variant="warning" status={t('比例待确认', 'Ratio Pending')} />
                     )}
                     {waterfall && isFourCountryWaterfallDanger(waterfall.level) && (
                       <HudStatusBadge
@@ -559,8 +612,10 @@ export function VirtualizedWarningTable({
                   {formatBoardNumber(value.realDaily, 1)}
                   {(value.rhythmDaily !== undefined || value.rhythmMetrics) && (
                     <small>
-                      节奏 {formatBoardNumber(value.rhythmDaily ?? value.rhythmMetrics?.rhythmDaily, 1)} ·{' '}
-                      {fourCountryReplenishmentTrackLabel(value.rhythmTrack ?? value.orderPlan.track)}
+                      {tf('节奏 {val}', 'Rhythm {val}', {
+                        val: formatBoardNumber(value.rhythmDaily ?? value.rhythmMetrics?.rhythmDaily, 1),
+                      })}{' '}
+                      · {fourCountryReplenishmentTrackLabel(value.rhythmTrack ?? value.orderPlan.track)}
                     </small>
                   )}
                 </td>
@@ -568,23 +623,31 @@ export function VirtualizedWarningTable({
                   {value.risk.shippingCoverageCapped ? '≥' : ''}
                   {formatBoardNumber(value.risk.shippingCoverageDays, 1)} /{' '}
                   {value.risk.fullCoverageCapped ? '≥' : ''}
-                  {formatBoardNumber(value.risk.fullCoverageDays, 1)} 天
+                  {tf('{days} 天', '{days}d', {
+                    days: formatBoardNumber(value.risk.fullCoverageDays, 1),
+                  })}
                 </td>
                 <td>
-                  {value.risk.shippingLineDays} / {value.risk.urgentLineDays} / {value.risk.cycleDays} 天
+                  {tf('{ship} / {urgent} / {cycle} 天', '{ship} / {urgent} / {cycle}d', {
+                    ship: value.risk.shippingLineDays,
+                    urgent: value.risk.urgentLineDays,
+                    cycle: value.risk.cycleDays,
+                  })}
                 </td>
                 <td>
                   {value.risk.firstStockoutDate || '—'}
                   <small>
-                    {value.boardMetrics?.cutStockoutDays} 天（
-                    {snapshot.judgmentDates ? '到仓日前' : '判断日前'}{' '}
-                    {fourCountryReplenishmentJudgmentDate(snapshot, country)}）
+                    {tf('{days} 天（{scope} {date}）', '{days}d ({scope} {date})', {
+                      days: value.boardMetrics?.cutStockoutDays ?? 0,
+                      scope: snapshot.judgmentDates ? t('到仓日前', 'Pre-Arrival') : t('判断日前', 'Pre-Cutoff'),
+                      date: fourCountryReplenishmentJudgmentDate(snapshot, country),
+                    })}
                   </small>
                 </td>
                 <td className="four-country-replenishment-advice-cell">
                   <ul>
                     {fourCountryReplenishmentWarningAdvice(row, country).map((advice) => (
-                      <li key={advice}>{advice}</li>
+                      <li key={advice}>{td(advice)}</li>
                     ))}
                   </ul>
                 </td>
@@ -605,6 +668,7 @@ export function VirtualizedPoolTable({
   rows: FourCountryReplenishmentResultRow[];
   onStyle: (styleCode: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { isEn, t, tf, td, tc } = useLocale();
   const sortedRows = useMemo(() => {
     const base = [...rows];
     base.sort((a, b) => {
@@ -626,18 +690,20 @@ export function VirtualizedPoolTable({
       <table className="four-country-replenishment-table">
         <thead>
           <tr>
-            <th>款号 / SKU</th>
-            <th>颜色 / 尺码</th>
-            <th className="text-right">池量</th>
+            <th>{t('款号 / SKU', 'Style / SKU')}</th>
+            <th>{t('颜色 / 尺码', 'Color / Size')}</th>
+            <th className="text-right">{t('池量', 'Pool Qty')}</th>
             {REPLENISHMENT_V9_COUNTRIES.map((country) => (
               <th key={country} className="text-right">
-                分到{decisionCountryByCode(country).name}
+                {tf('分到{country}', 'Alloc ({country})', {
+                  country: tc(decisionCountryByCode(country).name, isEn),
+                })}
               </th>
             ))}
-            <th className="text-right">已分合计</th>
-            <th className="text-right">留池剩余</th>
-            <th className="text-right">留池占比</th>
-            <th>留池原因</th>
+            <th className="text-right">{t('已分合计', 'Total Alloc')}</th>
+            <th className="text-right">{t('留池剩余', 'Pool Left')}</th>
+            <th className="text-right">{t('留池占比', 'Pool Share')}</th>
+            <th>{t('留池原因', 'Pool Reason')}</th>
           </tr>
         </thead>
         <tbody>
@@ -655,7 +721,7 @@ export function VirtualizedPoolTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击查看款号详情"
+                    title={t('点击查看款号详情', 'Click to view style details')}
                     onClick={(event) => onStyle(row.styleCode, event.currentTarget)}
                   >
                     {displayStyle}
@@ -663,7 +729,7 @@ export function VirtualizedPoolTable({
                   <small>{displaySku}</small>
                 </td>
                 <td>
-                  {row.color} / {row.size}
+                  {row.color ? td(row.color) : ''} / {row.size}
                 </td>
                 <td className="text-right">{formatBoardNumber(row.production.totalQuantity, 1)}</td>
                 {REPLENISHMENT_V9_COUNTRIES.map((country) => (
@@ -682,7 +748,7 @@ export function VirtualizedPoolTable({
                   )}
                   %
                 </td>
-                <td>{row.poolReason || '—'}</td>
+                <td>{row.poolReason ? td(row.poolReason) : '—'}</td>
               </tr>
             );
           })}
@@ -700,6 +766,7 @@ export function VirtualizedNewShipmentTable({
   rows: FourCountryReplenishmentNewShipment[];
   countries: ReplenishmentV9CountryCode[];
 }) {
+  const { t, tf, td, tc } = useLocale();
   const sortedRows = useMemo(() => [...rows].sort(compareReplenishmentRowsV10), [rows]);
   const { scrollRef, visibleRows, paddingTop, paddingBottom } = useVirtualTableRows(
     sortedRows,
@@ -713,14 +780,18 @@ export function VirtualizedNewShipmentTable({
       <table className="four-country-replenishment-table">
         <thead>
           <tr>
-            <th>款号 / SKU</th>
-            <th>来源</th>
-            <th>出货日（表5B口径）</th>
-            <th className="text-right">数量</th>
-            <th>工厂 / 状态</th>
-            <th>逾期</th>
+            <th>{t('款号 / SKU', 'Style / SKU')}</th>
+            <th>{t('来源', 'Source')}</th>
+            <th>{t('出货日（表5B口径）', 'Ship Date (Table 5B)')}</th>
+            <th className="text-right">{t('数量', 'Qty')}</th>
+            <th>{t('工厂 / 状态', 'Factory / Status')}</th>
+            <th>{t('逾期', 'Overdue')}</th>
             {countries.map((country) => (
-              <th key={country}>预计到仓 · {decisionCountryByCode(country).name}</th>
+              <th key={country}>
+                {tf('预计到仓 · {country}', 'Est. Arrival · {country}', {
+                  country: tc(decisionCountryByCode(country).name),
+                })}
+              </th>
             ))}
           </tr>
         </thead>
@@ -732,28 +803,36 @@ export function VirtualizedNewShipmentTable({
             return (
               <tr key={key}>
                 <td>
-                  {displayStyle || '未建档'}
+                  {displayStyle || t('未建档', 'Unlisted')}
                   <small>
-                    {displaySku} · {row.color} · {row.size}
+                    {displaySku} · {td(row.color)} · {row.size}
                   </small>
                 </td>
                 <td>
                   <HudStatusBadge
                     variant={row.source === '池外新品' ? 'below' : 'neutral'}
-                    status={row.source}
+                    status={td(row.source)}
                   />
                 </td>
                 <td>
                   {row.shipmentDate}
-                  <small>{row.estimatedDate ? '缺出货日，按基准或下单日+40推算' : ''}</small>
+                  <small>
+                    {row.estimatedDate
+                      ? t('缺出货日，按基准或下单日+40推算', 'No ship date; est. base/order date + 40d')
+                      : ''}
+                  </small>
                 </td>
                 <td className="text-right">{formatBoardNumber(row.quantity, 1)}</td>
                 <td>
                   {row.supplier || '—'}
-                  <small>{row.status || '未维护'}</small>
+                  <small>{row.status ? td(row.status) : t('未维护', 'Unspecified')}</small>
                 </td>
                 <td>
-                  {row.overdue ? <HudStatusBadge variant="alarm" status="逾期出货" /> : '—'}
+                  {row.overdue ? (
+                    <HudStatusBadge variant="alarm" status={t('逾期出货', 'Overdue Shipment')} />
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 {countries.map((country) => (
                   <td key={country}>{row.arrivals[country]}</td>
@@ -783,6 +862,7 @@ export function VirtualizedPlanTable({
   view: FourCountryReplenishmentPlanSubView;
   onSelectEntry: (entry: FourCountryReplenishmentEntry, trigger?: HTMLButtonElement | null) => void;
 }) {
+  const { t, tf, td, tc } = useLocale();
   const flatRows = useMemo<FlattenedPlanRow[]>(() => {
     const countryOrder: Record<ReplenishmentV9CountryCode, number> = { TH: 0, PH: 1, ID: 2, MY: 3 };
     const sorted = [...entries].sort(
@@ -809,18 +889,18 @@ export function VirtualizedPlanTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开详情与双轨轨迹"
+                    title={t('点击展开详情与双轨轨迹', 'Click to open details & dual-track chart')}
                     onClick={(event) => onSelectEntry(entry, event.currentTarget)}
                   >
                     {displaySku}
                   </button>
                   <small>
-                    {displayStyle} · {row.color} · {row.size}
+                    {displayStyle} · {td(row.color)} · {row.size}
                   </small>
                 </td>
-                <td>{decisionCountryByCode(country).name}</td>
+                <td>{tc(decisionCountryByCode(country).name)}</td>
                 <td colSpan={7} className="four-country-replenishment-muted">
-                  没有待分配批次
+                  {t('没有待分配批次', 'No batches to allocate')}
                 </td>
               </>
             ),
@@ -839,16 +919,16 @@ export function VirtualizedPlanTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开详情与双轨轨迹"
+                    title={t('点击展开详情与双轨轨迹', 'Click to open details & dual-track chart')}
                     onClick={(event) => onSelectEntry(entry, event.currentTarget)}
                   >
                     {displaySku}
                   </button>
                   <small>
-                    {displayStyle} · {row.color} · {row.size}
+                    {displayStyle} · {td(row.color)} · {row.size}
                   </small>
                 </td>
-                <td>{decisionCountryByCode(country).name}</td>
+                <td>{tc(decisionCountryByCode(country).name)}</td>
                 <td>{batch.shipmentDate}</td>
                 <td>{batch.arrivalDates[country]}</td>
                 <td className="text-right">{formatBoardNumber(batch.availableQuantity, 1)}</td>
@@ -857,7 +937,7 @@ export function VirtualizedPlanTable({
                   <div className="four-country-replenishment-cell-badges">
                     <span>{fourCountryReplenishmentTrackLabel(batch.tracks[country])}</span>
                     {batchTargetTooLow && (
-                      <HudStatusBadge variant="below" status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} />
+                      <HudStatusBadge variant="below" status={getFourCountryTargetTooLowLabel()} />
                     )}
                   </div>
                 </td>
@@ -867,7 +947,9 @@ export function VirtualizedPlanTable({
                       variant={wfDanger ? 'alarm' : batch.level === 'FULL' ? 'safe' : 'neutral'}
                       status={fourCountryReplenishmentWaterfallLabel(batch.level, { short: true })}
                     />
-                    {batch.leveledEndDate && <small>拉平至 {batch.leveledEndDate.slice(5)}</small>}
+                    {batch.leveledEndDate && (
+                      <small>{tf('拉平至 {date}', 'Leveled to {date}', { date: batch.leveledEndDate.slice(5) })}</small>
+                    )}
                   </div>
                 </td>
                 <td className="text-right">{formatBoardNumber(batch.unallocatedQuantity, 1)}</td>
@@ -888,20 +970,20 @@ export function VirtualizedPlanTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开详情与双轨轨迹"
+                    title={t('点击展开详情与双轨轨迹', 'Click to open details & dual-track chart')}
                     onClick={(event) => onSelectEntry(entry, event.currentTarget)}
                   >
                     {displaySku}
                   </button>
                   <small>
-                    {displayStyle} · {row.color} · {row.size}
+                    {displayStyle} · {td(row.color)} · {row.size}
                   </small>
                 </td>
-                <td>{decisionCountryByCode(country).name}</td>
+                <td>{tc(decisionCountryByCode(country).name)}</td>
                 <td colSpan={7} className="four-country-replenishment-muted">
                   {value.orderPlan.priority === '暂停'
-                    ? `暂停：${fourCountryReplenishmentPauseReason(value)}`
-                    : '本轮无下单建议'}
+                    ? tf('暂停：{reason}', 'Paused: {reason}', { reason: fourCountryReplenishmentPauseReason(value) })
+                    : t('本轮无下单建议', 'No order recommended in this wave')}
                 </td>
               </>
             ),
@@ -918,16 +1000,16 @@ export function VirtualizedPlanTable({
                   <button
                     type="button"
                     className="four-country-replenishment-sku-btn fcr-btn-tier4"
-                    title="点击展开详情与双轨轨迹"
+                    title={t('点击展开详情与双轨轨迹', 'Click to open details & dual-track chart')}
                     onClick={(event) => onSelectEntry(entry, event.currentTarget)}
                   >
                     {displaySku}
                   </button>
                   <small>
-                    {displayStyle} · {row.color} · {row.size}
+                    {displayStyle} · {td(row.color)} · {row.size}
                   </small>
                 </td>
-                <td>{decisionCountryByCode(country).name}</td>
+                <td>{tc(decisionCountryByCode(country).name)}</td>
                 <td>{order.orderDate}</td>
                 <td>{order.arrivalDate}</td>
                 <td>{order.windowEndDate}</td>
@@ -938,7 +1020,7 @@ export function VirtualizedPlanTable({
                   <div className="four-country-replenishment-cell-badges">
                     <span>{fourCountryReplenishmentTrackLabel(value.orderPlan.track)}</span>
                     {targetTooLow && (
-                      <HudStatusBadge variant="below" status={FOUR_COUNTRY_TARGET_TOO_LOW_LABEL} />
+                      <HudStatusBadge variant="below" status={getFourCountryTargetTooLowLabel()} />
                     )}
                   </div>
                 </td>
@@ -951,9 +1033,13 @@ export function VirtualizedPlanTable({
                           ? 'neutral'
                           : 'order'
                     }
-                    status={value.orderPlan.priority}
+                    status={td(value.orderPlan.priority)}
                   />
-                  <small>顺延损失 {formatBoardNumber(value.orderPlan.delayLostSales, 1)} 双</small>
+                  <small>
+                    {tf('顺延损失 {qty} 双', 'Delay loss {qty} prs', {
+                      qty: formatBoardNumber(value.orderPlan.delayLostSales, 1),
+                    })}
+                  </small>
                 </td>
                 <td className="text-right">{formatBoardNumber(order.poolDeduction, 1)}</td>
               </>
@@ -963,7 +1049,7 @@ export function VirtualizedPlanTable({
       }
     }
     return output;
-  }, [entries, view, onSelectEntry]);
+  }, [entries, view, onSelectEntry, t, tf, td, tc]);
 
   const { scrollRef, visibleRows, paddingTop, paddingBottom } = useVirtualTableRows(
     flatRows,
@@ -976,27 +1062,27 @@ export function VirtualizedPlanTable({
       <table className="four-country-replenishment-table">
         <thead>
           <tr>
-            <th>SKU / 款色码</th>
-            <th>国家</th>
+            <th>{t('SKU / 款色码', 'SKU / Style-Color-Size')}</th>
+            <th>{t('国家', 'Site')}</th>
             {view === 'allocation' ? (
               <>
-                <th>预计出货</th>
-                <th>预计到仓</th>
-                <th className="text-right">可分配池</th>
-                <th className="text-right">预测分货</th>
-                <th>取数轨</th>
-                <th>瀑布档位 / 拉平终点</th>
-                <th className="text-right">批次余池</th>
+                <th>{t('预计出货', 'Est. Ship')}</th>
+                <th>{t('预计到仓', 'Est. Arrival')}</th>
+                <th className="text-right">{t('可分配池', 'Alloc Pool')}</th>
+                <th className="text-right">{t('预测分货', 'Forecast Alloc')}</th>
+                <th>{t('取数轨', 'Track')}</th>
+                <th>{t('瀑布档位 / 拉平终点', 'Waterfall / Leveled To')}</th>
+                <th className="text-right">{t('批次余池', 'Batch Pool Left')}</th>
               </>
             ) : (
               <>
-                <th>下单日</th>
-                <th>预计到仓</th>
-                <th>覆盖至</th>
-                <th className="text-right">建议量</th>
-                <th>需求依据</th>
-                <th>分级 / 顺延损失</th>
-                <th className="text-right">余池抵扣</th>
+                <th>{t('下单日', 'Order Date')}</th>
+                <th>{t('预计到仓', 'Est. Arrival')}</th>
+                <th>{t('覆盖至', 'Cover Until')}</th>
+                <th className="text-right">{t('建议量', 'Order Qty')}</th>
+                <th>{t('需求依据', 'Demand Track')}</th>
+                <th>{t('分级 / 顺延损失', 'Priority / Delay Loss')}</th>
+                <th className="text-right">{t('余池抵扣', 'Pool Offset')}</th>
               </>
             )}
           </tr>

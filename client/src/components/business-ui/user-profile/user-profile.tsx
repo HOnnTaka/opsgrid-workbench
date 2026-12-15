@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { UserInput } from '@client/src/components/business-ui/types/user';
+import { useLocale } from '@/i18n';
 
 type WebComponentAPI = {
   config(params: {
@@ -164,6 +165,7 @@ async function renderLarkProfile({
 
 function UserProfile(props: UserProfileProps) {
   const { value, userId: originUserId, user_id, accountType = 'apaas' } = props;
+  const { t } = useLocale();
 
   const userId =
     (typeof value === 'string'
@@ -252,14 +254,14 @@ function UserProfile(props: UserProfileProps) {
         加载失败 请重试
       </Button> */}
         <div>
-          <span className="text-sm">加载失败 请</span>
+          <span className="text-sm">{t('加载失败 请', 'Load failed, please ')}</span>
           <Button
             size="sm"
             variant="ghost"
             className="pr-1 pl-1 text-primary! not-disabled:hover:bg-primary/10 not-disabled:hover:text-primary/90 focus-visible:bg-primary/20"
             onClick={fetchData}
           >
-            重试
+            {t('重试', 'Retry')}
           </Button>
         </div>
       </Card>
@@ -303,6 +305,16 @@ function SimpleUserProfile(props: {
   readonly userProfileInfo: BaseSimpleProfileProps['userProfileInfo'];
 }) {
   const { userProfileInfo } = props;
+  const { t } = useLocale();
+  const rawStatus = AccountStatusMap[userProfileInfo.userStatus];
+  const statusLabel =
+    rawStatus === '已启用'
+      ? t('已启用', 'Active')
+      : rawStatus === '未激活'
+        ? t('未激活', 'Inactive')
+        : rawStatus === '已停用'
+          ? t('已停用', 'Disabled')
+          : rawStatus;
 
   return (
     <Card className="flex w-80 flex-col gap-0 overflow-hidden border-0 p-0">
@@ -334,18 +346,18 @@ function SimpleUserProfile(props: {
               <span className="text-xl">{userProfileInfo.name}</span>
               {userProfileInfo.userType === '_externalUser' && (
                 <Badge className="rounded-sm border-0 bg-blue-500/20 pt-px pr-1.5 pb-px pl-1 text-sm text-blue-900">
-                  外部
+                  {t('外部', 'External')}
                 </Badge>
               )}
-              {AccountStatusMap[userProfileInfo.userStatus] !== '' && (
+              {statusLabel !== '' && (
                 <Badge className="rounded-sm border-0 bg-foreground/10 pt-px pr-1.5 pb-px pl-1 text-sm text-foreground">
-                  {AccountStatusMap[userProfileInfo.userStatus]}
+                  {statusLabel}
                 </Badge>
               )}
             </div>
             {userProfileInfo.email && (
               <div className="mt-6 grid grid-cols-[84px_1fr] gap-y-3 text-sm">
-                <div className="text-muted-foreground">邮箱</div>
+                <div className="text-muted-foreground">{t('邮箱', 'Email')}</div>
                 <div>
                   <a
                     className="break-all text-primary underline-offset-4 hover:underline"

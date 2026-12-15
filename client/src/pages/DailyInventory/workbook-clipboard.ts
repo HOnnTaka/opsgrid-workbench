@@ -1,3 +1,4 @@
+import { tStatic } from '@/i18n';
 import { workbookClipboard, workbookRange, type WorkbookSelection } from './target-workbook-selection';
 
 type WorkbookKind = 'target' | 'allocation';
@@ -73,7 +74,7 @@ export async function readWorkbookClipboard(clipboard: Pick<Clipboard, 'read'>, 
   const html = item.types.includes('text/html') ? await (await item.getType('text/html')).text() : '';
   // A menu read with only plain text cannot confirm the layout of a multi-column copy.
   if (!html && workbookClipboardRows(text).some((row) => row.length > 1)) {
-    throw new Error('无法确认剪贴板列信息');
+    throw new Error(tStatic('无法确认剪贴板列信息', 'Unable to verify clipboard column layout'));
   }
   return decodeWorkbookClipboard(kind, text, html);
 }

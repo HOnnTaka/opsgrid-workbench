@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocale } from '@/i18n';
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,23 +39,6 @@ export interface ApprovalDetailViewProps {
   ) => Promise<void>;
 }
 
-function statusLabel(status: InventoryApprovalRequest['status']) {
-  return {
-    pending: '待审批',
-    approved: '已通过',
-    rejected: '已驳回',
-    withdrawn: '已撤回',
-  }[status];
-}
-
-function formatDate(value: string | null | undefined) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString('zh-CN', { hour12: false });
-}
-
 export default function ApprovalDetailView({
   item,
   detail,
@@ -65,6 +49,7 @@ export default function ApprovalDetailView({
   onRejectCommentChange,
   onAct,
 }: ApprovalDetailViewProps) {
+  const { locale, t, tf, td, tr } = useLocale();
   const [copied, setCopied] = useState(false);
   const [showAllUpdates, setShowAllUpdates] = useState(false);
 
@@ -75,9 +60,12 @@ export default function ApprovalDetailView({
           <div className="approval-empty-illustration">
             <FileEdit size={36} />
           </div>
-          <h3>请选择左侧审批单</h3>
+          <h3>{t('请选择左侧审批单', 'Select an approval request')}</h3>
           <p>
-            点击左侧审批列表中的卡片，即可在此查看完整的申请数据、配置变更对比与审批流转进度。
+            {t(
+              '点击左侧审批列表中的卡片，即可在此查看完整的申请数据、配置变更对比与审批流转进度。',
+              'Select a card from the list on the left to inspect request details, config change diffs, and approval timeline.',
+            )}
           </p>
         </div>
       </section>
@@ -88,16 +76,16 @@ export default function ApprovalDetailView({
     try {
       await navigator.clipboard.writeText(item.id);
       setCopied(true);
-      toast.success('审批单号已复制');
+      toast.success(t('审批单号已复制', 'Request ID copied'));
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error('复制失败');
+      toast.error(t('复制失败', 'Copy failed'));
     }
   };
 
   const currentStep = item.workflowSteps?.[item.currentStep ?? 0];
   const domain = String(item.formData?.domain || '');
-  const domainLabel =
+  const rawDomainLabel =
     (INVENTORY_CONFIG_CHANGE_DOMAIN_LABELS as Record<string, string>)[domain] ||
     (item.title.includes('定位')
       ? '定位维护'
@@ -106,6 +94,7 @@ export default function ApprovalDetailView({
         : item.title.includes('比例')
           ? '比例维护'
           : '配置变更');
+  const domainLabel = td(rawDomainLabel);
 
   return (
     <section className="approval-detail-pane">
@@ -115,23 +104,23 @@ export default function ApprovalDetailView({
           <div className="approval-detail-header-top">
             <div className="approval-detail-title-group">
               <span className="approval-domain-badge">{domainLabel}</span>
-              <h2 className="approval-detail-title">{item.title}</h2>
+              <h2 className="approval-detail-title">{td(item.title)}</h2>
               <span className={`approval-status-badge ${item.status}`}>
-                {statusLabel(item.status)}
+                {getApprovalStatusText(item.status, locale)}
               </span>
             </div>
 
             <div className="approval-detail-id-wrap">
-              <span className="approval-detail-id-label">审批单号：</span>
+              <span className="approval-detail-id-label">{t('审批单号：', 'Request ID:')}</span>
               <code className="approval-detail-id-code">{item.id}</code>
               <button
                 type="button"
                 className="approval-copy-id-btn"
                 onClick={() => void copyId()}
-                title="复制审批单号"
+                title={t('复制审批单号', 'Copy request ID')}
               >
                 <Copy size={12} />
-                {copied ? '已复制' : '复制'}
+                {copied ? t('已复制', 'Copied') : t('复制', 'Copy')}
               </button>
             </div>
           </div>
@@ -140,15 +129,15 @@ export default function ApprovalDetailView({
             <div className="approval-detail-notify-alert">
               <AlertTriangle size={15} />
               <div>
-                <strong>卡片通知发送异常</strong>
-                <span>{item.notificationError}</span>
+                <strong>{t('卡片通知发送异常', 'Card notification error')}</strong>
+                <span>{td(item.notificationError)}</span>
               </div>
             </div>
           )}
 
           <div className="approval-metrics-grid">
             <div className="approval-metric-item">
-              <span className="approval-metric-label">申请人</span>
+              <span className="approval-metric-label">{t('申请人', 'Requester')}</span>
               <strong className="approval-metric-val approval-metric-actor">
                 <ApprovalUserAvatar
                   userId={item.requester}
@@ -159,29 +148,29 @@ export default function ApprovalDetailView({
               </strong>
             </div>
             <div className="approval-metric-item">
-              <span className="approval-metric-label">提交时间</span>
+              <span className="approval-metric-label">{t('提交时间', 'Submitted At')}</span>
               <strong className="approval-metric-val">
-                {formatDate(item.submittedAt)}
+                {formatApprovalDateTime(item.submittedAt, locale)}
               </strong>
             </div>
             <div className="approval-metric-item">
-              <span className="approval-metric-label">变更规模</span>
+              <span className="approval-metric-label">{t('变更规模', 'Change Scope')}</span>
               <strong className="approval-metric-val">
                 {change?.updates?.length
-                  ? `${change.updates.length} 项变更`
+                  ? tf('{count} 项变更', '{count} changes', { count: change.updates.length })
                   : item.formData?.changeCount
-                    ? `${item.formData.changeCount} 项`
-                    : '单条配置'}
+                    ? tf('{count} 项', '{count} items', { count: Number(item.formData.changeCount) })
+                    : t('单条配置', 'Single Item')}
               </strong>
             </div>
             <div className="approval-metric-item">
-              <span className="approval-metric-label">生效状态</span>
+              <span className="approval-metric-label">{t('生效状态', 'Effect Status')}</span>
               <strong className="approval-metric-val">
                 {item.status === 'approved'
-                  ? '已审核通过并入库'
+                  ? t('已审核通过并入库', 'Approved & Applied')
                   : item.status === 'rejected'
-                    ? '已被驳回'
-                    : '待管理员审核'}
+                    ? t('已被驳回', 'Rejected')
+                    : t('待管理员审核', 'Pending Admin Review')}
               </strong>
             </div>
           </div>
@@ -189,11 +178,13 @@ export default function ApprovalDetailView({
           {currentStep && item.status === 'pending' && (
             <div className="approval-detail-step-hint">
               <span className="approval-detail-step-index">
-                第 {(item.currentStep ?? 0) + 1} 步
+                {tf('第 {step} 步', 'Step {step}', { step: (item.currentStep ?? 0) + 1 })}
               </span>
-              <strong>{currentStep.name}</strong>
+              <strong>{td(currentStep.name)}</strong>
               <span className="approval-detail-step-role">
-                待 {INVENTORY_ROLE_LABELS[currentStep.roleId] || currentStep.roleId} 处理
+                {tf('待 {role} 处理', 'Pending {role}', {
+                  role: tr(INVENTORY_ROLE_LABELS[currentStep.roleId] || currentStep.roleId),
+                })}
               </span>
             </div>
           )}
@@ -207,9 +198,11 @@ export default function ApprovalDetailView({
               <div className="approval-updates-header-row">
                 <div className="approval-updates-title-group">
                   <FileText size={15} />
-                  <strong>申请表单明细</strong>
+                  <strong>{t('申请表单明细', 'Form Details')}</strong>
                   <span className="approval-updates-remark-tag">
-                    共 {Object.keys(item.formData).length} 项表单字段
+                    {tf('共 {count} 项表单字段', '{count} form fields', {
+                      count: Object.keys(item.formData).length,
+                    })}
                   </span>
                 </div>
               </div>
@@ -218,10 +211,10 @@ export default function ApprovalDetailView({
                   if (key === 'domain' || key === 'changeCount') return null;
                   return (
                     <div key={key} className="approval-form-data-item">
-                      <span className="approval-form-data-label">{key}</span>
+                      <span className="approval-form-data-label">{td(key)}</span>
                       <strong className="approval-form-data-val">
                         {val !== null && val !== undefined && val !== ''
-                          ? String(val)
+                          ? td(String(val))
                           : '—'}
                       </strong>
                     </div>
@@ -236,10 +229,14 @@ export default function ApprovalDetailView({
           <div className="approval-updates-card">
             <div className="approval-updates-header-row">
               <div className="approval-updates-title-group">
-                <strong>配置变更对比明细 ({change.updates.length} 项)</strong>
+                <strong>
+                  {tf('配置变更对比明细 ({count} 项)', 'Config Change Diff ({count})', {
+                    count: change.updates.length,
+                  })}
+                </strong>
                 {change.remark && (
                   <span className="approval-updates-remark-tag">
-                    申请说明：{change.remark}
+                    {tf('申请说明：{remark}', 'Note: {remark}', { remark: td(change.remark) })}
                   </span>
                 )}
               </div>
@@ -250,8 +247,10 @@ export default function ApprovalDetailView({
                   onClick={() => setShowAllUpdates((prev) => !prev)}
                 >
                   {showAllUpdates
-                    ? '收起部分项'
-                    : `展开全部 (${change.updates.length} 项)`}
+                    ? t('收起部分项', 'Collapse')
+                    : tf('展开全部 ({count} 项)', 'Expand All ({count})', {
+                        count: change.updates.length,
+                      })}
                 </button>
               )}
             </div>
@@ -260,11 +259,11 @@ export default function ApprovalDetailView({
               <table className="approval-modern-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '48px' }}>序号</th>
-                    <th style={{ width: '130px' }}>款号 (SPU)</th>
-                    <th style={{ width: '240px', minWidth: '200px' }}>颜色 / 规格</th>
-                    <th style={{ width: '110px' }}>变更维度</th>
-                    <th>具体调整前后对比 (Before → After)</th>
+                    <th style={{ width: '48px' }}>{t('序号', '#')}</th>
+                    <th style={{ width: '130px' }}>{t('款号 (SPU)', 'Style (SPU)')}</th>
+                    <th style={{ width: '240px', minWidth: '200px' }}>{t('颜色 / 规格', 'Color / Spec')}</th>
+                    <th style={{ width: '110px' }}>{t('变更维度', 'Dimension')}</th>
+                    <th>{t('具体调整前后对比 (Before → After)', 'Change Comparison (Before → After)')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -272,7 +271,7 @@ export default function ApprovalDetailView({
                     ? change.updates
                     : change.updates.slice(0, 15)
                   ).map((update: any, idx: number) => {
-                    const parsed = parseConfigUpdateItem(update);
+                    const parsed = parseConfigUpdateItem(update, locale);
                     const hasPositionOrStatus =
                       parsed.positionDiffs.length > 0 || Boolean(parsed.statusDiff);
                     const changedPositionDiffs = parsed.positionDiffs.filter((d) => d.isChanged);
@@ -294,40 +293,41 @@ export default function ApprovalDetailView({
                         <td className="approval-table-diff-cell">
                           {hasPositionOrStatus ? (
                             <div className="approval-diff-tags-wrap">
-                              {displayPositionDiffs.map((diff, dIdx) => (
-                                <div
-                                  key={dIdx}
-                                  className={`approval-country-diff-tag ${
-                                    diff.isChanged ? 'is-highlight' : ''
-                                  }`}
-                                >
-                                  <span className="approval-diff-country">
-                                    {diff.label}
-                                  </span>
-                                  <span className="approval-diff-before">
-                                    {diff.before}
-                                  </span>
-                                  <ArrowRight
-                                    size={10}
-                                    className="approval-diff-arrow"
-                                  />
-                                  <span
-                                    className={`approval-diff-after is-${
-                                      diff.after === '淘汰'
-                                        ? 'weed-out'
-                                        : diff.after === '保留'
-                                          ? 'keep'
-                                          : 'other'
+                              {displayPositionDiffs.map((diff, dIdx) => {
+                                const tierClass =
+                                  diff.tierKind ||
+                                  (diff.after === '淘汰'
+                                    ? 'weed-out'
+                                    : diff.after === '保留'
+                                      ? 'keep'
+                                      : 'other');
+                                return (
+                                  <div
+                                    key={dIdx}
+                                    className={`approval-country-diff-tag ${
+                                      diff.isChanged ? 'is-highlight' : ''
                                     }`}
                                   >
-                                    {diff.after}
-                                  </span>
-                                </div>
-                              ))}
+                                    <span className="approval-diff-country">
+                                      {diff.label}
+                                    </span>
+                                    <span className="approval-diff-before">
+                                      {diff.before}
+                                    </span>
+                                    <ArrowRight
+                                      size={10}
+                                      className="approval-diff-arrow"
+                                    />
+                                    <span className={`approval-diff-after is-${tierClass}`}>
+                                      {diff.after}
+                                    </span>
+                                  </div>
+                                );
+                              })}
                               {parsed.statusDiff && (
                                 <div className="approval-country-diff-tag is-highlight">
                                   <span className="approval-diff-country">
-                                    商品状态
+                                    {t('商品状态', 'Product Status')}
                                   </span>
                                   <span className="approval-diff-before">
                                     {parsed.statusDiff.before}
@@ -345,26 +345,38 @@ export default function ApprovalDetailView({
                           ) : parsed.targetDiff ? (
                             <div className="approval-metric-diff-box">
                               <span>
-                                原目标：{String(parsed.targetDiff.before)} {parsed.targetDiff.unit}
+                                {tf('原目标：{value} {unit}', 'Previous: {value} {unit}', {
+                                  value: String(parsed.targetDiff.before),
+                                  unit: parsed.targetDiff.unit,
+                                })}
                               </span>
                               <ArrowRight size={12} className="approval-diff-arrow" />
                               <strong className="approval-metric-diff-after">
-                                调整为：{String(parsed.targetDiff.after)} {parsed.targetDiff.unit}
+                                {tf('调整为：{value} {unit}', 'New: {value} {unit}', {
+                                  value: String(parsed.targetDiff.after),
+                                  unit: parsed.targetDiff.unit,
+                                })}
                               </strong>
                             </div>
                           ) : parsed.ratioDiff ? (
                             <div className="approval-metric-diff-box">
-                              <span>原比例：{String(parsed.ratioDiff.before)}</span>
+                              <span>
+                                {tf('原比例：{value}', 'Previous: {value}', {
+                                  value: String(parsed.ratioDiff.before),
+                                })}
+                              </span>
                               <ArrowRight size={12} className="approval-diff-arrow" />
                               <strong className="approval-metric-diff-after">
-                                调整为：{String(parsed.ratioDiff.after)}
+                                {tf('调整为：{value}', 'New: {value}', {
+                                  value: String(parsed.ratioDiff.after),
+                                })}
                               </strong>
                             </div>
                           ) : (
                             <div className="approval-diff-tags-wrap">
                               {parsed.extraParams.map(({ key: k, value: v }) => (
                                 <span key={k} className="approval-generic-diff-chip">
-                                  {k}: {v}
+                                  {td(k)}: {td(v)}
                                   </span>
                                 ))}
                             </div>
@@ -379,13 +391,19 @@ export default function ApprovalDetailView({
 
             {!showAllUpdates && change.updates.length > 15 && (
               <div className="approval-updates-expand-footer">
-                <span>还有 {change.updates.length - 15} 项变更记录未展开</span>
+                <span>
+                  {tf('还有 {count} 项变更记录未展开', '{count} more changes hidden', {
+                    count: change.updates.length - 15,
+                  })}
+                </span>
                 <button
                   type="button"
                   className="hud-btn hud-btn-ghost approval-btn-sm"
                   onClick={() => setShowAllUpdates(true)}
                 >
-                  查看全部 {change.updates.length} 项
+                  {tf('查看全部 {count} 项', 'View All {count}', {
+                    count: change.updates.length,
+                  })}
                 </button>
               </div>
             )}
@@ -394,7 +412,7 @@ export default function ApprovalDetailView({
 
         {/* 流转历史记录 */}
         <div className="approval-actions-card">
-          <strong className="approval-actions-heading">流转审批记录</strong>
+          <strong className="approval-actions-heading">{t('流转审批记录', 'Approval Timeline')}</strong>
           {detail?.actions && detail.actions.length > 0 ? (
             <div className="approval-timeline">
               {detail.actions.map((actItem) => (
@@ -420,19 +438,19 @@ export default function ApprovalDetailView({
                         className={`approval-action-badge is-${actItem.action}`}
                       >
                         {{
-                          submit: '提交申请',
-                          approve: '审批通过',
-                          reject: '审批驳回',
-                          withdraw: '已撤回',
+                          submit: t('提交申请', 'Submitted'),
+                          approve: t('审批通过', 'Approved'),
+                          reject: t('审批驳回', 'Rejected'),
+                          withdraw: t('已撤回', 'Withdrawn'),
                         }[actItem.action] || actItem.action}
                       </span>
                       <span className="approval-timeline-date">
-                        {formatDate(actItem.actedAt)}
+                        {formatApprovalDateTime(actItem.actedAt, locale)}
                       </span>
                     </div>
                     {actItem.comment && (
                       <p className="approval-timeline-comment">
-                        {actItem.comment}
+                        {td(actItem.comment)}
                       </p>
                     )}
                   </div>
@@ -440,7 +458,7 @@ export default function ApprovalDetailView({
               ))}
             </div>
           ) : (
-            <p className="approval-actions-empty">暂无流转审批操作记录</p>
+            <p className="approval-actions-empty">{t('暂无流转审批操作记录', 'No approval actions recorded yet')}</p>
           )}
         </div>
 
@@ -450,12 +468,15 @@ export default function ApprovalDetailView({
             {canAct ? (
               <>
                 <div className="approval-action-comment-box">
-                  <span className="approval-comment-label">驳回原因批注</span>
+                  <span className="approval-comment-label">{t('驳回原因批注', 'Rejection Reason')}</span>
                   <input
                     className="approval-action-input"
                     value={rejectComment}
                     onChange={(e) => onRejectCommentChange(e.target.value)}
-                    placeholder="若需驳回，请在此详细填写驳回原因（必填）"
+                    placeholder={t(
+                      '若需驳回，请在此详细填写驳回原因（必填）',
+                      'Required if rejecting — explain the reason clearly',
+                    )}
                   />
                 </div>
                 <div className="approval-action-btn-group">
@@ -466,7 +487,7 @@ export default function ApprovalDetailView({
                     onClick={() => void onAct(item, 'reject')}
                   >
                     <XCircle size={14} />
-                    <span>驳回申请</span>
+                    <span>{t('驳回申请', 'Reject')}</span>
                   </button>
                   <button
                     type="button"
@@ -475,14 +496,19 @@ export default function ApprovalDetailView({
                     onClick={() => void onAct(item, 'approve')}
                   >
                     <CheckCircle2 size={14} />
-                    <span>{actingId === item.id ? '审批中…' : '通过审批'}</span>
+                    <span>{actingId === item.id ? t('审批中…', 'Processing…') : t('通过审批', 'Approve')}</span>
                   </button>
                 </div>
               </>
             ) : (
               <div className="approval-no-perm-hint">
                 <ShieldAlert size={14} />
-                <span>您当前角色暂无该节点的审批权限，仅供查看单据详情与流转进度。</span>
+                <span>
+                  {t(
+                    '您当前角色暂无该节点的审批权限，仅供查看单据详情与流转进度。',
+                    'Your role does not have permission to act on this step (view-only).',
+                  )}
+                </span>
               </div>
             )}
           </div>

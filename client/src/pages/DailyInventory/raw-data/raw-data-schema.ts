@@ -1,4 +1,5 @@
 import { isLegacyHiddenInventoryField } from '@shared/daily-inventory-fields';
+import { getActiveLocale, tdStatic, tStatic, type AppLocale } from '@/i18n';
 import type { Column, CountryScope, Item } from '../types';
 
 export type FieldScope =
@@ -48,13 +49,80 @@ export interface RawScopeMeta {
 }
 
 export const RAW_DATA_SCOPES: ReadonlyArray<RawScopeMeta> = [
-  { id: 'summary', label: '经营总览', shortLabel: '总览', group: '汇总数据' },
-  { id: 'thailand', label: '泰国', shortLabel: '泰', group: '泰国', countryCode: 'TH' },
-  { id: 'philippines', label: '菲律宾', shortLabel: '菲', group: '菲律宾', countryCode: 'PH' },
-  { id: 'indonesia', label: '印度尼西亚', shortLabel: '印尼', group: '印度尼西亚', countryCode: 'ID' },
-  { id: 'malaysia', label: '马来西亚', shortLabel: '马', group: '马来西亚', countryCode: 'MY' },
-  { id: 'vietnam', label: '越南', shortLabel: '越', group: '越南', countryCode: 'VN' },
-  { id: 'all', label: '全部字段', shortLabel: '全字段' },
+  {
+    id: 'summary',
+    get label() {
+      return tStatic('经营总览', 'Overview');
+    },
+    get shortLabel() {
+      return tStatic('总览', 'Overview');
+    },
+    group: '汇总数据',
+  },
+  {
+    id: 'thailand',
+    get label() {
+      return tStatic('泰国', 'Thailand');
+    },
+    get shortLabel() {
+      return tStatic('泰', 'TH');
+    },
+    group: '泰国',
+    countryCode: 'TH',
+  },
+  {
+    id: 'philippines',
+    get label() {
+      return tStatic('菲律宾', 'Philippines');
+    },
+    get shortLabel() {
+      return tStatic('菲', 'PH');
+    },
+    group: '菲律宾',
+    countryCode: 'PH',
+  },
+  {
+    id: 'indonesia',
+    get label() {
+      return tStatic('印度尼西亚', 'Indonesia');
+    },
+    get shortLabel() {
+      return tStatic('印尼', 'ID');
+    },
+    group: '印度尼西亚',
+    countryCode: 'ID',
+  },
+  {
+    id: 'malaysia',
+    get label() {
+      return tStatic('马来西亚', 'Malaysia');
+    },
+    get shortLabel() {
+      return tStatic('马', 'MY');
+    },
+    group: '马来西亚',
+    countryCode: 'MY',
+  },
+  {
+    id: 'vietnam',
+    get label() {
+      return tStatic('越南', 'Vietnam');
+    },
+    get shortLabel() {
+      return tStatic('越', 'VN');
+    },
+    group: '越南',
+    countryCode: 'VN',
+  },
+  {
+    id: 'all',
+    get label() {
+      return tStatic('全部字段', 'All Fields');
+    },
+    get shortLabel() {
+      return tStatic('全字段', 'All');
+    },
+  },
 ];
 
 export const BASE_IDENTITY_KEYS: readonly string[] = [
@@ -131,46 +199,46 @@ export const SUMMARY_DEFAULT_KEYS: readonly string[] = [
   'q8MYOrderQuantity',
 ];
 
-const RISK_STATUS_DISPLAY: Record<string, string> = {
-  READY: '正常',
-  REVIEW_REQUIRED: '待复核',
-  ELIMINATED: '淘汰',
-  NO_SALES: '无销量',
-  HOLD: '封存',
-  UNCLASSIFIED: '无定位',
+const RISK_STATUS_DISPLAY: Record<string, { zh: string; en: string }> = {
+  READY: { zh: '正常', en: 'Normal' },
+  REVIEW_REQUIRED: { zh: '待复核', en: 'Review Needed' },
+  ELIMINATED: { zh: '淘汰', en: 'Obsolete' },
+  NO_SALES: { zh: '无销量', en: 'No Sales' },
+  HOLD: { zh: '封存', en: 'On Hold' },
+  UNCLASSIFIED: { zh: '无定位', en: 'No Tier' },
 };
 
-const Q8_SUFFIX_SHORT_LABELS: Record<string, string> = {
-  RealDaily: '真实日均',
-  TargetShare: '目标份额',
-  PackageStatus: '原包定性',
-  RiskStatus: '风险状态',
-  CurrentStockout: '当前缺货',
-  Warnings: '操作预警',
-  FirstStockoutDate: '首缺日',
-  StockoutDays: '缺货(天)',
-  LostSales: '损失销量',
-  ShippingCoverageDays: '发货覆盖(天)',
-  FullCoverageDays: '全供给覆盖(天)',
-  PredictedAllocation: '预测分货',
-  OrderQuantity: '建议下单',
-  NextOrderDate: '首单日',
-  InputIssues: '输入提示',
+const Q8_SUFFIX_SHORT_LABELS: Record<string, { zh: string; en: string }> = {
+  RealDaily: { zh: '真实日均', en: 'True Daily Avg' },
+  TargetShare: { zh: '目标份额', en: 'Target Share' },
+  PackageStatus: { zh: '原包定性', en: 'Legacy Status' },
+  RiskStatus: { zh: '风险状态', en: 'Risk Status' },
+  CurrentStockout: { zh: '当前缺货', en: 'Stockout' },
+  Warnings: { zh: '操作预警', en: 'Action Alert' },
+  FirstStockoutDate: { zh: '首缺日', en: '1st Stockout' },
+  StockoutDays: { zh: '缺货(天)', en: 'Stockout (d)' },
+  LostSales: { zh: '损失销量', en: 'Lost Sales' },
+  ShippingCoverageDays: { zh: '发货覆盖(天)', en: 'Ship Cover (d)' },
+  FullCoverageDays: { zh: '全供给覆盖(天)', en: 'Supply Cover (d)' },
+  PredictedAllocation: { zh: '预测分货', en: 'Proj Alloc' },
+  OrderQuantity: { zh: '建议下单', en: 'Sugg Order' },
+  NextOrderDate: { zh: '首单日', en: '1st Order Date' },
+  InputIssues: { zh: '输入提示', en: 'Input Notice' },
 };
 
-const Q8_GLOBAL_SHORT_LABELS: Record<string, string> = {
-  q8Status: '补货状态',
-  q8Version: '结果版本',
-  q8BaseDate: '基准日',
-  q8RuleVersion: '规则版本',
-  q8UnallocatedPool: '共享余池',
+const Q8_GLOBAL_SHORT_LABELS: Record<string, { zh: string; en: string }> = {
+  q8Status: { zh: '补货状态', en: 'Replenish Status' },
+  q8Version: { zh: '结果版本', en: 'Result Version' },
+  q8BaseDate: { zh: '基准日', en: 'Base Date' },
+  q8RuleVersion: { zh: '规则版本', en: 'Rule Version' },
+  q8UnallocatedPool: { zh: '共享余池', en: 'Shared Pool' },
 };
 
-const COUNTRY_SHORT_PREFIX: Record<string, string> = {
-  TH: '泰',
-  PH: '菲',
-  ID: '印尼',
-  MY: '马',
+const COUNTRY_SHORT_PREFIX: Record<string, { zh: string; en: string }> = {
+  TH: { zh: '泰', en: 'TH' },
+  PH: { zh: '菲', en: 'PH' },
+  ID: { zh: '印尼', en: 'ID' },
+  MY: { zh: '马', en: 'MY' },
 };
 
 const WARNING_WEIGHTS: Record<string, number> = {
@@ -181,24 +249,31 @@ const WARNING_WEIGHTS: Record<string, number> = {
   SKU断货: 100,
 };
 
-const intFormatter = new Intl.NumberFormat('zh-CN', {
-  maximumFractionDigits: 0,
-});
-const oneDecimalFormatter = new Intl.NumberFormat('zh-CN', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const twoDecimalFormatter = new Intl.NumberFormat('zh-CN', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const flexDecimalFormatter = new Intl.NumberFormat('zh-CN', {
-  maximumFractionDigits: 2,
-});
-const zhCollator = new Intl.Collator('zh-CN', {
-  numeric: true,
-  sensitivity: 'base',
-});
+function createLocaleFormatters(tag: 'zh-CN' | 'en-US') {
+  return {
+    intFormatter: new Intl.NumberFormat(tag, { maximumFractionDigits: 0 }),
+    oneDecimalFormatter: new Intl.NumberFormat(tag, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+    twoDecimalFormatter: new Intl.NumberFormat(tag, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
+    flexDecimalFormatter: new Intl.NumberFormat(tag, {
+      maximumFractionDigits: 2,
+    }),
+    collator: new Intl.Collator(tag, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+  };
+}
+
+const FORMATTERS_BY_LOCALE = {
+  'zh-CN': createLocaleFormatters('zh-CN'),
+  en: createLocaleFormatters('en-US'),
+} as const;
 
 export function mapCountryScopeToFieldScope(
   countryScope: CountryScope,
@@ -256,35 +331,52 @@ export function defaultVisibleKeysForScope(
   return [...pinnedFirst, ...countryKeys];
 }
 
-export function resolveRawColumnGroup(column: Column): {
+export function resolveRawColumnGroup(
+  column: Column,
+  locale: AppLocale = getActiveLocale(),
+): {
   id: string;
   label: string;
   tone: RawGroupTone;
 } {
   if (BASE_IDENTITY_KEY_SET.has(column.key)) {
-    return { id: 'identity', label: '基础信息', tone: 'identity' };
+    return {
+      id: 'identity',
+      label: tStatic('基础信息', 'Basic Info', locale),
+      tone: 'identity',
+    };
   }
   if (column.key.startsWith('q8') && column.group === '汇总数据') {
-    return { id: 'q8', label: '四国补货总控', tone: 'q8' };
+    return {
+      id: 'q8',
+      label: tStatic('四国补货总控', '4-Site Replenish', locale),
+      tone: 'q8',
+    };
   }
   if (column.group === '汇总数据') {
-    return { id: 'summary', label: '汇总库销', tone: 'summary' };
+    return {
+      id: 'summary',
+      label: tStatic('汇总库销', 'Summary Stock & Sales', locale),
+      tone: 'summary',
+    };
   }
   switch (column.group) {
     case '泰国':
-      return { id: 'th', label: '泰国', tone: 'th' };
+      return { id: 'th', label: tStatic('泰国', 'Thailand', locale), tone: 'th' };
     case '菲律宾':
-      return { id: 'ph', label: '菲律宾', tone: 'ph' };
+      return { id: 'ph', label: tStatic('菲律宾', 'Philippines', locale), tone: 'ph' };
     case '印度尼西亚':
-      return { id: 'id', label: '印度尼西亚', tone: 'id' };
+      return { id: 'id', label: tStatic('印度尼西亚', 'Indonesia', locale), tone: 'id' };
     case '马来西亚':
-      return { id: 'my', label: '马来西亚', tone: 'my' };
+      return { id: 'my', label: tStatic('马来西亚', 'Malaysia', locale), tone: 'my' };
     case '越南':
-      return { id: 'vn', label: '越南', tone: 'vn' };
+      return { id: 'vn', label: tStatic('越南', 'Vietnam', locale), tone: 'vn' };
     default:
       return {
         id: `group:${column.group || 'other'}`,
-        label: column.group || '其他字段',
+        label: column.group
+          ? (locale === 'en' ? tdStatic(column.group, locale) : column.group)
+          : tStatic('其他字段', 'Other Fields', locale),
         tone: 'summary',
       };
   }
@@ -299,42 +391,88 @@ export function normalizeColumnLabel(rawLabel: string): string {
 export function getRawColumnDisplayLabel(
   column: Column,
   scope: FieldScope,
+  locale: AppLocale = getActiveLocale(),
 ): string {
   const normalized = normalizeColumnLabel(column.label);
-  if (Q8_GLOBAL_SHORT_LABELS[column.key]) {
-    return Q8_GLOBAL_SHORT_LABELS[column.key];
+  const globalEntry = Q8_GLOBAL_SHORT_LABELS[column.key];
+  if (globalEntry) {
+    return locale === 'en' ? globalEntry.en : globalEntry.zh;
   }
   const q8Match = /^q8(TH|PH|ID|MY)(.+)$/.exec(column.key);
   if (q8Match) {
     const [, countryCode, suffix] = q8Match;
-    const shortMetric = Q8_SUFFIX_SHORT_LABELS[suffix] || normalized;
+    const suffixEntry = Q8_SUFFIX_SHORT_LABELS[suffix];
+    const shortMetric = suffixEntry
+      ? (locale === 'en' ? suffixEntry.en : suffixEntry.zh)
+      : (locale === 'en' ? tdStatic(normalized, locale) : normalized);
     if (scope === 'summary') {
-      return `${COUNTRY_SHORT_PREFIX[countryCode]}·${shortMetric}`;
+      const prefixEntry = COUNTRY_SHORT_PREFIX[countryCode];
+      const prefix = prefixEntry
+        ? (locale === 'en' ? prefixEntry.en : prefixEntry.zh)
+        : countryCode;
+      return locale === 'en' ? `${prefix} · ${shortMetric}` : `${prefix}·${shortMetric}`;
     }
     return shortMetric;
   }
-  if (column.key === 'availableStockSaleRatioMonthly') return '可用库销比';
-  if (column.key === 'appReorderTypePmcCategory') return '工艺';
-  if (column.key === 'appStyleSalesShare') return '款号销量占比';
-  if (column.key === 'appNearThreeMonthTarget') return '近三月目标';
-  if (column.key === 'targetInventoryDifference') return '目标库存差';
-  if (column.key.endsWith('StockTargetDiffReorder') || column.key.endsWith('TargetStockDiffReorder') || column.key.endsWith('TargetInventoryDiffReorder') || column.key.endsWith('TargetInventoryDifferenceReorder')) {
-    return '库存目标差';
+  if (column.key === 'availableStockSaleRatioMonthly') {
+    return tStatic('可用库销比', 'Avail Ratio', locale);
   }
-  return normalized || column.key;
+  if (column.key === 'appReorderTypePmcCategory') {
+    return tStatic('工艺', 'Craft', locale);
+  }
+  if (column.key === 'appStyleSalesShare') {
+    return tStatic('款号销量占比', 'Style Share', locale);
+  }
+  if (column.key === 'appNearThreeMonthTarget') {
+    return tStatic('近三月目标', '3M Target', locale);
+  }
+  if (column.key === 'targetInventoryDifference') {
+    return tStatic('目标库存差', 'Target Diff', locale);
+  }
+  if (
+    column.key.endsWith('StockTargetDiffReorder') ||
+    column.key.endsWith('TargetStockDiffReorder') ||
+    column.key.endsWith('TargetInventoryDiffReorder') ||
+    column.key.endsWith('TargetInventoryDifferenceReorder')
+  ) {
+    return tStatic('库存目标差', 'Target Gap', locale);
+  }
+  const translated = locale === 'en' ? tdStatic(normalized, locale) : normalized;
+  return translated || column.key;
 }
 
-export function getRawColumnFullLabel(column: Column): string {
+export function getRawColumnFullLabel(
+  column: Column,
+  locale: AppLocale = getActiveLocale(),
+): string {
   const normalized = normalizeColumnLabel(column.label);
-  const group = resolveRawColumnGroup(column);
+  const group = resolveRawColumnGroup(column, locale);
+  if (locale === 'en') {
+    const globalEntry = Q8_GLOBAL_SHORT_LABELS[column.key];
+    if (globalEntry) {
+      return `${group.label} · ${globalEntry.en}`;
+    }
+    const q8Match = /^q8(TH|PH|ID|MY)(.+)$/.exec(column.key);
+    if (q8Match) {
+      const suffixEntry = Q8_SUFFIX_SHORT_LABELS[q8Match[2]];
+      if (suffixEntry) {
+        return `${group.label} · ${suffixEntry.en}`;
+      }
+    }
+    return `${group.label} · ${tdStatic(normalized, locale)}`;
+  }
   if (normalized.startsWith('四国补货')) return normalized;
   return `${group.label} · ${normalized}`;
 }
 
-export function getRawColumnStandaloneLabel(column: Column, scope: FieldScope): string {
+export function getRawColumnStandaloneLabel(
+  column: Column,
+  scope: FieldScope,
+  locale: AppLocale = getActiveLocale(),
+): string {
   return scope === 'all'
-    ? getRawColumnFullLabel(column)
-    : getRawColumnDisplayLabel(column, scope);
+    ? getRawColumnFullLabel(column, locale)
+    : getRawColumnDisplayLabel(column, scope, locale);
 }
 
 export function classifyRawColumn(column: Column): RawColumnKind {
@@ -450,13 +588,20 @@ export function isEmptyCellValue(value: unknown): boolean {
   return value === null || value === undefined || String(value).trim() === '';
 }
 
-export function formatRawCellValue(column: Column, value: unknown): string {
+export function formatRawCellValue(
+  column: Column,
+  value: unknown,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (isEmptyCellValue(value)) return '—';
   const kind = classifyRawColumn(column);
+  const fmt = FORMATTERS_BY_LOCALE[locale === 'en' ? 'en' : 'zh-CN'];
 
   if (kind === 'riskStatus') {
     const raw = String(value).trim();
-    return RISK_STATUS_DISPLAY[raw] ?? raw;
+    const mapped = RISK_STATUS_DISPLAY[raw];
+    if (mapped) return locale === 'en' ? mapped.en : mapped.zh;
+    return locale === 'en' ? tdStatic(raw, locale) : raw;
   }
 
   const numericValue = parseFiniteNumber(value);
@@ -472,19 +617,32 @@ export function formatRawCellValue(column: Column, value: unknown): string {
         return numericValue.toFixed(2);
       case 'daily':
       case 'currency':
-        return twoDecimalFormatter.format(numericValue);
+        return fmt.twoDecimalFormatter.format(numericValue);
       case 'coverage':
         return Number.isInteger(numericValue)
-          ? intFormatter.format(numericValue)
-          : oneDecimalFormatter.format(numericValue);
+          ? fmt.intFormatter.format(numericValue)
+          : fmt.oneDecimalFormatter.format(numericValue);
       default:
         return Number.isInteger(numericValue)
-          ? intFormatter.format(numericValue)
-          : flexDecimalFormatter.format(numericValue);
+          ? fmt.intFormatter.format(numericValue)
+          : fmt.flexDecimalFormatter.format(numericValue);
     }
   }
 
-  return String(value).trim();
+  const rawText = String(value).trim();
+  if (
+    locale === 'en' &&
+    kind !== 'image' &&
+    kind !== 'date' &&
+    column.key !== 'skuCode' &&
+    column.key !== 'appSpu' &&
+    column.key !== 'q8Version' &&
+    column.key !== 'q8RuleVersion' &&
+    /[\u4e00-\u9fff]/.test(rawText)
+  ) {
+    return tdStatic(rawText, locale).replace(/、/g, ', ');
+  }
+  return rawText;
 }
 
 function warningSeverityScore(value: unknown): number {
@@ -512,6 +670,7 @@ export function compareRawCellValues(
   valueA: unknown,
   valueB: unknown,
   isDescending = false,
+  locale: AppLocale = getActiveLocale(),
 ): number {
   const emptyA = isEmptyCellValue(valueA);
   const emptyB = isEmptyCellValue(valueB);
@@ -542,7 +701,8 @@ export function compareRawCellValues(
     }
   }
 
-  return zhCollator.compare(String(valueA).trim(), String(valueB).trim());
+  const { collator } = FORMATTERS_BY_LOCALE[locale === 'en' ? 'en' : 'zh-CN'];
+  return collator.compare(String(valueA).trim(), String(valueB).trim());
 }
 
 function estimateTextVisualPx(text: string): number {
@@ -570,6 +730,7 @@ export function estimateRawColumnWidths(
   columns: readonly Column[],
   rows: readonly Item[],
   scope: FieldScope,
+  locale: AppLocale = getActiveLocale(),
 ): Record<string, number> {
   const sampleRows = rows.slice(0, 120);
   const widths: Record<string, number> = {};
@@ -581,14 +742,14 @@ export function estimateRawColumnWidths(
     }
 
     const kind = classifyRawColumn(column);
-    const displayHeader = getRawColumnDisplayLabel(column, scope);
+    const displayHeader = getRawColumnDisplayLabel(column, scope, locale);
     const headerNeededPx = Math.ceil(estimateTextVisualPx(displayHeader) + 34);
 
     let contentP90Px = 0;
     if (sampleRows.length > 0) {
       const sampleWidths: number[] = [];
       for (const row of sampleRows) {
-        const formatted = formatRawCellValue(column, row.cells?.[column.key]);
+        const formatted = formatRawCellValue(column, row.cells?.[column.key], locale);
         if (formatted && formatted !== '—') {
           sampleWidths.push(Math.ceil(estimateTextVisualPx(formatted) + 22));
         }

@@ -9,8 +9,10 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Layers, Package, Ship, Factory, ChevronDown, ChevronRight } from 'lucide-react';
+import { nfStatic, tdStatic, tStatic, useLocale } from '@/i18n';
 import { formatPurchasePoolPriorOrderPhases } from '@shared/purchase-pool-deduction';
 import { SpuCardImage } from '@/pages/DailyInventory/SpuCardImage';
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
 import type { SkuDecisionDockMode } from './types';
 import type {
   AggregatedInTransitBatch,
@@ -91,11 +93,11 @@ export function computeDockLeftPopoverCoords(
   preferredWidth = DEFAULT_DOCK_LEFT_POPOVER_WIDTH,
   popoverHeight?: number,
 ): DockHoverAnchorCoords {
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
-  const cardRect = cardEl.getBoundingClientRect();
+  const zoom = getAppZoomFactor();
+  const { width: vw, height: vh } = getZoomedViewportSize(zoom);
+  const cardRect = getZoomedBoundingClientRect(cardEl, zoom);
   const dockEl = cardEl.closest('.sku-decision-dock') as HTMLElement | null;
-  const dockRect = dockEl ? dockEl.getBoundingClientRect() : cardRect;
+  const dockRect = dockEl ? getZoomedBoundingClientRect(dockEl, zoom) : cardRect;
 
   const gap = 14;
   const availableLeft = dockRect.left - gap - 16;
@@ -257,6 +259,7 @@ export const DockLeftHoverPortal: FC<DockLeftHoverPortalProps> = ({
   ariaLabel,
   children,
 }) => {
+  const { t } = useLocale();
   const [isMobileSheet, setIsMobileSheet] = useState(isCompactMobileSheetViewport);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
@@ -342,9 +345,9 @@ export const DockLeftHoverPortal: FC<DockLeftHoverPortalProps> = ({
                 type="button"
                 onClick={onClose}
                 className="px-2 py-0.5 rounded border border-border bg-card text-[11px] text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-                aria-label="关闭明细弹窗"
+                aria-label={t('关闭明细弹窗', 'Close details dialog')}
               >
-                关闭
+                {t('关闭', 'Close')}
               </button>
             )}
           </div>
@@ -432,8 +435,10 @@ const formatDateShort = (val?: string | null) => {
 };
 
 const formatQtyOrPending = (val: number | null | undefined) => {
-  if (val === null || val === undefined || Number.isNaN(val)) return '待核';
-  return val.toLocaleString('zh-CN');
+  if (val === null || val === undefined || Number.isNaN(val)) {
+    return tStatic('待核', 'Pending');
+  }
+  return nfStatic(val);
 };
 
 export interface InTransitBatchHoverContentProps {
@@ -446,11 +451,23 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
   batch,
   mode,
 }) => {
+  const { t, tf, td, tc, nf } = useLocale();
   const rep = batch.representative;
   const showReceived = batch.isReceivedCompleted;
   const batchDisplayTotal = showReceived ? batch.totalReceivedQty : batch.totalQty;
   const modeLabel =
-    mode === 'spu' ? '按款聚合明细' : mode === 'color' ? '按色聚合明细' : '单码批次明细';
+    mode === 'spu'
+      ? t('按款聚合明细', 'Style Breakdown')
+      : mode === 'color'
+        ? t('按色聚合明细', 'Color Breakdown')
+        : t('单码批次明细', 'Size Batch Detail');
+  const countryLabel =
+    batch.countryStr === '未分配'
+      ? t('未分配', 'Unassigned')
+      : batch.countryStr
+          .split('/')
+          .map((part) => tc(part.trim()))
+          .join('/');
 
   return (
     <div className="dock-hover-detail-inner flex flex-col flex-1 min-h-0 overflow-hidden text-xs">
@@ -460,41 +477,41 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="inline-flex items-center gap-1 bg-primary/15 text-primary font-semibold text-[11px] px-1.5 py-0.5 rounded">
               <Ship size={11} />
-              {batch.countryStr}
+              {countryLabel}
             </span>
             <span className="bg-card border border-border/80 text-foreground font-medium text-[10px] px-1.5 py-0.5 rounded">
               {modeLabel}
             </span>
             <span className="bg-muted text-muted-foreground font-mono text-[10px] px-1.5 py-0.5 rounded">
-              {batch.status}
+              {td(batch.status)}
             </span>
           </div>
           <div className="text-right shrink-0 whitespace-nowrap">
             <span className="text-[10px] text-muted-foreground mr-1">
-              {batch.isPlanned ? '已计划发货合计' : showReceived ? '已接收合计' : 'tms在途合计'}
+              {batch.isPlanned ? t('已计划发货合计', 'Planned Total') : showReceived ? t('已接收合计', 'Received Total') : t('tms在途合计', 'TMS Transit Total')}
             </span>
             <strong
               className={`text-sm font-bold font-mono ${
                 showReceived ? 'text-success' : 'text-primary'
               }`}
             >
-              +{batchDisplayTotal.toLocaleString('zh-CN')}
+              +{nf(batchDisplayTotal)}
             </strong>
-            <span className="text-[10px] text-muted-foreground ml-0.5">件</span>
+            <span className="text-[10px] text-muted-foreground ml-0.5">{t('件', 'pcs')}</span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-2 text-[11px] font-mono bg-card/80 rounded px-2 py-1 border border-border/50">
           <div className="truncate">
             <span className="text-muted-foreground font-sans mr-1">
-              {batch.isPlanned ? '暂定柜号:' : '柜号:'}
+              {batch.isPlanned ? t('暂定柜号:', 'Est. Container:') : t('柜号:', 'Container:')}
             </span>
             <strong className="text-foreground select-all">
-              {batch.cabinetNo || (batch.isPlanned ? '待装柜' : '—')}
+              {batch.cabinetNo || (batch.isPlanned ? t('待装柜', 'Pending Load') : '—')}
             </strong>
           </div>
           <div className="truncate">
-            <span className="text-muted-foreground font-sans mr-1">单号:</span>
+            <span className="text-muted-foreground font-sans mr-1">{t('单号:', 'Order No.:')}</span>
             <span className="text-foreground/90 select-all">{batch.orderNo || '—'}</span>
           </div>
         </div>
@@ -502,17 +519,20 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mt-1 text-[10px] text-muted-foreground">
           <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
             <span className="whitespace-nowrap">
-              装柜 <strong className="font-mono text-foreground">{formatDateShort(rep.zhuangGuiDate)}</strong>
+              {t('装柜', 'Loaded')} <strong className="font-mono text-foreground">{formatDateShort(rep.zhuangGuiDate)}</strong>
             </span>
             <span className="whitespace-nowrap">
-              · 发运 <strong className="font-mono text-foreground">{formatDateShort(rep.shipDate || rep.chuYunDate)}</strong>
+              · {t('发运', 'Shipped')} <strong className="font-mono text-foreground">{formatDateShort(rep.shipDate || rep.chuYunDate)}</strong>
             </span>
             <span className="whitespace-nowrap">
-              · 预计到货 <strong className="font-mono text-primary">{formatDateShort(rep.estimatedArrivalDate)}</strong>
+              · {t('预计到货', 'ETA')} <strong className="font-mono text-primary">{formatDateShort(rep.estimatedArrivalDate)}</strong>
             </span>
           </span>
           <span className="font-mono shrink-0 whitespace-nowrap">
-            {batch.colorCount}色 · {batch.skuCount}码
+            {tf('{colors}色 · {sizes}码', '{colors} colors · {sizes} sizes', {
+              colors: batch.colorCount,
+              sizes: batch.skuCount,
+            })}
           </span>
         </div>
       </div>
@@ -525,6 +545,8 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
             const sharePct =
               batchDisplayTotal > 0 ? Math.round((cgDisplayQty / batchDisplayTotal) * 1000) / 10 : 0;
             const useTwoColumnGrid = cg.entries.length > 2;
+            const displayColor =
+              cg.colorName === '默认颜色' ? t('默认颜色', 'Default Color') : td(cg.colorName);
             return (
               <div
                 key={cg.colorName}
@@ -536,7 +558,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                       <span className="w-4 h-4 rounded border border-border/60 shrink-0 overflow-hidden inline-block">
                         <SpuCardImage
                           src={cg.colorImage}
-                          alt={cg.colorName}
+                          alt={displayColor}
                           size="thumb"
                           eager
                           className="w-full h-full object-cover"
@@ -546,10 +568,10 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                       <Layers size={12} className="text-primary shrink-0" />
                     )}
                     <strong className="text-[11px] font-semibold text-foreground truncate">
-                      {cg.colorName}
+                      {displayColor}
                     </strong>
                     <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                      ({cg.entries.length}码)
+                      {tf('({count}码)', '({count} sizes)', { count: cg.entries.length })}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 font-mono whitespace-nowrap">
@@ -559,7 +581,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                         showReceived ? 'text-success' : 'text-primary'
                       }`}
                     >
-                      +{cgDisplayQty.toLocaleString('zh-CN')} 件
+                      {tf('+{qty} 件', '+{qty} pcs', { qty: nf(cgDisplayQty) })}
                     </strong>
                   </div>
                 </div>
@@ -589,7 +611,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="inline-flex items-center justify-center min-w-[34px] px-1 py-0.5 rounded bg-muted text-foreground font-mono text-[10px] font-semibold shrink-0">
-                            {entry.sizeName}
+                            {td(entry.sizeName)}
                           </span>
                           <span
                             className="font-mono text-foreground/85 select-all truncate text-[10px]"
@@ -615,7 +637,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                           )}
                           {isEntryMixedReceived ? (
                             <strong className="text-success font-semibold text-right select-all">
-                              已接收 +{entry.receivedQty.toLocaleString('zh-CN')} 件
+                              {tf('已接收 +{qty} 件', 'Received +{qty} pcs', { qty: nf(entry.receivedQty) })}
                             </strong>
                           ) : (
                             <strong
@@ -623,7 +645,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                                 showReceived ? 'text-success' : 'text-primary'
                               }`}
                             >
-                              +{entryDisplayQty.toLocaleString('zh-CN')} 件
+                              {tf('+{qty} 件', '+{qty} pcs', { qty: nf(entryDisplayQty) })}
                             </strong>
                           )}
                         </div>
@@ -637,8 +659,14 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
         ) : (
           <div className="border border-border/70 rounded-lg bg-card shrink-0">
             <div className="px-2.5 py-1 bg-muted/35 border-b border-border/50 rounded-t-lg flex items-center justify-between text-[10px] text-muted-foreground font-semibold">
-              <span>尺码 / SKU 编码 ({batch.entries[0]?.colorName || '当前颜色'})</span>
-              <span>批次数量 / 占比</span>
+              <span>
+                {tf('尺码 / SKU 编码 ({color})', 'Size / SKU ({color})', {
+                  color: batch.entries[0]?.colorName
+                    ? td(batch.entries[0].colorName)
+                    : t('当前颜色', 'Current Color'),
+                })}
+              </span>
+              <span>{t('批次数量 / 占比', 'Batch Qty / Share')}</span>
             </div>
             <div className="divide-y divide-border/40">
               {batch.entries.map((entry) => {
@@ -656,7 +684,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center justify-center min-w-[36px] px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[10px] font-semibold shrink-0">
-                        {entry.sizeName}
+                        {td(entry.sizeName)}
                       </span>
                       <span
                         className="font-mono text-foreground/90 select-all truncate"
@@ -667,7 +695,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono whitespace-nowrap">
                       <span className="text-[10px] text-muted-foreground w-9 text-right">
-                        {isEntryMixedReceived ? '已收' : `${entryPct}%`}
+                        {isEntryMixedReceived ? t('已收', 'Recv') : `${entryPct}%`}
                       </span>
                       <div className="w-14 h-1.5 bg-muted rounded-full overflow-hidden">
                         <div
@@ -683,7 +711,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                       </div>
                       {isEntryMixedReceived ? (
                         <strong className="text-success font-semibold min-w-[54px] text-right select-all">
-                          已接收 +{entry.receivedQty.toLocaleString('zh-CN')} 件
+                          {tf('已接收 +{qty} 件', 'Received +{qty} pcs', { qty: nf(entry.receivedQty) })}
                         </strong>
                       ) : (
                         <strong
@@ -691,7 +719,7 @@ export const InTransitBatchHoverContent: FC<InTransitBatchHoverContentProps> = (
                             showReceived ? 'text-success' : 'text-primary'
                           }`}
                         >
-                          +{entryDisplayQty.toLocaleString('zh-CN')} 件
+                          {tf('+{qty} 件', '+{qty} pcs', { qty: nf(entryDisplayQty) })}
                         </strong>
                       )}
                     </div>
@@ -711,6 +739,7 @@ const PurchaseHoverEntryRow: FC<{
   showPoLabel: boolean;
   showFactoryLabel: boolean;
 }> = ({ entry, showPoLabel, showFactoryLabel }) => {
+  const { tf, td, nf } = useLocale();
   const et = entry.deductionTrace;
   const ts = !et ? entry.traceSummary : undefined;
   const traceSource = et ?? ts;
@@ -725,7 +754,7 @@ const PurchaseHoverEntryRow: FC<{
       <div className="grid grid-cols-[minmax(96px,1.4fr)_repeat(4,minmax(52px,1fr))] gap-1 items-center text-[11px] font-mono">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="inline-flex items-center justify-center min-w-[34px] px-1 py-0.5 rounded bg-muted text-foreground text-[10px] font-semibold shrink-0">
-            {entry.sizeName}
+            {td(entry.sizeName)}
           </span>
           <span
             className="text-foreground/90 select-all truncate text-[10px]"
@@ -756,32 +785,35 @@ const PurchaseHoverEntryRow: FC<{
           )}
           {showEntryFactory && (
             <span className="text-foreground/75">
-              {entryFactoryText}
+              {td(entryFactoryText)}
             </span>
           )}
           {traceSource && (
             <>
               <span>
-                扣前在途 {formatQtyOrPending(traceSource.rawInTransit)} · 扣前PMC合格{' '}
-                {formatQtyOrPending(traceSource.rawPassed)} · 收货 {formatQtyOrPending(traceSource.rawReceived)}
+                {tf('扣前在途 {transit} · 扣前PMC合格 {passed} · 收货 {recv}', 'Pre-Deduct Transit {transit} · Passed {passed} · Recv {recv}', {
+                  transit: formatQtyOrPending(traceSource.rawInTransit),
+                  passed: formatQtyOrPending(traceSource.rawPassed),
+                  recv: formatQtyOrPending(traceSource.rawReceived),
+                })}
               </span>
               {entry.deductedOccupiedQty > 0 && (
                 <span className="text-warning">
-                  本单扣占用 -{entry.deductedOccupiedQty.toLocaleString('zh-CN')}
+                  {tf('本单扣占用 -{qty}', 'Deducted -{qty}', { qty: nf(entry.deductedOccupiedQty) })}
                 </span>
               )}
               {traceSource.priorInTransitAbsorbed > 0 && (
                 <span>
-                  其他订单先扣 {traceSource.priorInTransitAbsorbed.toLocaleString('zh-CN')}
+                  {tf('其他订单先扣 {qty}', 'Prior orders deducted {qty}', { qty: nf(traceSource.priorInTransitAbsorbed) })}
                 </span>
               )}
               {traceSource.unabsorbedOccupiedOverflow > 0 && (
                 <span className="text-warning">
-                  占用溢出 {traceSource.unabsorbedOccupiedOverflow.toLocaleString('zh-CN')}
+                  {tf('占用溢出 {qty}', 'Overflow {qty}', { qty: nf(traceSource.unabsorbedOccupiedOverflow) })}
                 </span>
               )}
               {et && !et.isEligible && et.ineligibleReason && (
-                <span>({et.ineligibleReason})</span>
+                <span>({td(et.ineligibleReason)})</span>
               )}
             </>
           )}
@@ -802,6 +834,7 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
   mode,
   defaultTraceExpanded = false,
 }) => {
+  const { isEn, t, tf, td, nf } = useLocale();
   const [isTraceExpanded, setIsTraceExpanded] = useState(defaultTraceExpanded);
 
   useEffect(() => {
@@ -814,7 +847,11 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
   const singleTrace =
     batch.entries.length === 1 ? batch.entries[0]?.deductionTrace ?? null : null;
   const modeLabel =
-    mode === 'spu' ? '按款聚合明细' : mode === 'color' ? '按色聚合明细' : '单码订单明细';
+    mode === 'spu'
+      ? t('按款聚合明细', 'Style Breakdown')
+      : mode === 'color'
+        ? t('按色聚合明细', 'Color Breakdown')
+        : t('单码订单明细', 'Size Order Detail');
   const showTracePanel =
     (trace.skuOccupiedTotal !== null && trace.skuOccupiedTotal > 0) ||
     trace.deductedFromInTransit > 0 ||
@@ -831,14 +868,17 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
       (batch.purchaseOrderNos?.length ?? 0) > 0);
   const hasMultipleFactories = (batch.factories?.length ?? 0) > 1;
   const factoryDisplay = hasMultipleFactories
-    ? batch.factories.join(' / ')
-    : batch.factories?.[0] || norm.factory;
-  const demandOrderDisplay = String(item.demandOrderNo || '').trim() || '无需求单号';
+    ? batch.factories.map((f) => td(f)).join(' / ')
+    : td(batch.factories?.[0] || norm.factory);
+  const demandOrderDisplay = String(item.demandOrderNo || '').trim() || t('无需求单号', 'No PR No.');
   const poSummaryText = hasMultiplePos
-    ? `共 ${batch.purchaseOrderNos.length} 张 (${batch.purchaseOrderNos[0]} 等)`
+    ? tf('共 {count} 张 ({first} 等)', '{count} POs ({first}, etc.)', {
+        count: batch.purchaseOrderNos.length,
+        first: batch.purchaseOrderNos[0],
+      })
     : batch.purchaseOrderNos?.[0] || item.purchaseOrderNo || '—';
   const poSummaryTitle = hasMultiplePos
-    ? batch.purchaseOrderNos.join('、')
+    ? batch.purchaseOrderNos.join(t('、', ', '))
     : batch.purchaseOrderNos?.[0] || item.purchaseOrderNo || undefined;
 
   return (
@@ -858,26 +898,29 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
               {modeLabel}
             </span>
             <span className="bg-muted text-muted-foreground text-[10px] px-1.5 py-0.5 rounded">
-              {item.status || '进行中'}
+              {td(item.status || '进行中')}
             </span>
             {batch.totalDeductedOccupiedQty > 0 && (
               <span className="bg-warning/15 text-warning border border-warning/30 font-mono text-[10px] px-1.5 py-0.5 rounded">
-                已扣占用 {batch.totalDeductedOccupiedQty.toLocaleString('zh-CN')}
+                {tf('已扣占用 {qty}', 'Deducted {qty}', { qty: nf(batch.totalDeductedOccupiedQty) })}
               </span>
             )}
           </div>
           <span className="text-[10px] font-mono text-muted-foreground shrink-0">
-            {batch.colorCount}色 · {batch.skuCount}码
+            {tf('{colors}色 · {sizes}码', '{colors} colors · {sizes} sizes', {
+              colors: batch.colorCount,
+              sizes: batch.skuCount,
+            })}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-2 text-[11px] font-mono bg-card/80 rounded px-2 py-1 border border-border/50 mb-1.5">
           <div className="truncate">
-            <span className="text-muted-foreground font-sans mr-1">需求单:</span>
+            <span className="text-muted-foreground font-sans mr-1">{t('需求单:', 'PR:')}</span>
             <strong className="text-foreground select-all">{demandOrderDisplay}</strong>
           </div>
           <div className="truncate" title={poSummaryTitle}>
-            <span className="text-muted-foreground font-sans mr-1">采购单:</span>
+            <span className="text-muted-foreground font-sans mr-1">{t('采购单:', 'PO:')}</span>
             <strong className="text-foreground/90 select-all">
               {poSummaryText}
             </strong>
@@ -886,25 +929,25 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
 
         <div className="grid grid-cols-4 gap-1 text-center bg-card rounded px-1.5 py-1 border border-border/50 text-[9.5px] sm:text-[10px]">
           <div>
-            <span className="text-muted-foreground block whitespace-nowrap">采购下单</span>
+            <span className="text-muted-foreground block whitespace-nowrap">{t('采购下单', 'Ordered')}</span>
             <strong className="font-mono text-foreground font-semibold text-xs">
               {formatQtyOrPending(batch.totalPurchaseQty)}
             </strong>
           </div>
           <div>
-            <span className="text-muted-foreground block whitespace-nowrap">生产中</span>
+            <span className="text-muted-foreground block whitespace-nowrap">{t('生产中', 'In Prod')}</span>
             <strong className="font-mono text-foreground font-semibold text-xs">
               {formatQtyOrPending(batch.totalInProductionQty)}
             </strong>
           </div>
           <div>
-            <span className="text-muted-foreground block whitespace-nowrap">合格待分配</span>
+            <span className="text-muted-foreground block whitespace-nowrap">{t('合格待分配', 'Passed Await')}</span>
             <strong className="font-mono text-foreground font-semibold text-xs">
               {formatQtyOrPending(batch.totalPassedAwaitingQty)}
             </strong>
           </div>
           <div>
-            <span className="text-muted-foreground block whitespace-nowrap">生产待分配</span>
+            <span className="text-muted-foreground block whitespace-nowrap">{t('生产待分配', 'Prod Await')}</span>
             <strong className="font-mono text-primary font-bold text-xs">
               {formatQtyOrPending(batch.totalProductionAwaitingQty)}
             </strong>
@@ -921,7 +964,7 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
             aria-expanded={isTraceExpanded}
             onClick={() => setIsTraceExpanded((prev) => !prev)}
             className="w-full px-2.5 py-1.5 flex flex-col gap-1 text-left hover:bg-muted/35 transition-colors cursor-pointer"
-            title={isTraceExpanded ? '点击收起扣前原值与顺延溯源' : '点击展开扣前原值与顺延溯源'}
+            title={isTraceExpanded ? t('点击收起扣前原值与顺延溯源', 'Click to collapse pre-deduct & FIFO trace') : t('点击展开扣前原值与顺延溯源', 'Click to expand pre-deduct & FIFO trace')}
           >
             <div className="w-full flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -931,7 +974,7 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                   <ChevronRight size={12} className="text-muted-foreground shrink-0" />
                 )}
                 <span className="font-semibold text-foreground truncate">
-                  扣前原值与顺延溯源
+                  {t('扣前原值与顺延溯源', 'Pre-Deduct Values & FIFO Rollover Trace')}
                 </span>
                 {singleTrace?.fifoRank !== null && singleTrace?.fifoRank !== undefined && (
                   <span className="px-1 py-0.2 rounded bg-primary/10 text-primary font-mono font-semibold whitespace-nowrap shrink-0">
@@ -940,24 +983,24 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                 )}
               </div>
               <span className="text-primary font-sans font-medium whitespace-nowrap shrink-0">
-                {isTraceExpanded ? '收起' : '展开'}
+                {isTraceExpanded ? t('收起', 'Collapse') : t('展开', 'Expand')}
               </span>
             </div>
             {!isTraceExpanded && (
               <div className="w-full pl-4 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-muted-foreground text-[10px]">
                 <span className="whitespace-nowrap">
-                  原合格 <strong className="text-foreground">{formatQtyOrPending(trace.rawPassed)}</strong> · 收货{' '}
-                  <strong className="text-foreground">{formatQtyOrPending(trace.rawReceived)}</strong> · 原在途{' '}
+                  {t('原合格', 'Orig Passed')} <strong className="text-foreground">{formatQtyOrPending(trace.rawPassed)}</strong> · {t('收货', 'Recv')}{' '}
+                  <strong className="text-foreground">{formatQtyOrPending(trace.rawReceived)}</strong> · {t('原在途', 'Orig Transit')}{' '}
                   <strong className="text-foreground">{formatQtyOrPending(trace.rawInTransit)}</strong>
                 </span>
                 {showTracePanel && trace.priorOrdersSummary.length > 0 && (
                   <span className="px-1 py-0.2 rounded bg-muted text-foreground/85 border border-border/50 whitespace-nowrap">
-                    其他订单先扣 {trace.priorOrdersSummary.length} 笔
+                    {tf('其他订单先扣 {count} 笔', '{count} prior orders deducted first', { count: trace.priorOrdersSummary.length })}
                   </span>
                 )}
                 {showTracePanel && trace.hasOverflow && (
                   <span className="px-1 py-0.2 rounded bg-warning/15 text-warning border border-warning/30 font-semibold whitespace-nowrap">
-                    溢出 {trace.unabsorbedOccupiedOverflow.toLocaleString('zh-CN')}
+                    {tf('溢出 {qty}', 'Overflow {qty}', { qty: nf(trace.unabsorbedOccupiedOverflow) })}
                   </span>
                 )}
               </div>
@@ -968,13 +1011,13 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
             <div className="px-2.5 pb-2 pt-1.5 border-t border-border/50 space-y-1.5">
               <div className="font-mono text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                 <span>
-                  扣前原值：扣减前PMC合格 <strong className="text-foreground">{formatQtyOrPending(trace.rawPassed)}</strong> · PMC收货{' '}
-                  <strong className="text-foreground">{formatQtyOrPending(trace.rawReceived)}</strong> · 扣减前在途{' '}
+                  {t('扣前原值：扣减前PMC合格', 'Pre-Deduct: PMC Passed')} <strong className="text-foreground">{formatQtyOrPending(trace.rawPassed)}</strong> · {t('PMC收货', 'PMC Recv')}{' '}
+                  <strong className="text-foreground">{formatQtyOrPending(trace.rawReceived)}</strong> · {t('扣减前在途', 'Pre-Deduct Transit')}{' '}
                   <strong className="text-foreground">{formatQtyOrPending(trace.rawInTransit)}</strong>
                 </span>
                 {singleTrace?.fifoRank !== null && singleTrace?.fifoRank !== undefined && (
                   <span className="text-primary font-semibold">
-                    FIFO顺位 #{singleTrace.fifoRank}
+                    {tf('FIFO顺位 #{rank}', 'FIFO Rank #{rank}', { rank: singleTrace.fifoRank })}
                   </span>
                 )}
               </div>
@@ -983,15 +1026,15 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                 <>
                   <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/40">
                     <span className="font-semibold text-foreground">
-                      占用扣减与顺延溯源（SKU级 FIFO 旧单优先）
+                      {t('占用扣减与顺延溯源（SKU级 FIFO 旧单优先）', 'Occupied Pool Deduction Trace (SKU-Level FIFO, Oldest First)')}
                     </span>
                     <span className="font-mono text-muted-foreground">
-                      表5A占用 <strong className="text-foreground">{formatQtyOrPending(trace.skuOccupiedTotal)}</strong> · 本组扣占用{' '}
+                      {t('表5A占用', 'T5A Occupied')} <strong className="text-foreground">{formatQtyOrPending(trace.skuOccupiedTotal)}</strong> · {t('本组扣占用', 'Deducted')}{' '}
                       <strong className="text-foreground">
-                        {trace.deductedFromInTransit.toLocaleString('zh-CN')}
+                        {nf(trace.deductedFromInTransit)}
                       </strong>
                       {trace.deductedFromPassed > 0 && (
-                        <>（合格扣 {trace.deductedFromPassed.toLocaleString('zh-CN')}）</>
+                        <>{tf('（合格扣 {qty}）', ' (Passed -{qty})', { qty: nf(trace.deductedFromPassed) })}</>
                       )}
                     </span>
                   </div>
@@ -999,55 +1042,63 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                   {trace.priorOrdersSummary.length > 0 && (
                     <div className="bg-card/80 rounded px-2 py-1 border border-border/50 space-y-1">
                       <div className="text-muted-foreground">
-                        同 SKU 其他订单优先扣减（{trace.priorOrdersSummary.length} 笔）
+                        {tf('同 SKU 其他订单优先扣减（{count} 笔）', 'Earlier orders on same SKU deducted first ({count})', {
+                          count: trace.priorOrdersSummary.length,
+                        })}
                       </div>
                       <div className="flex flex-wrap gap-1 font-mono">
-                        {trace.priorOrdersSummary.map((prior, pIdx) => (
-                          <span
-                            key={`${prior.purchaseOrderNo}-${prior.demandOrderNo}-${pIdx}`}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted text-foreground border border-border/50"
-                          >
-                            <span>{prior.purchaseOrderNo || prior.demandOrderNo || '无单号'}</span>
-                            {prior.orderDate && (
-                              <span className="text-muted-foreground">({prior.orderDate})</span>
-                            )}
-                            <strong className="text-primary">
-                              {formatPurchasePoolPriorOrderPhases(prior, (quantity) => quantity.toLocaleString('zh-CN'))}
-                            </strong>
-                          </span>
-                        ))}
+                        {trace.priorOrdersSummary.map((prior, pIdx) => {
+                          const rawPhases = formatPurchasePoolPriorOrderPhases(prior, (quantity) => nf(quantity));
+                          const phasesText = isEn
+                            ? rawPhases.replace(/合格阶段/g, 'Passed').replace(/在制阶段/g, 'In-Prod')
+                            : rawPhases;
+                          return (
+                            <span
+                              key={`${prior.purchaseOrderNo}-${prior.demandOrderNo}-${pIdx}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted text-foreground border border-border/50"
+                            >
+                              <span>{prior.purchaseOrderNo || prior.demandOrderNo || t('无单号', 'No Order No.')}</span>
+                              {prior.orderDate && (
+                                <span className="text-muted-foreground">({prior.orderDate})</span>
+                              )}
+                              <strong className="text-primary">
+                                {phasesText}
+                              </strong>
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
 
                   {trace.hasOverflow && (
                     <div className="px-2 py-1 rounded bg-warning/10 border border-warning/30 text-warning font-medium">
-                      占用库存超额溢出：未消化占用余量{' '}
+                      {t('占用库存超额溢出：未消化占用余量 ', 'Occupied stock overflow: unabsorbed remainder ')}
                       <strong className="font-mono">
-                        {trace.unabsorbedOccupiedOverflow.toLocaleString('zh-CN')}
+                        {nf(trace.unabsorbedOccupiedOverflow)}
                       </strong>{' '}
-                      件（单行净值已按 0 截断，绝不为负）
+                      {t('件（单行净值已按 0 截断，绝不为负）', 'pcs (line net qty floored at 0, never negative)')}
                     </div>
                   )}
 
                   {trace.hasTmsDiff && (
                     <div className="px-2 py-1 rounded bg-card/80 border border-border/60 text-muted-foreground">
-                      跨系统口径提示：表5A合格待分配（TMS工厂可用{' '}
+                      {t('跨系统口径提示：表5A合格待分配（TMS工厂可用 ', 'Cross-system variance: T5A Passed Awaiting (TMS Factory Avail ')}
                       <strong className="font-mono text-foreground">
                         {formatQtyOrPending(trace.table5aPassedAwaiting)}
                       </strong>
-                      ）与表5B扣减后净合格差额{' '}
+                      {t('）与表5B扣减后净合格差额 ', ') vs T5B post-deduction net passed diff ')}
                       <strong className="font-mono text-foreground">
                         {(trace.tmsCrossSystemDiff ?? 0) > 0 ? '+' : ''}
-                        {trace.tmsCrossSystemDiff?.toLocaleString('zh-CN')}
+                        {trace.tmsCrossSystemDiff != null ? nf(trace.tmsCrossSystemDiff) : ''}
                       </strong>{' '}
-                      件
+                      {t('件', 'pcs')}
                     </div>
                   )}
                 </>
               ) : (
                 <div className="text-muted-foreground pt-1 border-t border-border/40">
-                  暂无占用顺延或跨系统口径差额，以上为扣减前原始 PMC 数量。
+                  {t('暂无占用顺延或跨系统口径差额，以上为扣减前原始 PMC 数量。', 'No occupied rollover or cross-system variance; showing raw pre-deduction PMC quantities.')}
                 </div>
               )}
             </div>
@@ -1058,6 +1109,8 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
           batch.colorGroups.map((cg) => {
             const uniqueColorSkuCount =
               cg.skuCount ?? new Set(cg.entries.map((e) => e.sku.toUpperCase())).size;
+            const displayColor =
+              cg.colorName === '默认颜色' ? t('默认颜色', 'Default Color') : td(cg.colorName);
             return (
               <div
                 key={cg.colorName}
@@ -1069,7 +1122,7 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                       <span className="w-4 h-4 rounded border border-border/60 shrink-0 overflow-hidden inline-block">
                         <SpuCardImage
                           src={cg.colorImage}
-                          alt={cg.colorName}
+                          alt={displayColor}
                           size="thumb"
                           eager
                           className="w-full h-full object-cover"
@@ -1079,30 +1132,33 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                       <Package size={12} className="text-primary shrink-0" />
                     )}
                     <strong className="text-[11px] font-semibold text-foreground truncate">
-                      {cg.colorName}
+                      {displayColor}
                     </strong>
                     <span className="text-[10px] text-muted-foreground font-mono shrink-0">
                       {cg.entries.length > uniqueColorSkuCount
-                        ? `(${uniqueColorSkuCount}码·${cg.entries.length}单)`
-                        : `(${uniqueColorSkuCount}码)`}
+                        ? tf('({sizes}码·{lines}单)', '({sizes} sizes · {lines} POs)', {
+                            sizes: uniqueColorSkuCount,
+                            lines: cg.entries.length,
+                          })
+                        : tf('({sizes}码)', '({sizes} sizes)', { sizes: uniqueColorSkuCount })}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-[10px] font-mono shrink-0 whitespace-nowrap flex-wrap">
                     <span className="text-muted-foreground">
-                      下单 <strong className="text-foreground">{formatQtyOrPending(cg.totalPurchaseQty)}</strong>
+                      {t('下单', 'Ord')} <strong className="text-foreground">{formatQtyOrPending(cg.totalPurchaseQty)}</strong>
                     </span>
                     <span className="text-muted-foreground">
-                      生产中 <strong className="text-foreground">{formatQtyOrPending(cg.totalInProductionQty)}</strong>
+                      {t('生产中', 'In-Prod')} <strong className="text-foreground">{formatQtyOrPending(cg.totalInProductionQty)}</strong>
                     </span>
                     <span className="text-muted-foreground">
-                      生产待分配{' '}
+                      {t('生产待分配', 'Prod Await')}{' '}
                       <strong className="text-primary font-bold">
                         {formatQtyOrPending(cg.totalProductionAwaitingQty)}
                       </strong>
                     </span>
                     {cg.totalDeductedOccupiedQty > 0 && (
                       <span className="text-warning">
-                        已扣 {cg.totalDeductedOccupiedQty.toLocaleString('zh-CN')}
+                        {tf('已扣 {qty}', 'Ded -{qty}', { qty: nf(cg.totalDeductedOccupiedQty) })}
                       </span>
                     )}
                   </div>
@@ -1110,11 +1166,11 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
                 <div className="overflow-x-auto">
                   <div className="divide-y divide-border/40 min-w-[320px]">
                     <div className="px-2.5 py-0.5 bg-muted/15 grid grid-cols-[minmax(96px,1.4fr)_repeat(4,minmax(52px,1fr))] gap-1 text-[9.5px] sm:text-[10px] text-muted-foreground whitespace-nowrap">
-                      <span>尺码 / SKU</span>
-                      <span className="text-right">下单</span>
-                      <span className="text-right">生产中</span>
-                      <span className="text-right">合格待分配</span>
-                      <span className="text-right text-primary font-medium">生产待分配</span>
+                      <span>{t('尺码 / SKU', 'Size / SKU')}</span>
+                      <span className="text-right">{t('下单', 'Ordered')}</span>
+                      <span className="text-right">{t('生产中', 'In Prod')}</span>
+                      <span className="text-right">{t('合格待分配', 'Passed Await')}</span>
+                      <span className="text-right text-primary font-medium">{t('生产待分配', 'Prod Await')}</span>
                     </div>
                     {cg.entries.map((entry, idx) => (
                       <PurchaseHoverEntryRow
@@ -1134,12 +1190,16 @@ export const PurchaseBatchHoverContent: FC<PurchaseBatchHoverContentProps> = ({
             <div className="min-w-[320px]">
               <div className="px-2.5 py-1 bg-muted/35 border-b border-border/50 rounded-t-lg grid grid-cols-[minmax(96px,1.4fr)_repeat(4,minmax(52px,1fr))] gap-1 text-[9.5px] sm:text-[10px] text-muted-foreground font-semibold whitespace-nowrap">
                 <span className="truncate">
-                  尺码 / SKU ({batch.entries[0]?.colorName || '当前颜色'})
+                  {tf('尺码 / SKU ({color})', 'Size / SKU ({color})', {
+                    color: batch.entries[0]?.colorName
+                      ? td(batch.entries[0].colorName)
+                      : t('当前颜色', 'Current Color'),
+                  })}
                 </span>
-                <span className="text-right">采购下单</span>
-                <span className="text-right">生产中</span>
-                <span className="text-right">合格待分配</span>
-                <span className="text-right text-primary">生产待分配</span>
+                <span className="text-right">{t('采购下单', 'Ordered')}</span>
+                <span className="text-right">{t('生产中', 'In Prod')}</span>
+                <span className="text-right">{t('合格待分配', 'Passed Await')}</span>
+                <span className="text-right text-primary">{t('生产待分配', 'Prod Await')}</span>
               </div>
               <div className="divide-y divide-border/40">
                 {batch.entries.map((entry, idx) => (

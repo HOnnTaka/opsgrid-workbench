@@ -22,6 +22,8 @@ import {
 } from 'ag-grid-community';
 import { toast } from 'sonner';
 import { Check, ChevronRight, Layers, RotateCcw, Search, ShieldAlert } from 'lucide-react';
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
+import { useLocale } from '@/i18n';
 import type { MaintenanceContextMenuAction } from '@/components/business-ui/MaintenanceContextMenu';
 import { copyToClipboard } from '@/components/business-ui/CopyableCode';
 import { resolveDisplaySkcCode } from '@shared/style-code-format';
@@ -29,10 +31,11 @@ import { SpuCardImage } from './SpuCardImage';
 import { PositionBadge } from './SkuCountryComparisonDrawer';
 import {
   COLOR_STATUSES,
-  COLOR_STATUS_CONFIGS,
   POSITION_TIERS,
-  POSITION_TIER_CONFIGS,
   PRODUCT_STATUS_CONFIGS,
+  getColorStatusLabel,
+  getPositionTierLabel,
+  getProductStatusLabel,
   type ColorPositionRow,
   type ColorStatus,
   type PositionCountryProp,
@@ -223,6 +226,7 @@ const WorkbookThumb = memo(function WorkbookThumb({
   onHoverMove?: (event: ReactMouseEvent<HTMLElement>) => void;
   onHoverLeave?: () => void;
 }) {
+  const { t, tf } = useLocale();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -239,10 +243,10 @@ const WorkbookThumb = memo(function WorkbookThumb({
       onMouseEnter={(e) => onHoverEnter?.(e, src, spu)}
       onMouseMove={(e) => onHoverMove?.(e)}
       onMouseLeave={() => onHoverLeave?.()}
-      aria-label={`查看 ${spu} 图片`}
+      aria-label={tf('查看 {spu} 图片', 'View image for {spu}', { spu })}
     >
       {failed ? (
-        '查看'
+        t('查看', 'View')
       ) : (
         <SpuCardImage
           src={src}
@@ -290,6 +294,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
     onImageHoverEnd,
     onOpenContextMenu,
   }) => {
+    const { locale, isEn, t, tf, td, tc, nf, agGridLocale } = useLocale();
     const hoverCallbacksRef = useRef({ onImageHover, onImageHoverMove, onImageHoverEnd });
     hoverCallbacksRef.current = { onImageHover, onImageHoverMove, onImageHoverEnd };
     const actionCallbacksRef = useRef({
@@ -399,9 +404,10 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
       const el = popupRef.current;
       if (!el) return;
       const inset = 6;
+      const { width: vw, height: vh } = getZoomedViewportSize();
       el.style.minWidth = `${Math.min(200, Math.max(148, popup.width))}px`;
-      el.style.left = `${Math.max(inset, Math.min(popup.x, window.innerWidth - el.offsetWidth - inset))}px`;
-      el.style.top = `${Math.max(inset, Math.min(popup.y, window.innerHeight - el.offsetHeight - inset))}px`;
+      el.style.left = `${Math.max(inset, Math.min(popup.x, vw - el.offsetWidth - inset))}px`;
+      el.style.top = `${Math.max(inset, Math.min(popup.y, vh - el.offsetHeight - inset))}px`;
     }, [popup]);
 
     useEffect(() => {
@@ -435,13 +441,13 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         targetEl?: Element | null,
       ) => {
         if (readOnly) {
-          toast.info('当前角色仅可查看，不可编辑');
+          toast.info(t('当前角色仅可查看，不可编辑', 'Current role is read-only and cannot edit'));
           return;
         }
         const cellEl =
           targetEl?.closest('.ag-cell') ||
           wrapperRef.current?.querySelector(`[row-index="${next.rowIndex}"] .ag-cell`);
-        const rect = cellEl?.getBoundingClientRect();
+        const rect = cellEl ? getZoomedBoundingClientRect(cellEl, getAppZoomFactor()) : undefined;
         setPopup({
           ...next,
           x: rect?.left ?? 80,
@@ -449,7 +455,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           width: rect?.width ?? 132,
         } as CellEditorPopup);
       },
-      [readOnly],
+      [readOnly, t],
     );
 
     const getRowClass = useCallback(
@@ -482,7 +488,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             }}
             onChange={handleToggleSelectAllStable}
             className="cursor-pointer"
-            title="全选/取消全选当前列表款色"
+            title={t('全选/取消全选当前列表款色', 'Select / deselect all visible style-colors')}
           />
         );
       };
@@ -525,7 +531,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'image',
-          headerName: '图片',
+          headerName: t('图片', 'Image'),
           pinned: leftPin,
           lockPinned: !isNarrowViewport,
           width: isNarrowViewport ? 42 : 58,
@@ -534,7 +540,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           cellRenderer: ({ data }: ICellRendererParams<PositionWorkbookRow>) => {
             if (!data) return null;
             const previewTitle = data.colorRow
-              ? `${data.group.spu} - ${data.colorRow.color}`
+              ? `${data.group.spu} - ${td(data.colorRow.color)}`
               : data.group.spu;
             return data.styleImage ? (
               <WorkbookThumb
@@ -553,7 +559,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'spu',
-          headerName: '款号',
+          headerName: t('款号', 'Style'),
           pinned: leftPin,
           lockPinned: !isNarrowViewport,
           width: isNarrowViewport ? 108 : 148,
@@ -569,14 +575,14 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                   tabIndex={-1}
                   onClick={() => handleJumpToSpuStable(group.spu)}
                   className="font-mono font-bold text-xs text-primary hover:underline truncate text-left cursor-pointer"
-                  title={`${displayCode}（点击前往库销看板）`}
+                  title={tf('{code}（点击前往库销看板）', '{code} (click to open inventory board)', { code: displayCode })}
                 >
                   {displayCode}
                 </button>
                 {group.isDraft && (
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
-                    title="含待保存草稿"
+                    title={t('含待保存草稿', 'Has unsaved draft')}
                   />
                 )}
               </div>
@@ -585,21 +591,22 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'color',
-          headerName: '颜色 (SKC)',
+          headerName: t('颜色 (SKC)', 'Color (SKC)'),
           pinned: leftPin,
           lockPinned: !isNarrowViewport,
           width: isNarrowViewport ? 108 : 158,
-          valueGetter: ({ data }) => data?.colorRow?.color ?? '款级',
+          valueGetter: ({ data }) => (data?.colorRow?.color ? td(data.colorRow.color) : t('款级', 'Style-level')),
           cellRenderer: ({ data }: ICellRendererParams<PositionWorkbookRow>) => {
             if (!data) return null;
             const { group, colorRow } = data;
             if (!colorRow) {
-              return <span className="text-[11px] text-muted-foreground">款级 (暂无颜色)</span>;
+              return <span className="text-[11px] text-muted-foreground">{t('款级 (暂无颜色)', 'Style-level (no colors)')}</span>;
             }
+            const colorLabel = td(colorRow.color);
             return (
               <div className="flex items-center justify-between gap-1.5 min-w-0 w-full">
-                <span className="text-xs font-medium text-foreground truncate" title={colorRow.color}>
-                  {colorRow.color}
+                <span className="text-xs font-medium text-foreground truncate" title={colorLabel}>
+                  {colorLabel}
                 </span>
                 {colorRow.skus.length > 0 && (
                   <button
@@ -614,9 +621,9 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                         ? 'bg-destructive/14 text-destructive font-semibold'
                         : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
-                    title="点击查看/调整各尺码 SKU 保留状态"
+                    title={t('点击查看/调整各尺码 SKU 保留状态', 'Click to view/edit size-level SKU retention status')}
                   >
-                    {colorRow.skus.length}码
+                    {tf('{count}码', '{count} sz', { count: colorRow.skus.length })}
                   </button>
                 )}
               </div>
@@ -625,7 +632,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'productStatus',
-          headerName: '商品状态',
+          headerName: t('商品状态', 'Status'),
           pinned: leftPin,
           lockPinned: !isNarrowViewport,
           width: isNarrowViewport ? 58 : 78,
@@ -646,6 +653,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             if (!data) return null;
             const status = data.colorRow?.productStatus || data.group.productStatus || '在售';
             const cfg = PRODUCT_STATUS_CONFIGS[status] || PRODUCT_STATUS_CONFIGS['在售'];
+            const statusLabel = getProductStatusLabel(status, locale);
             return (
               <button
                 type="button"
@@ -664,9 +672,9 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                   );
                 }}
                 className={`pw-cell-trigger ${cfg.badgeClass}`}
-                title={readOnly ? status : '点击切换商品状态'}
+                title={readOnly ? statusLabel : t('点击切换商品状态', 'Click to toggle product status')}
               >
-                <span className="truncate">{status}</span>
+                <span className="truncate">{statusLabel}</span>
               </button>
             );
           },
@@ -696,12 +704,12 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'stock',
-          headerName: '可用库存',
+          headerName: t('可用库存', 'Avail Stock'),
           width: 78,
           valueGetter: ({ data }) => (data?.colorRow ?? data?.group)?.availableStock ?? 0,
           cellRenderer: ({ value }: ICellRendererParams<PositionWorkbookRow>) => (
             <span className="font-mono text-[11px] tabular-nums w-full text-right">
-              {Number(value ?? 0).toLocaleString('zh-CN')}
+              {nf(Number(value ?? 0))}
             </span>
           ),
         },
@@ -713,7 +721,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         width: number,
       ): ColDef<PositionWorkbookRow> => ({
         colId: `tier:${prop}`,
-        headerName: '款级',
+        headerName: t('款级', 'Tier'),
         width,
         valueGetter: ({ data }) => data?.group.spuPositions[prop] ?? '未找到',
         cellClass: 'pw-badge-cell',
@@ -722,8 +730,11 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         tooltipValueGetter: ({ data }) => {
           const tier = data?.group.spuPositions[prop] ?? '未找到';
-          const cfg = POSITION_TIER_CONFIGS[tier];
-          return `${label}款式定位：${cfg?.label || tier}（点击修改或按国批量设置颜色）`;
+          const tierLabel = getPositionTierLabel(tier, false, locale);
+          return tf('{country}款式定位：{tier}（点击修改或按国批量设置颜色）', '{country} Style Tier: {tier} (click to edit or batch-set colors)', {
+            country: tc(label),
+            tier: tierLabel,
+          });
         },
         cellRenderer: ({
           data,
@@ -732,7 +743,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         }: ICellRendererParams<PositionWorkbookRow>) => {
           if (!data) return null;
           if (!data.firstOfStyle && viewScope === 'summary') {
-            return <span className="text-[10px] text-muted-foreground/45 w-full text-center">同款</span>;
+            return <span className="text-[10px] text-muted-foreground/45 w-full text-center">{t('同款', 'Same')}</span>;
           }
           const tier = data.group.spuPositions[prop];
           return (
@@ -756,7 +767,11 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               }}
               className="pw-cell-trigger pw-tier-trigger"
             >
-              <PositionBadge tier={tier} block />
+              <PositionBadge
+                tier={tier}
+                block
+                title={tf('定位: {tier}', 'Tier: {tier}', { tier: getPositionTierLabel(tier, false, locale) })}
+              />
             </button>
           );
         },
@@ -768,7 +783,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         width: number,
       ): ColDef<PositionWorkbookRow> => ({
         colId: `colorStatus:${prop}`,
-        headerName: '颜色定位',
+        headerName: t('颜色定位', 'Color Pos'),
         width,
         valueGetter: ({ data }) => data?.colorRow?.[`${prop}Status`] ?? '—',
         cellClass: 'pw-badge-cell',
@@ -776,8 +791,17 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           'pw-draft-cell': ({ data }) => Boolean(data?.colorRow?.colorDraftCountries.includes(prop)),
         },
         tooltipValueGetter: ({ data }) => {
-          if (!data?.colorRow) return '该款暂无颜色明细';
-          return `${label} ${data.colorRow.color}：${data.colorRow[`${prop}Status`]}（点击修改，支持框选批量粘贴）`;
+          if (!data?.colorRow) return t('该款暂无颜色明细', 'No color details for this style');
+          const status = data.colorRow[`${prop}Status`];
+          return tf(
+            '{country} {color}：{status}（点击修改，支持框选批量粘贴）',
+            '{country} {color}: {status} (click to edit; drag-select & paste supported)',
+            {
+              country: tc(label),
+              color: td(data.colorRow.color),
+              status: getColorStatusLabel(status, false, locale),
+            },
+          );
         },
         cellRenderer: ({
           data,
@@ -815,7 +839,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               }}
               className={`pw-cell-trigger ${toneClass}`}
             >
-              <span>{status}</span>
+              <span>{getColorStatusLabel(status, false, locale)}</span>
             </button>
           );
         },
@@ -823,7 +847,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
 
       if (viewScope === 'summary') {
         const countryGroups: ColGroupDef<PositionWorkbookRow>[] = COUNTRY_COLUMNS.map((col) => ({
-          headerName: col.label,
+          headerName: tc(col.label),
           groupId: `country:${col.prop}`,
           marryChildren: true,
           children: [
@@ -837,7 +861,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
       const targetProp = activeSingleProp || 'thailand';
       const singleCountryCols: (ColDef<PositionWorkbookRow> | ColGroupDef<PositionWorkbookRow>)[] = [
         {
-          headerName: activeCountryLabel,
+          headerName: tc(activeCountryLabel),
           groupId: `single:${targetProp}`,
           marryChildren: true,
           children: [
@@ -847,12 +871,17 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         },
         {
           colId: 'otherCountries',
-          headerName: '其他国参考',
+          headerName: t('其他国参考', 'Other Markets'),
           width: 220,
           valueGetter: ({ data }) =>
             data?.colorRow
               ? COUNTRY_COLUMNS.filter((c) => c.prop !== targetProp)
-                  .map((c) => `${c.shortCode}${data.colorRow![`${c.prop}Status`].slice(0, 1)}`)
+                  .map((c) => {
+                    const st = data.colorRow![`${c.prop}Status`];
+                    return isEn
+                      ? `${c.shortCode}:${getColorStatusLabel(st, true, locale)}`
+                      : `${c.shortCode}${st.slice(0, 1)}`;
+                  })
                   .join(' ')
               : '',
           cellRenderer: ({ data }: ICellRendererParams<PositionWorkbookRow>) => {
@@ -861,6 +890,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               <div className="flex items-center gap-1 whitespace-nowrap text-[10px] font-mono">
                 {COUNTRY_COLUMNS.filter((c) => c.prop !== targetProp).map((c) => {
                   const st = data.colorRow![`${c.prop}Status`];
+                  const shortText = isEn ? getColorStatusLabel(st, true, locale) : st.slice(0, 1);
                   return (
                     <span
                       key={c.prop}
@@ -871,8 +901,9 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                             ? 'text-muted-foreground bg-muted/60'
                             : 'text-primary bg-primary/12'
                       }`}
+                      title={`${tc(c.label)}: ${getColorStatusLabel(st, false, locale)}`}
                     >
-                      {c.shortCode}:{st.slice(0, 1)}
+                      {c.shortCode}:{shortText}
                     </span>
                   );
                 })}
@@ -894,9 +925,16 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
       handleToggleSelectAllStable,
       handleToggleSelectRowStable,
       handleToggleSelectSpuStable,
+      isEn,
       isNarrowViewport,
+      locale,
+      nf,
       openPopupForCell,
       readOnly,
+      t,
+      tc,
+      td,
+      tf,
       viewScope,
     ]);
 
@@ -991,7 +1029,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             if (meta.kind === 'colorStatus' && meta.country && row.colorRow) {
               const status = parseColorStatusToken(cellText);
               if (!status) {
-                toast.error(`「${cellText}」不是有效的颜色定位（保留 / 淘汰 / 无）`);
+                toast.error(tf('「{text}」不是有效的颜色定位（保留 / 淘汰 / 无）', '"{text}" is not a valid color status (Retain / Obsolete / None)', { text: cellText }));
                 return true;
               }
               colorUpdates.push({
@@ -1002,10 +1040,11 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               });
             } else if (meta.kind === 'tier' && meta.country) {
               const trimmed = cellText.trim();
-              if (trimmed === '未找到' || trimmed === '未定位') continue;
+              const lower = trimmed.toLowerCase();
+              if (trimmed === '未找到' || trimmed === '未定位' || lower === 'unassigned' || lower === 'unset') continue;
               const tier = parsePositionTierToken(cellText);
               if (!tier) {
-                toast.error(`「${cellText}」不是有效的款式定位（T0 / T1 / T2 / 新品 / 礼品 / 淘汰）`);
+                toast.error(tf('「{text}」不是有效的款式定位（T0 / T1 / T2 / 新品 / 礼品 / 淘汰）', '"{text}" is not a valid style tier (T0 / T1 / T2 / New Arrival / Gift / Obsolete)', { text: cellText }));
                 return true;
               }
               tierUpdates.set(`${row.group.spu}|${meta.country}`, {
@@ -1016,7 +1055,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             } else if (meta.kind === 'productStatus') {
               const parsed = parseProductStatusToken(cellText);
               if (parsed === undefined) {
-                toast.error(`「${cellText}」不是有效的商品状态（在售 / 停售）`);
+                toast.error(tf('「{text}」不是有效的商品状态（在售 / 停售）', '"{text}" is not a valid product status (On Sale / Discontinued)', { text: cellText }));
                 return true;
               }
               productUpdates.push({
@@ -1043,7 +1082,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           applied += productUpdates.length;
         }
         if (applied > 0) {
-          toast.success(`已批量粘贴更新 ${applied} 项定位设置`);
+          toast.success(tf('已批量粘贴更新 {count} 项定位设置', 'Pasted and updated {count} positioning item(s)', { count: applied }));
           return true;
         }
         return false;
@@ -1054,6 +1093,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         onBatchSpuTierUpdates,
         readOnly,
         selection,
+        tf,
       ],
     );
 
@@ -1126,7 +1166,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             event.preventDefault();
             event.stopPropagation();
             void copyToClipboard(text).then((ok) => {
-              if (ok) toast.success('已复制选区');
+              if (ok) toast.success(t('已复制选区', 'Copied selection'));
             });
           }
           return;
@@ -1150,7 +1190,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           }
         }
       },
-      [clearSelection, extendSelection, selection],
+      [clearSelection, extendSelection, selection, t],
     );
 
     const handleContextMenu = useCallback(
@@ -1170,8 +1210,8 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           meta.country ?? activeSingleProp ?? 'all';
         const targetCountryName =
           targetCountryProp === 'all'
-            ? '全站'
-            : COUNTRY_COLUMNS.find((c) => c.prop === targetCountryProp)?.label ?? '该国';
+            ? t('全站', 'All Markets')
+            : tc(COUNTRY_COLUMNS.find((c) => c.prop === targetCountryProp)?.label ?? t('该国', 'Market'));
 
         const activeRange = selection.current ? workbookRange(columns, selection.current) : null;
         const selectedColorTargets: Array<{
@@ -1202,7 +1242,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           customActions.push(
             {
               key: 'range-keep',
-              label: `选区全部设为保留 (${selectedColorTargets.length} 格)`,
+              label: tf('选区全部设为保留 ({count} 格)', 'Set Selection to Retain ({count})', { count: selectedColorTargets.length }),
               icon: Check,
               iconColor: 'text-primary',
               onSelect: () =>
@@ -1212,7 +1252,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             },
             {
               key: 'range-elim',
-              label: `选区全部设为淘汰 (${selectedColorTargets.length} 格)`,
+              label: tf('选区全部设为淘汰 ({count} 格)', 'Set Selection to Obsolete ({count})', { count: selectedColorTargets.length }),
               icon: ShieldAlert,
               variant: 'destructive',
               onSelect: () =>
@@ -1222,7 +1262,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             },
             {
               key: 'range-none',
-              label: `选区全部设为无 (${selectedColorTargets.length} 格)`,
+              label: tf('选区全部设为无 ({count} 格)', 'Set Selection to None ({count})', { count: selectedColorTargets.length }),
               onSelect: () =>
                 onBatchCellColorUpdates(
                   selectedColorTargets.map((item) => ({ ...item, status: '无' })),
@@ -1235,7 +1275,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           customActions.push(
             {
               key: 'spu-country-keep',
-              label: `本款${targetCountryName}全色保留`,
+              label: tf('本款{country}全色保留', 'Retain All Colors ({country})', { country: targetCountryName }),
               icon: Check,
               iconColor: 'text-emerald-600',
               onSelect: () =>
@@ -1243,7 +1283,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             },
             {
               key: 'spu-country-elim',
-              label: `本款${targetCountryName}全色淘汰`,
+              label: tf('本款{country}全色淘汰', 'Mark All Colors Obsolete ({country})', { country: targetCountryName }),
               icon: ShieldAlert,
               variant: 'destructive',
               onSelect: () =>
@@ -1251,7 +1291,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
             },
             {
               key: 'spu-country-none',
-              label: `本款${targetCountryName}全色设为无`,
+              label: tf('本款{country}全色设为无', 'Set All Colors to None ({country})', { country: targetCountryName }),
               onSelect: () =>
                 onSpuCountryColorsBatchStatus(row.group, targetCountryProp, '无'),
             },
@@ -1262,14 +1302,14 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           customActions.push(
             {
               key: 'color-keep-all',
-              label: `本色全站保留 (${row.colorRow.color})`,
+              label: tf('本色全站保留 ({color})', 'Retain Color Everywhere ({color})', { color: td(row.colorRow.color) }),
               icon: Check,
               iconColor: 'text-primary',
               onSelect: () => onSetRowStatus(row.colorRow!, '保留'),
             },
             {
               key: 'color-elim-all',
-              label: `本色全站淘汰 (${row.colorRow.color})`,
+              label: tf('本色全站淘汰 ({color})', 'Mark Color Obsolete Everywhere ({color})', { color: td(row.colorRow.color) }),
               icon: ShieldAlert,
               variant: 'destructive',
               onSelect: () => onSetRowStatus(row.colorRow!, '淘汰'),
@@ -1279,7 +1319,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
 
         customActions.push({
           key: 'only-spu',
-          label: `筛选仅看此款 (${row.group.spu})`,
+          label: tf('筛选仅看此款 ({spu})', 'Filter to Style ({spu})', { spu: row.group.spu }),
           icon: Search,
           iconColor: 'text-primary',
           onSelect: () => onOnlyStyle(row.group.spu),
@@ -1288,7 +1328,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         if (row.colorRow && row.colorRow.skus.length > 0) {
           customActions.push({
             key: 'manage-sku-sizes',
-            label: `管理尺码定位 (${row.colorRow.skus.length} 码)`,
+            label: tf('管理尺码定位 ({count} 码)', 'Manage Size Status ({count} sizes)', { count: row.colorRow.skus.length }),
             icon: Layers,
             iconColor: 'text-indigo-500',
             onSelect: () => onOpenSkuModal(row.group, row.colorRow!),
@@ -1298,7 +1338,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         if (row.colorRow?.isDraft) {
           customActions.push({
             key: 'revert-row',
-            label: '撤销本行草稿',
+            label: t('撤销本行草稿', 'Revert Row Draft'),
             icon: RotateCcw,
             iconColor: 'text-amber-600',
             onSelect: () => onResetRowDraft(row.colorRow!.key),
@@ -1306,7 +1346,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         } else if (row.group.isDraft) {
           customActions.push({
             key: 'revert-spu',
-            label: '撤销本款修改',
+            label: t('撤销本款修改', 'Revert Style Drafts'),
             icon: RotateCcw,
             iconColor: 'text-amber-600',
             onSelect: () => onSpuRevert(row.group),
@@ -1334,6 +1374,10 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         readOnly,
         retainSelectionAt,
         selection,
+        t,
+        tc,
+        td,
+        tf,
       ],
     );
 
@@ -1344,7 +1388,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         ref={wrapperRef}
         className="position-workbook-grid"
         role="region"
-        aria-label="款色定位工作簿表格"
+        aria-label={t('款色定位工作簿表格', 'Style-Color Positioning Workbook')}
         tabIndex={-1}
         onCopyCapture={handleCopy}
         onPasteCapture={handlePaste}
@@ -1356,6 +1400,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
         <AgGridReact<PositionWorkbookRow>
           ref={gridRef}
           theme={theme}
+          localeText={agGridLocale}
           rowData={rowData}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
@@ -1366,8 +1411,8 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
           rowHeight={36}
           rowBuffer={6}
           loading={loading && rowData.length === 0}
-          overlayNoRowsTemplate="未找到符合条件的款色定位记录"
-          overlayLoadingTemplate="正在加载定位数据..."
+          overlayNoRowsTemplate={t('未找到符合条件的款色定位记录', 'No matching style-color positioning records')}
+          overlayLoadingTemplate={t('正在加载定位数据...', 'Loading positioning data...')}
           onCellFocused={(params) => syncWorkbookFocusedCell(params, retainSelectionAt)}
           onBodyScroll={refreshSelection}
           onGridSizeChanged={refreshSelection}
@@ -1386,7 +1431,10 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               {popup.kind === 'tier' && (
                 <>
                   <div className="pw-popover-section-label">
-                    {popupRow.group.spu} · {popup.countryLabel}款式定位
+                    {tf('{spu} · {country}款式定位', '{spu} · {country} Style Tier', {
+                      spu: popupRow.group.spu,
+                      country: tc(popup.countryLabel),
+                    })}
                   </div>
                   {EDITABLE_TIERS.map((tier) => {
                     const selected = popupRow.group.spuPositions[popup.country] === tier;
@@ -1400,7 +1448,11 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                           setPopup(null);
                         }}
                       >
-                        <PositionBadge tier={tier} block />
+                        <PositionBadge
+                          tier={tier}
+                          block
+                          title={tf('定位: {tier}', 'Tier: {tier}', { tier: getPositionTierLabel(tier, false, locale) })}
+                        />
                         {selected && <Check className="w-3 h-3" />}
                       </button>
                     );
@@ -1409,7 +1461,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                     <>
                       <div className="pw-popover-divider" />
                       <div className="pw-popover-section-label">
-                        本款{popup.countryLabel}颜色快捷
+                        {tf('本款{country}颜色快捷', '{country} Color Quick Actions', { country: tc(popup.countryLabel) })}
                       </div>
                       {COLOR_STATUSES.map((st) => (
                         <button
@@ -1420,7 +1472,11 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                             setPopup(null);
                           }}
                         >
-                          <span>全色设为「{st}」</span>
+                          <span>
+                            {tf('全色设为「{status}」', 'Set All Colors to "{status}"', {
+                              status: getColorStatusLabel(st, false, locale),
+                            })}
+                          </span>
                           <ChevronRight className="w-3 h-3 opacity-50" />
                         </button>
                       ))}
@@ -1432,7 +1488,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               {popup.kind === 'colorStatus' && popupRow.colorRow && (
                 <>
                   <div className="pw-popover-section-label">
-                    {popupRow.colorRow.color} · {popup.countryLabel}
+                    {td(popupRow.colorRow.color)} · {tc(popup.countryLabel)}
                   </div>
                   {COLOR_STATUSES.map((status) => {
                     const selected = popupRow.colorRow![`${popup.country}Status`] === status;
@@ -1458,7 +1514,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                         }}
                       >
                         <span className={`pw-menu-badge ${toneClass}`}>
-                          {COLOR_STATUS_CONFIGS[status].label}
+                          {getColorStatusLabel(status, false, locale)}
                         </span>
                         {selected && <Check className="w-3 h-3" />}
                       </button>
@@ -1470,7 +1526,9 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
               {popup.kind === 'productStatus' && (
                 <>
                   <div className="pw-popover-section-label">
-                    {popupRow.colorRow ? `${popupRow.colorRow.color} 商品状态` : `${popupRow.group.spu} 商品状态`}
+                    {popupRow.colorRow
+                      ? tf('{name} 商品状态', '{name} Product Status', { name: td(popupRow.colorRow.color) })
+                      : tf('{name} 商品状态', '{name} Product Status', { name: popupRow.group.spu })}
                   </div>
                   {(['在售', '停售'] as const).map((st) => {
                     const cur =
@@ -1495,7 +1553,7 @@ export const PositionWorkbookGrid: React.FC<PositionWorkbookGridProps> = memo(
                           setPopup(null);
                         }}
                       >
-                        <span className={`pw-menu-badge ${badgeClass}`}>{st}</span>
+                        <span className={`pw-menu-badge ${badgeClass}`}>{getProductStatusLabel(st, locale)}</span>
                         {selected && <Check className="w-3 h-3" />}
                       </button>
                     );

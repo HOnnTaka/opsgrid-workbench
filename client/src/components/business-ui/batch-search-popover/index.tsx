@@ -16,19 +16,28 @@ import type {
   BatchSearchPopoverProps,
   BatchSearchMatchMode,
 } from './types';
+import { useLocale } from '@/i18n';
 import './batch-search-popover.css';
 
 export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
   tokens = [],
   mode = 'exact',
   onChange,
-  title = '批量搜索款号/SKU',
-  placeholder = '粘贴或输入多个款号/SKU，每行一个\n支持换行、制表符、逗号、顿号分割自动识别',
+  title,
+  placeholder,
   singleKeyword = '',
   disabled = false,
   triggerClassName = '',
   maxCount = 500,
 }) => {
+  const { t, tf } = useLocale();
+  const resolvedTitle = title ?? t('批量搜索款号/SKU', 'Batch Search Style / SKU');
+  const resolvedPlaceholder =
+    placeholder ??
+    t(
+      '粘贴或输入多个款号/SKU，每行一个\n支持换行、制表符、逗号、顿号分割自动识别',
+      'Paste or enter multiple Style/SKU codes, one per line\nAuto-parses newlines, tabs, and commas',
+    );
   const [open, setOpen] = useState(false);
   const [rawText, setRawText] = useState(() => formatTokensToMultiline(tokens));
   const [currentMode, setCurrentMode] = useState<BatchSearchMatchMode>(mode);
@@ -109,8 +118,8 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
           type="button"
           disabled={disabled}
           className={`batch-search-trigger-btn ${isApplied ? 'is-active' : ''} ${triggerClassName}`}
-          aria-label={isApplied ? `批量搜索中 (${activeCount}项)` : '展开批量搜索'}
-          title={isApplied ? `批量搜索中 (${activeCount}项)` : '批量搜索款号/SKU（多行/表格粘贴）'}
+          aria-label={isApplied ? tf('批量搜索中 ({n}项)', 'Batch search ({n} items)', { n: activeCount }) : t('展开批量搜索', 'Open batch search')}
+          title={isApplied ? tf('批量搜索中 ({n}项)', 'Batch search ({n} items)', { n: activeCount }) : t('批量搜索款号/SKU（多行/表格粘贴）', 'Batch search Style/SKU (multi-line or spreadsheet paste)')}
         >
           <ListFilter size={14} />
           {isApplied && <span className="batch-search-badge-dot" />}
@@ -128,21 +137,24 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
         {/* 头部标题与已识别徽标 */}
         <div className="batch-search-header">
           <div className="batch-search-title-wrap">
-            <span className="batch-search-title">{title}</span>
+            <span className="batch-search-title">{resolvedTitle}</span>
           </div>
           <Badge
             variant={parsedTokens.length > 0 ? 'default' : 'secondary'}
             className="font-mono text-[11px] px-1.5 py-0.5"
           >
             {parsedTokens.length > 0
-              ? `已识别 ${parsedTokens.length} 项`
-              : '未输入内容'}
+              ? tf('已识别 {n} 项', '{n} detected', { n: parsedTokens.length })
+              : t('未输入内容', 'Empty')}
           </Badge>
         </div>
 
         {/* 辅助说明提示 */}
         <div className="batch-search-tip">
-          支持从 Excel/表格直接粘贴，自动按换行、Tab、逗号、顿号拆分清洗。
+          {t(
+            '支持从 Excel/表格直接粘贴，自动按换行、Tab、逗号、顿号拆分清洗。',
+            'Paste directly from Excel/sheets; auto-splits on newlines, tabs, or commas.',
+          )}
         </div>
 
         {/* 核心多行输入区 */}
@@ -152,7 +164,7 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             onPaste={handlePaste}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             rows={7}
             autoFocus
           />
@@ -165,17 +177,17 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
               type="button"
               className={`batch-search-mode-btn ${currentMode === 'exact' ? 'is-active' : ''}`}
               onClick={() => setCurrentMode('exact')}
-              title="款号/SKU 完全相同（推荐，防止误伤）"
+              title={t('款号/SKU 完全相同（推荐，防止误伤）', 'Exact Style/SKU match (recommended)')}
             >
-              精确匹配
+              {t('精确匹配', 'Exact Match')}
             </button>
             <button
               type="button"
               className={`batch-search-mode-btn ${currentMode === 'includes' ? 'is-active' : ''}`}
               onClick={() => setCurrentMode('includes')}
-              title="只要包含对应关键词即可匹配"
+              title={t('只要包含对应关键词即可匹配', 'Match if code contains keyword')}
             >
-              包含匹配
+              {t('包含匹配', 'Contains')}
             </button>
           </div>
 
@@ -184,20 +196,20 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
               type="button"
               className="batch-search-text-action inline-flex items-center gap-1"
               onClick={handleFormat}
-              title="重新整理排版并去重"
+              title={t('重新整理排版并去重', 'Normalize & deduplicate')}
             >
               <Sparkles size={11} />
-              整理去重
+              {t('整理去重', 'Dedupe')}
             </button>
             {rawText && (
               <button
                 type="button"
                 className="batch-search-text-action inline-flex items-center gap-1"
                 onClick={handleClear}
-                title="清空文本"
+                title={t('清空文本', 'Clear')}
               >
                 <Trash2 size={11} />
-                清空
+                {t('清空', 'Clear')}
               </button>
             )}
           </div>
@@ -222,7 +234,7 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
                   setOpen(false);
                 }}
               >
-                重置筛选
+                {t('重置筛选', 'Reset Filter')}
               </Button>
             )}
           </div>
@@ -235,7 +247,7 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
               className="h-7 px-2.5 text-xs"
               onClick={handleCancel}
             >
-              取消
+              {t('取消', 'Cancel')}
             </Button>
             <Button
               type="button"
@@ -243,7 +255,7 @@ export const BatchSearchPopover: React.FC<BatchSearchPopoverProps> = ({
               className="h-7 px-3 text-xs"
               onClick={handleApply}
             >
-              确定查询
+              {t('确定查询', 'Apply')}
             </Button>
           </div>
         </div>

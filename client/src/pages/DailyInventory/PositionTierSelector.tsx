@@ -1,13 +1,16 @@
 import React, { memo, useState } from 'react';
-import { Check, ShieldAlert, Sparkles, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
+import { useLocale } from '@/i18n';
 import {
   POSITION_TIERS,
   POSITION_TIER_CONFIGS,
+  getPositionTierDesc,
+  getPositionTierLabel,
   type PositionTier,
 } from './style-position-service';
 
@@ -38,11 +41,20 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
     hideNotFound = false,
   }) => {
     const [open, setOpen] = useState(false);
+    const { locale, t, tf, tc } = useLocale();
 
-    const config = POSITION_TIER_CONFIGS[value] || POSITION_TIER_CONFIGS['未找到'];
-    const origConfig = originalValue
-      ? POSITION_TIER_CONFIGS[originalValue] || POSITION_TIER_CONFIGS['未找到']
+    const safeValue = POSITION_TIER_CONFIGS[value] ? value : '未找到';
+    const config = POSITION_TIER_CONFIGS[safeValue];
+    const safeOrig = originalValue
+      ? (POSITION_TIER_CONFIGS[originalValue] ? originalValue : '未找到')
       : null;
+
+    const currentLabel = getPositionTierLabel(safeValue, false, locale);
+    const currentShortLabel = getPositionTierLabel(safeValue, true, locale);
+    const currentDesc = getPositionTierDesc(safeValue, locale);
+    const origLabel = safeOrig ? getPositionTierLabel(safeOrig, false, locale) : '';
+    const origShortLabel = safeOrig ? getPositionTierLabel(safeOrig, true, locale) : '';
+    const resolvedCountry = countryName ? tc(countryName) : '';
 
     const handleSelect = (tier: PositionTier) => {
       onChange(tier);
@@ -63,9 +75,12 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
                 : 'border-border/70 hover:border-border hover:shadow-2xs bg-card text-foreground'
             } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
             title={
-              isDraft && origConfig
-                ? `待保存修改：原【${origConfig.label}】 → 现【${config.label}】`
-                : `${countryName ? countryName + '定位: ' : ''}${config.label} (${config.desc})`
+              isDraft && safeOrig
+                ? tf('待保存修改：原【{old}】 → 现【{next}】', 'Pending edit: {old} -> {next}', {
+                    old: origLabel,
+                    next: currentLabel,
+                  })
+                : `${resolvedCountry ? tf('{country}定位: ', '{country} Tier: ', { country: resolvedCountry }) : ''}${currentLabel} (${currentDesc})`
             }
           >
             <div className="flex items-center gap-1 min-w-0 flex-1">
@@ -74,7 +89,7 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
                   isDraft ? 'animate-pulse' : ''
                 }`}
               />
-              <span className="truncate font-medium text-left">{mini ? config.shortLabel : config.label}</span>
+              <span className="truncate font-medium text-left">{mini ? currentShortLabel : currentLabel}</span>
             </div>
 
             <ChevronDown
@@ -87,7 +102,7 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
             {isDraft && (
               <span
                 className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-background"
-                title="包含待提交草稿"
+                title={t('包含待提交草稿', 'Has unsaved draft')}
               />
             )}
           </button>
@@ -98,14 +113,14 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
           sideOffset={4}
           className="w-44 p-1 frosted-popover border shadow-xl rounded-lg animate-in fade-in-50 zoom-in-95"
         >
-          {countryName && (
+          {resolvedCountry && (
             <div className="px-2 py-1.5 border-b mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
               <span className="font-semibold text-foreground">
-                选择【{countryName}】定位
+                {tf('选择【{country}】定位', 'Select {country} Tier', { country: resolvedCountry })}
               </span>
-              {isDraft && origConfig && (
+              {isDraft && safeOrig && (
                 <span className="text-amber-600 dark:text-amber-400">
-                  原: {origConfig.shortLabel}
+                  {tf('原: {old}', 'Orig: {old}', { old: origShortLabel })}
                 </span>
               )}
             </div>
@@ -130,11 +145,11 @@ export const PositionTierSelector: React.FC<PositionTierSelectorProps> = memo(
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${itemConfig.dotClass}`} />
                     <span className="font-medium text-xs text-foreground">
-                      {itemConfig.label}
+                      {getPositionTierLabel(tier, false, locale)}
                     </span>
                     {tier === '淘汰' && (
                       <span className="text-[10px] px-1 py-0.2 rounded bg-rose-500/10 text-rose-600 font-semibold">
-                        清0拦截
+                        {t('清0拦截', 'Zero-Out')}
                       </span>
                     )}
                   </div>

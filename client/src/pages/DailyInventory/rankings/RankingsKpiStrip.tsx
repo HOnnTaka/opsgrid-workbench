@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { HudStatCard } from '@/components/ui/HudStatCard';
-import { num } from '../types';
+import { useLocale } from '@/i18n';
 
 export interface RankingsKpiStripProps {
   scopeLabel: string;
@@ -28,46 +28,54 @@ export const RankingsKpiStrip = memo(function RankingsKpiStrip({
   totalTiedValue,
   onSelectTab,
 }: RankingsKpiStripProps) {
+  const { t, tf, nf } = useLocale();
   return (
-    <section className="rankings-kpi-grid" aria-label="排行核心指标概览">
+    <section className="rankings-kpi-grid" aria-label={t('排行核心指标概览', 'Rankings Core KPIs')}>
       <HudStatCard
-        label="断货预警 SKU 数"
+        label={t('断货预警 SKU 数', 'At-Risk Stockout SKUs')}
         value={riskCount}
-        unit="个"
+        unit={t('个', 'SKUs')}
         cardType="action"
-        metaText={`范围：${scopeLabel} · 含待补 ${num(orderableRiskCount)} 个`}
-        actionText="查看预警"
+        metaText={tf('范围：{scope} · 含待补 {count} 个', 'Scope: {scope} · {count} to reorder', {
+          scope: scopeLabel,
+          count: nf(orderableRiskCount),
+        })}
+        actionText={t('查看预警', 'View Alerts')}
         onClick={() => onSelectTab('risk')}
         className={`rankings-kpi-card${activeTab === 'risk' ? ' is-selected' : ''}`}
       />
       <HudStatCard
-        label="建议补单总量"
+        label={t('建议补单总量', 'Total Suggested Order')}
         value={totalOrderQty}
-        unit="件"
+        unit={t('件', 'prs')}
         cardType="transit"
-        metaText={`涉及 ${num(orderableRiskCount)} 个需补单 SKU`}
-        actionText="查看补单"
+        metaText={tf('涉及 {count} 个需补单 SKU', 'Across {count} SKUs to reorder', {
+          count: nf(orderableRiskCount),
+        })}
+        actionText={t('查看补单', 'View Orders')}
         onClick={() => onSelectTab('risk')}
         className="rankings-kpi-card"
       />
       <HudStatCard
-        label="沉淀资金滞销 SKU 数"
+        label={t('沉淀资金滞销 SKU 数', 'Capital-Tied Slow SKUs')}
         value={tiedCount}
-        unit="个"
+        unit={t('个', 'SKUs')}
         cardType="ratio"
-        metaText="鞋类 · 30d 销量 < 5 且有可用库存"
-        actionText="查看滞销"
+        metaText={t('鞋类 · 30d 销量 < 5 且有可用库存', 'Footwear · 30D sales < 5 & in stock')}
+        actionText={t('查看滞销', 'View Slow Movers')}
         onClick={() => onSelectTab('tied')}
         className={`rankings-kpi-card${activeTab === 'tied' ? ' is-selected' : ''}`}
       />
       <HudStatCard
-        label="积压采购资金总额"
+        label={t('积压采购资金总额', 'Total Tied Capital')}
         value={Math.round(totalTiedValue)}
         prefix="¥"
-        unit="元"
+        unit={t('元', 'CNY')}
         cardType="asset"
-        metaText={`滞销可用库存合计 ${num(totalTiedStock)} 件`}
-        actionText="查看资金"
+        metaText={tf('滞销可用库存合计 {count} 件', 'Slow-mover avail stock: {count} prs', {
+          count: nf(totalTiedStock),
+        })}
+        actionText={t('查看资金', 'View Capital')}
         onClick={() => onSelectTab('tied')}
         className="rankings-kpi-card"
       />

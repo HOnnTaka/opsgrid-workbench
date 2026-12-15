@@ -1,3 +1,6 @@
+import { getAppZoomFactor, getZoomedBoundingClientRect, getZoomedViewportSize } from '@/lib/viewport-zoom';
+import { LanguageSwitcher } from '@/components/ui/language-switcher';
+import { useLocale } from '@/i18n';
 import {
   type ReactNode,
   lazy,
@@ -60,21 +63,23 @@ const LazyInventoryExportDialog = lazy(() =>
 );
 
 function SnapshotRefreshProgressText({ snapshotDate }: { snapshotDate: string }) {
+  const { td } = useLocale();
   const snapshotProgress = useDailyInventorySnapshotProgress();
   return (
     <>
-      {snapshotDate}：{snapshotProgress.label}
-      {snapshotProgress.detail ? ` (${snapshotProgress.detail})` : ''}
+      {snapshotDate}：{td(snapshotProgress.label)}
+      {snapshotProgress.detail ? ` (${td(snapshotProgress.detail)})` : ''}
     </>
   );
 }
 
 function SnapshotRefreshProgressBar() {
+  const { tf } = useLocale();
   const snapshotProgress = useDailyInventorySnapshotProgress();
   return (
     <span
       className="snapshot-refresh-progress"
-      aria-label={`刷新进度 ${snapshotProgress.value}%`}
+      aria-label={tf('刷新进度 {val}%', 'Refresh progress {val}%', { val: snapshotProgress.value })}
     >
       <i style={{ width: `${snapshotProgress.value}%` }} />
     </span>
@@ -175,16 +180,52 @@ const NAV_GROUPS: ReadonlyArray<NavGroup> = [
 ];
 
 export function DailyInventoryLayout({ children }: { children: ReactNode }) {
+  const { locale, t, tf, td, tc, tr } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const { themeStyle, setThemeStyle } = useThemeStyle();
   const { glassMode, toggleGlassMode } = useGlassMode();
   const access = useInventoryAccess();
   const roleLabel = access.loading
-    ? '核验中'
+    ? t('核验中', 'Checking')
     : access.role
-      ? INVENTORY_ROLE_LABELS[access.role]
-      : '只读';
+      ? tr(INVENTORY_ROLE_LABELS[access.role])
+      : tr('只读');
+  const navGroups = useMemo<ReadonlyArray<NavGroup>>(
+    () => [
+      {
+        id: 'operations',
+        ariaLabel: t('运营看板与货期补货', 'Operations HUD & Delivery'),
+        items: [
+          [Sparkles, t('库销看板', 'Inventory HUD'), INVENTORY_ROUTES.operations],
+          [LayoutDashboard, t('总览（beta）', 'Overview (beta)'), INVENTORY_ROUTES.home],
+          [BarChart3, t('排行（beta）', 'Rankings (beta)'), INVENTORY_ROUTES.rankings],
+          [Clock, t('货期跟踪', 'Delivery Tracking'), INVENTORY_ROUTES.deliveryTracking],
+          [ClipboardList, t('四国补货', '4-Site Replenish'), INVENTORY_ROUTES.fourCountryReplenishment],
+        ],
+      },
+      {
+        id: 'planning',
+        ariaLabel: t('补货下单与业务维护', 'Planning & Maintenance'),
+        items: [
+          [ClipboardCheck, t('补货下单', 'Replenishment'), INVENTORY_ROUTES.replenishmentWorkflow],
+          [Target, t('目标维护', 'Sales Targets'), INVENTORY_ROUTES.targetMonthlyConfig],
+          [Tags, t('定位维护', 'Positioning'), INVENTORY_ROUTES.styleColorPositionConfig],
+          [Percent, t('比例维护', 'Alloc Ratios'), INVENTORY_ROUTES.reorderAllocationConfig],
+        ],
+      },
+      {
+        id: 'data-and-settings',
+        ariaLabel: t('数据与系统设置', 'Data & System Settings'),
+        items: [
+          [FileSpreadsheet, t('原始数据', 'Raw Data'), INVENTORY_ROUTES.rawData],
+          [History, t('历史快照', 'Snapshots'), INVENTORY_ROUTES.historySnapshots],
+          [ShieldCheck, t('系统管理', 'System Admin'), INVENTORY_ROUTES.admin],
+        ],
+      },
+    ],
+    [t],
+  );
   const roleKind = access.canApplyDirectly
     ? 'admin'
     : access.canSubmitApproval
@@ -243,17 +284,19 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
 
   const updatePopoverPos = useCallback(() => {
     if (settingsContainerRef.current) {
-      const rect = settingsContainerRef.current.getBoundingClientRect();
+      const zoom = getAppZoomFactor();
+      const { height: vh } = getZoomedViewportSize(zoom);
+      const rect = getZoomedBoundingClientRect(settingsContainerRef.current, zoom);
       if (sidebarCollapsed) {
         setPopoverPos({
           left: Math.round(rect.right + 8),
-          bottom: Math.round(window.innerHeight - rect.bottom),
+          bottom: Math.round(vh - rect.bottom),
           width: 240,
         });
       } else {
         setPopoverPos({
           left: Math.round(rect.left),
-          bottom: Math.round(window.innerHeight - rect.top + 6),
+          bottom: Math.round(vh - rect.top + 6),
           width: Math.round(rect.width),
         });
       }
@@ -432,6 +475,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
     access.loading,
     access.canAccessAdmin,
     themeStyle,
+    locale,
   ]);
 
   // 字体加载、容器尺寸变化与新增菜单项都会改变激活项偏移，用 ResizeObserver 同步跟随
@@ -512,15 +556,15 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
         <div className="lt-sidebar-header">
           <div className="lt-logo-container">
             <div style={{ display: 'flex', alignItems: 'center' }}>
-              <div className="lt-logo-text">每日库销看板</div>
+              <div className="lt-logo-text">{t('每日库销看板', 'Inventory HUD')}</div>
             </div>
-            <div className="lt-logo-subtitle">智能决策系统</div>
+            <div className="lt-logo-subtitle">{t('智能决策系统', 'Decision System')}</div>
           </div>
           <button
             className="lt-sidebar-toggle"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            aria-label={sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}
-            title={sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}
+            aria-label={sidebarCollapsed ? t('展开侧边栏', 'Expand sidebar') : t('折叠侧边栏', 'Collapse sidebar')}
+            title={sidebarCollapsed ? t('展开侧边栏', 'Expand sidebar') : t('折叠侧边栏', 'Collapse sidebar')}
           >
             {sidebarCollapsed ? (
               <PanelLeftOpen size={16} />
@@ -530,7 +574,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="lt-menu" aria-label="库销看板导航" ref={menuRef}>
+        <nav className="lt-menu" aria-label={t('库销看板导航', 'Inventory Navigation')} ref={menuRef}>
           <span
             className={`lt-menu-slider${menuSlider.ready ? ' is-ready' : ''}${
               menuSliderStatic ? ' is-static' : ''
@@ -545,7 +589,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
               } as React.CSSProperties
             }
           />
-          {NAV_GROUPS.map((group) => {
+          {navGroups.map((group) => {
             const visibleItems = group.items.filter(([_, __, path]) => {
               if (path === INVENTORY_ROUTES.admin) {
                 return access.loading || access.canAccessAdmin;
@@ -565,7 +609,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                   return (
                     <button
                       className={`lt-menu-item ${isItemActive ? 'active' : ''}`}
-                      key={`${path}-${label}`}
+                      key={path}
                       aria-current={isItemActive ? 'page' : undefined}
                       onPointerEnter={() => {
                         if (path !== INVENTORY_ROUTES.admin || access.canAccessAdmin) {
@@ -602,7 +646,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
               className="lt-sidebar-user-identity"
               title={
                 sidebarCollapsed
-                  ? `${access.userName || access.userId || '未登录'} · ${roleLabel}`
+                  ? `${access.userName || access.userId || t('未登录', 'Signed out')} · ${roleLabel}`
                   : undefined
               }
             >
@@ -615,7 +659,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
               {!sidebarCollapsed && (
                 <span className="lt-sidebar-user-meta">
                   <span className="lt-sidebar-user-name">
-                    {access.userName || access.userId || '未登录'}
+                    {access.userName || access.userId || t('未登录', 'Signed out')}
                   </span>
                   <span className={`lt-sidebar-user-role is-${roleKind}`}>
                     {roleLabel}
@@ -627,9 +671,9 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
               type="button"
               className={`lt-sidebar-settings-icon ${settingsOpen ? 'active' : ''}`}
               onClick={() => setSettingsOpen((open) => !open)}
-              title="系统设置"
+              title={t('系统设置', 'Settings')}
               aria-expanded={settingsOpen}
-              aria-label="系统设置"
+              aria-label={t('系统设置', 'Settings')}
             >
               <Settings2 size={16} />
             </button>
@@ -650,15 +694,15 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                 }}
               >
                 <div className="lt-settings-popover-header">
-                  <span className="lt-settings-popover-title">视觉风格</span>
+                  <span className="lt-settings-popover-title">{t('视觉风格与偏好', 'Appearance & Preferences')}</span>
                 </div>
                 <div className="lt-settings-popover-body">
                   <div className="lt-settings-section">
                     <div className="lt-theme-style-cards">
                       {[
-                        ['modern', '晴空微光', '全站默认'],
-                        ['arc', '晨雾青岚', '柔和圆角'],
-                        ['classic', '素笺锐影', 'HUD 工业'],
+                        ['modern', t('晴空微光', 'Skyline'), t('全站默认', 'Default')],
+                        ['arc', t('晨雾青岚', 'Arc Mist'), t('柔和圆角', 'Soft Radius')],
+                        ['classic', t('素笺锐影', 'Classic Paper'), t('HUD 工业', 'HUD Grid')],
                       ].map(([st, name, desc]) => (
                         <button
                           key={st}
@@ -680,6 +724,11 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                   <div className="lt-settings-section">
+                    <div className="lt-settings-lang-switcher-wrapper">
+                      <LanguageSwitcher />
+                    </div>
+                  </div>
+                  <div className="lt-settings-section">
                     <button
                       type="button"
                       className={`lt-notification-toggle-btn lt-glass-toggle-btn ${glassMode ? 'is-enabled' : ''}`}
@@ -687,16 +736,16 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                       aria-pressed={glassMode}
                       title={
                         glassMode
-                          ? '毛玻璃浅微光已开启，点击恢复默认实色'
-                          : '点击开启毛玻璃浅微光样式（实验性）'
+                          ? t('毛玻璃浅微光已开启，点击恢复默认实色', 'Glassmorphism enabled, click to switch back to solid')
+                          : t('点击开启毛玻璃浅微光样式（实验性）', 'Enable subtle glassmorphism style (experimental)')
                       }
                     >
                       <div className="lt-notification-info">
                         <Sparkles size={14} className={glassMode ? 'glass-active-icon' : ''} />
-                        <span className="lt-notification-label">毛玻璃微光</span>
+                        <span className="lt-notification-label">{t('毛玻璃微光', 'Glassmorphism')}</span>
                       </div>
                       <span className="lt-notification-badge">
-                        {glassMode ? '已开启' : '已关闭'}
+                        {glassMode ? t('已开启', 'On') : t('已关闭', 'Off')}
                       </span>
                     </button>
                   </div>
@@ -716,9 +765,9 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                       title={
                         notificationPermission === 'granted'
                           ? notificationMuted
-                            ? '桌面通知已暂停，点击恢复'
-                            : '桌面通知已开启，点击可静音'
-                          : '点击开启桌面通知'
+                            ? t('桌面通知已暂停，点击恢复', 'Desktop alerts muted, click to unmute')
+                            : t('桌面通知已开启，点击可静音', 'Desktop alerts enabled, click to mute')
+                          : t('点击开启桌面通知', 'Enable desktop notifications')
                       }
                     >
                       <div className="lt-notification-info">
@@ -733,16 +782,16 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                         ) : (
                           <Bell size={14} />
                         )}
-                        <span className="lt-notification-label">桌面更新通知</span>
+                        <span className="lt-notification-label">{t('桌面更新通知', 'Desktop Alerts')}</span>
                       </div>
                       <span className="lt-notification-badge">
                         {notificationPermission === 'granted'
                           ? notificationMuted
-                            ? '已静音'
-                            : '已开启'
+                            ? t('已静音', 'Muted')
+                            : t('已开启', 'On')
                           : notificationPermission === 'denied'
-                            ? '已阻止'
-                            : '未开启'}
+                            ? t('已阻止', 'Blocked')
+                            : t('未开启', 'Off')}
                       </span>
                     </button>
                   </div>
@@ -761,7 +810,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             <button
               className="lt-mobile-menu-toggle"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              aria-label="打开导航菜单"
+              aria-label={t('打开导航菜单', 'Open navigation menu')}
             >
               <Menu size={16} />
             </button>
@@ -779,7 +828,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                     } as React.CSSProperties
                   }
                   role="tablist"
-                  aria-label="汇总及各国数据范围"
+                  aria-label={t('汇总及各国数据范围', 'Summary & site scopes')}
                 >
                   <span
                     className="top-country-tab-slider"
@@ -794,7 +843,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                       className={countryScope === scope ? 'active' : ''}
                       onClick={() => setCountryScope(scope)}
                     >
-                      {label}
+                      {scope === 'summary' ? t('汇总', 'All Sites') : tc(label, true)}
                     </button>
                   ))}
                 </div>
@@ -816,17 +865,17 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                     aria-live="polite"
                   >
                     <RefreshCw size={11} className="animate-spin shrink-0" />
-                    <span>正在切换筛选视图…</span>
+                    <span>{t('正在切换筛选视图…', 'Updating view…')}</span>
                   </span>
                 )}
                 <span className="telemetry-v-divider" aria-hidden="true" />
                 <div className="telemetry-item telemetry-progress">
                   <span className="font-mono telemetry-progress-label">
-                    月度进度：{progressInfo}
+                    {tf('月度进度：{progress}', 'MTD Progress: {progress}', { progress: progressInfo })}
                   </span>
                   <span
                     className="telemetry-progress-track"
-                    aria-label={`本月进度 ${progressInfo}`}
+                    aria-label={tf('本月进度 {progress}', 'Month progress {progress}', { progress: progressInfo })}
                   >
                     <i style={{ width: progressInfo }} />
                   </span>
@@ -837,13 +886,13 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             {/* 全局计算配置与系统管理模式：纯净面包屑导航，彻底杜绝国家高亮误导与不相关筛选 */}
             {isGlobalConfigPage && (
               <div className="telemetry-page-breadcrumb">
-                <span className="telemetry-breadcrumb-parent">数据与设置</span>
+                <span className="telemetry-breadcrumb-parent">{t('数据与设置', 'Data & Settings')}</span>
                 <ChevronRight size={12} className="telemetry-breadcrumb-sep" />
                 <span className="telemetry-breadcrumb-title">
-                  系统管理
+                  {t('系统管理', 'System Admin')}
                 </span>
                 <span className="telemetry-breadcrumb-badge">
-                  配置与运维
+                  {t('配置与运维', 'Config & Ops')}
                 </span>
               </div>
             )}
@@ -851,10 +900,10 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             {/* 货期跟踪全站口径模式：隐藏顶栏国家切换避免误导 */}
             {isDeliveryTrackingPage && (
               <div className="telemetry-page-breadcrumb">
-                <span className="telemetry-breadcrumb-parent">计划</span>
+                <span className="telemetry-breadcrumb-parent">{t('计划', 'Planning')}</span>
                 <ChevronRight size={12} className="telemetry-breadcrumb-sep" />
                 <span className="telemetry-breadcrumb-title">
-                  货期跟踪
+                  {t('货期跟踪', 'Delivery Tracking')}
                 </span>
               </div>
             )}
@@ -862,13 +911,13 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             {/* 补货下单流程全站四站模式：隐藏顶栏国家切换与全局筛选避免误导 */}
             {isReplenishmentWorkflowPage && (
               <div className="telemetry-page-breadcrumb">
-                <span className="telemetry-breadcrumb-parent">计划</span>
+                <span className="telemetry-breadcrumb-parent">{t('计划', 'Planning')}</span>
                 <ChevronRight size={12} className="telemetry-breadcrumb-sep" />
                 <span className="telemetry-breadcrumb-title">
-                  补货下单流程
+                  {t('补货下单流程', 'Replenishment Workflow')}
                 </span>
                 <span className="telemetry-breadcrumb-badge">
-                  四站协同 · 6 阶段工作台
+                  {t('四站协同 · 6 阶段工作台', '4-Site Sync · 6-Stage Workbench')}
                 </span>
               </div>
             )}
@@ -892,15 +941,19 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                   setExportDialogMounted(true);
                   setExportDialogOpen(true);
                 }}
-                aria-label="导出数据报表"
-                title="导出数据报表 (原始数据、海外在途明细、采购生产明细等，含高清缩略图)"
+                aria-label={t('导出数据报表', 'Export Excel Report')}
+                title={t(
+                  '导出数据报表 (原始数据、海外在途明细、采购生产明细等，含高清缩略图)',
+                  'Export data reports (Raw data, in-transit, purchase details with thumbnails)',
+                )}
               >
                 <Download size={13} />
-                <span>导出报表</span>
+                <span>{t('导出报表', 'Export')}</span>
               </button>
             )}
 
             <ThemeSwitcher />
+            <LanguageSwitcher />
           </div>
         </header>
 
@@ -922,17 +975,17 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             aria-live="polite"
           >
             <div>
-              <strong>发现页面新版本</strong>
-              <span>请先保存修改，再刷新页面使用新版本。</span>
+              <strong>{t('发现页面新版本', 'New App Version Available')}</strong>
+              <span>{t('请先保存修改，再刷新页面使用新版本。', 'Please save edits and reload to use the latest version.')}</span>
             </div>
             <div className="snapshot-notice-actions">
               <button
                 type="button"
                 className="hud-btn hud-btn-ghost snapshot-notify-action"
                 onClick={dismissBuildUpdate}
-                title="跳过此版本，后续版本仍会提醒"
+                title={t('跳过此版本，后续版本仍会提醒', 'Skip this build update')}
               >
-                稍后
+                {t('稍后', 'Later')}
               </button>
               <button
                 type="button"
@@ -940,7 +993,7 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                 onClick={reloadPage}
               >
                 <RefreshCw size={14} />
-                立即刷新
+                {t('立即刷新', 'Reload Now')}
               </button>
             </div>
           </section>
@@ -955,24 +1008,35 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             <div>
               <strong>
                 {snapshotUpdateNotice.state === 'available'
-                  ? '发现新数据'
+                  ? t('发现新数据', 'New Snapshot Ready')
                   : snapshotUpdateNotice.state === 'refreshing'
-                    ? '正在更新数据'
+                    ? t('正在更新数据', 'Updating Snapshot')
                     : snapshotUpdateNotice.state === 'ready'
-                      ? '数据已更新'
+                      ? t('数据已更新', 'Snapshot Updated')
                       : snapshotUpdateNotice.state === 'failed'
-                        ? '更新失败'
-                        : '数据同步中'}
+                        ? t('更新失败', 'Update Failed')
+                        : t('数据同步中', 'Syncing Snapshot')}
               </strong>
               <span>
                 {snapshotUpdateNotice.state === 'syncing'
-                  ? `后台同步中${snapshotUpdateNotice.readyAt ? `，预计 ${new Date(snapshotUpdateNotice.readyAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 完成。` : '。'}`
+                  ? snapshotUpdateNotice.readyAt
+                    ? tf('后台同步中，预计 {time} 完成。', 'Background sync running, ETA {time}.', {
+                        time: new Date(snapshotUpdateNotice.readyAt).toLocaleTimeString(
+                          locale === 'en' ? 'en-US' : 'zh-CN',
+                          { hour: '2-digit', minute: '2-digit' },
+                        ),
+                      })
+                    : t('后台同步中。', 'Background sync running.')
                   : snapshotUpdateNotice.state === 'available'
-                    ? `${snapshotUpdateNotice.manifest.snapshotDate} 数据已准备好。`
+                    ? tf('{date} 数据已准备好。', 'Snapshot {date} is ready.', {
+                        date: snapshotUpdateNotice.manifest.snapshotDate,
+                      })
                     : snapshotUpdateNotice.state === 'refreshing'
                       ? <SnapshotRefreshProgressText snapshotDate={snapshotUpdateNotice.manifest.snapshotDate} />
                       : snapshotUpdateNotice.state === 'ready'
-                        ? `已更新至 ${snapshotUpdateNotice.manifest.snapshotDate} 数据。`
+                        ? tf('已更新至 {date} 数据。', 'Updated to snapshot {date}.', {
+                            date: snapshotUpdateNotice.manifest.snapshotDate,
+                          })
                         : snapshotUpdateNotice.message}
               </span>
               {snapshotUpdateNotice.state === 'refreshing' && (
@@ -986,10 +1050,13 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                   <button
                     className="hud-btn hud-btn-ghost snapshot-notify-action"
                     onClick={requestNotificationPermission}
-                    title="开启桌面通知，有更新时自动在电脑弹出提醒"
+                    title={t(
+                      '开启桌面通知，有更新时自动在电脑弹出提醒',
+                      'Enable desktop notifications for automatic update alerts',
+                    )}
                   >
                     <Bell size={14} />
-                    开启桌面通知
+                    {t('开启桌面通知', 'Enable Desktop Alerts')}
                   </button>
                 )}
                 <button
@@ -999,10 +1066,10 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
                 >
                   <RefreshCw size={14} />
                   {loading
-                    ? '正在刷新…'
+                    ? t('正在刷新…', 'Refreshing…')
                     : snapshotUpdateNotice.state === 'failed'
-                      ? '重试加载'
-                      : '刷新到新版'}
+                      ? t('重试加载', 'Retry')
+                      : t('刷新到新版', 'Load Latest')}
                 </button>
               </div>
             )}
@@ -1016,12 +1083,12 @@ export function DailyInventoryLayout({ children }: { children: ReactNode }) {
             aria-live="polite"
           >
             {configRefreshState === 'refreshing'
-              ? '正在保存配置…'
+              ? t('正在保存配置…', 'Saving configuration…')
               : configRefreshState === 'ready'
-                ? '配置已保存并生效。'
+                ? t('配置已保存并生效。', 'Configuration saved and active.')
                 : configRefreshState === 'pending'
-                  ? '配置已保存，将在下次快照生成后生效。'
-                  : '保存失败，请重试。'}
+                  ? t('配置已保存，将在下次快照生成后生效。', 'Saved; active on next snapshot.')
+                  : t('保存失败，请重试。', 'Save failed, please retry.')}
           </section>
         )}
 

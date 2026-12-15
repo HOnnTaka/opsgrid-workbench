@@ -16,6 +16,7 @@ import {
 } from '@client/src/components/business-ui/user-select/utils';
 import { getI18nText } from '@client/src/components/business-ui/utils/user';
 import type { User } from '@client/src/components/business-ui/types/user';
+import { tStatic } from '@/i18n';
 
 /**
  * 将 User 转换为 UserSelectItemValue
@@ -23,7 +24,7 @@ import type { User } from '@client/src/components/business-ui/types/user';
 function userToItemValue(user: User, accountType: AccountType): UserSelectItemValue {
   return {
     id: accountType === 'lark' ? (user.larkUserId || user.user_id || '') : (user.user_id || user.larkUserId || ''),
-    name: getI18nText(user.name) || '未知用户',
+    name: getI18nText(user.name) || tStatic('未知用户', 'Unknown User'),
     avatar: user.avatar,
     raw: user,
   };

@@ -1,3 +1,4 @@
+import { tStatic } from '@/i18n';
 import {
   getInventoryErrorMessage,
   getInventoryHttpErrorResponse,
@@ -75,7 +76,7 @@ export async function fetchPipelineDetails(params?: {
   section?: PipelineDetailsSection;
 }): Promise<PipelineDetailsDto> {
   const version = params?.version || currentVersion;
-  if (!version) throw new Error('尚未安装快照，无法读取详情。');
+  if (!version) throw new Error(tStatic('尚未安装快照，无法读取详情。', 'No snapshot loaded; unable to read pipeline details.'));
   const generation = cacheGeneration;
   const key = JSON.stringify([version, params?.section, params?.sku?.trim().toUpperCase(), params?.spu?.trim().toUpperCase()]);
   const cached = cache.get(key);
@@ -105,7 +106,7 @@ export async function fetchPipelineDetails(params?: {
         !isSnapshotVersionCompatible(version, payload.version) ||
         (version.includes('@') && payload.version.includes('@') && payload.version !== version)
       ) {
-        throw new Error('详情版本不匹配，请刷新快照。');
+        throw new Error(tStatic('详情版本不匹配，请刷新快照。', 'Pipeline details version mismatch; please refresh the snapshot.'));
       }
       const data: PipelineDetailsDto = {
         version: payload.version,

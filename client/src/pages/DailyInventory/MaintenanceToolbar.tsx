@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { useLocale } from '@/i18n';
 import './maintenance-toolbar.css';
 
 /**
@@ -42,6 +43,7 @@ export function MaintenanceToolbar({
   refreshing?: boolean;
   notice?: ReactNode;
 }) {
+  const { t } = useLocale();
   return (
     <div className="maint-toolbar">
       <div className="maint-toolbar-row-primary">
@@ -63,8 +65,8 @@ export function MaintenanceToolbar({
                 e.stopPropagation();
               }}
               onClick={() => onSearchChange('')}
-              aria-label="清空搜索"
-              title="清空搜索"
+              aria-label={t('清空搜索', 'Clear search')}
+              title={t('清空搜索', 'Clear search')}
             >
               <X size={12} />
             </button>
@@ -78,10 +80,10 @@ export function MaintenanceToolbar({
             type="button"
             className="spu-v2-reset-filters-btn font-mono"
             onClick={onResetFilters}
-            title="清空所有已选筛选条件"
+            title={t('清空所有已选筛选条件', 'Clear all active filters')}
           >
             <RotateCcw size={12} />
-            <span>重置</span>
+            <span>{t('重置', 'Reset')}</span>
           </button>
         )}
 
@@ -91,8 +93,8 @@ export function MaintenanceToolbar({
             className={`maint-toolbar-refresh maint-toolbar-refresh--mobile ${refreshing ? 'is-refreshing' : ''}`}
             onClick={onRefresh}
             disabled={refreshing}
-            title={refreshing ? '正在刷新配置数据...' : '重新拉取最新配置数据'}
-            aria-label={refreshing ? '正在刷新' : '刷新数据'}
+            title={refreshing ? t('正在刷新配置数据...', 'Refreshing configuration...') : t('重新拉取最新配置数据', 'Reload latest configuration')}
+            aria-label={refreshing ? t('正在刷新', 'Refreshing') : t('刷新数据', 'Refresh data')}
           >
             <RotateCw size={13} className={refreshing ? 'is-spinning' : undefined} />
           </button>
@@ -116,11 +118,11 @@ export function MaintenanceToolbar({
                 className={`maint-toolbar-refresh maint-toolbar-refresh--desktop ${refreshing ? 'is-refreshing' : ''}`}
                 onClick={onRefresh}
                 disabled={refreshing}
-                title={refreshing ? '正在刷新配置数据...' : '重新拉取最新配置数据'}
-                aria-label={refreshing ? '正在刷新' : '刷新数据'}
+                title={refreshing ? t('正在刷新配置数据...', 'Refreshing configuration...') : t('重新拉取最新配置数据', 'Reload latest configuration')}
+                aria-label={refreshing ? t('正在刷新', 'Refreshing') : t('刷新数据', 'Refresh data')}
               >
                 <RotateCw size={13} className={refreshing ? 'is-spinning' : undefined} />
-                <span>刷新</span>
+                <span>{t('刷新', 'Refresh')}</span>
               </button>
             )}
           </div>
@@ -140,7 +142,7 @@ export default MaintenanceToolbar;
 export function MaintenanceMoreMenu({
   onOpenAuditHistory,
   onExport,
-  exportLabel = '导出 Excel',
+  exportLabel,
   exportDisabled = false,
   onOpenChangeRecords,
   pendingCount = 0,
@@ -154,6 +156,8 @@ export function MaintenanceMoreMenu({
   pendingCount?: number;
   extraItems?: ReactNode;
 }) {
+  const { t, tf } = useLocale();
+  const resolvedExportLabel = exportLabel ?? t('导出 Excel', 'Export Excel');
   const hasMoreItems = Boolean(onExport || extraItems || onOpenChangeRecords);
   return (
     <>
@@ -163,10 +167,10 @@ export function MaintenanceMoreMenu({
           size="sm"
           onClick={onOpenAuditHistory}
           className="gap-1.5 text-xs px-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
-          title="查看修改历史与自动同步审计记录"
+          title={t('查看修改历史与自动同步审计记录', 'View edit history & sync audit logs')}
         >
           <History className="w-3.5 h-3.5" />
-          <span>修改历史</span>
+          <span>{t('修改历史', 'History')}</span>
         </Button>
       )}
       {hasMoreItems && (
@@ -177,7 +181,7 @@ export function MaintenanceMoreMenu({
               size="sm"
               className="gap-1 text-xs px-2.5 text-muted-foreground hover:text-foreground"
             >
-              <span>更多操作</span>
+              <span>{t('更多操作', 'More')}</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </Button>
           </DropdownMenuTrigger>
@@ -185,7 +189,7 @@ export function MaintenanceMoreMenu({
             {onExport && (
               <DropdownMenuItem onClick={onExport} disabled={exportDisabled} className="gap-2 cursor-pointer">
                 <Download className="w-3.5 h-3.5 text-muted-foreground" />
-                <span>{exportLabel}</span>
+                <span>{resolvedExportLabel}</span>
               </DropdownMenuItem>
             )}
             {extraItems}
@@ -194,10 +198,10 @@ export function MaintenanceMoreMenu({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onOpenChangeRecords} className="gap-2 cursor-pointer">
                   <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>审批变更记录</span>
+                  <span>{t('审批变更记录', 'Approval Change Log')}</span>
                   {pendingCount > 0 && (
                     <span className="ml-auto rounded bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                      待审批 {pendingCount}
+                      {tf('待审批 {n}', '{n} Pending', { n: pendingCount })}
                     </span>
                   )}
                 </DropdownMenuItem>

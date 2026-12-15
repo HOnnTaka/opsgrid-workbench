@@ -2,8 +2,10 @@ import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
 import { createPortal } from 'react-dom';
 import './image-preview-modal.css';
+import { getAppZoomFactor, getZoomedViewportSize, toZoomedCssPx } from '@/lib/viewport-zoom';
 import { Image } from '@client/src/components/ui/image';
 import { SpuCardImage } from './SpuCardImage';
+import { useLocale } from '@/i18n';
 import { canUseServerThumbnail } from './inventory-image-source';
 import {
   acquireSpuThumbnailObjectUrl,
@@ -84,14 +86,18 @@ export function ImageHoverPreviewCard({ image }: { image?: ImageHoverPreviewInpu
 
 function computeHoverCoords(event: ReactMouseEvent<HTMLElement>) {
   const size = 236;
+  const zoom = getAppZoomFactor();
+  const clientX = toZoomedCssPx(event.clientX, zoom);
+  const clientY = toZoomedCssPx(event.clientY, zoom);
+  const { width: vw, height: vh } = getZoomedViewportSize(zoom);
   const x =
     typeof window === 'undefined'
-      ? event.clientX + 14
-      : Math.min(window.innerWidth - size - 12, event.clientX + 14);
+      ? clientX + 14
+      : Math.min(vw - size - 12, clientX + 14);
   const y =
     typeof window === 'undefined'
-      ? event.clientY + 14
-      : Math.max(12, Math.min(window.innerHeight - size - 12, event.clientY - 24));
+      ? clientY + 14
+      : Math.max(12, Math.min(vh - size - 12, clientY - 24));
   return { x: Math.max(12, x), y };
 }
 
@@ -235,6 +241,7 @@ export function useImagePreview() {
 }
 
 export default function ImagePreviewModal({ image, onClose }: { image?: ImagePreview; onClose: () => void }) {
+  const { t, tf } = useLocale();
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [asyncSrc, setAsyncSrc] = useState<{ forSrc: string; url: string } | null>(null);
@@ -506,14 +513,14 @@ export default function ImagePreviewModal({ image, onClose }: { image?: ImagePre
 
   if (!image || typeof document === 'undefined') return null;
   return createPortal(
-    <div className="raw-image-modal" role="dialog" aria-modal="true" aria-label={`${image.title} 全屏预览`}>
+    <div className="raw-image-modal" role="dialog" aria-modal="true" aria-label={tf('{title} 全屏预览', '{title} Fullscreen Preview', { title: image.title })}>
       <div className="raw-image-modal-toolbar" onClick={(e) => e.stopPropagation()}>
         <span>{image.title}</span>
         <div>
-          <button onClick={() => zoom(-0.2)} aria-label="缩小"><ZoomOut size={17} /></button>
-          <button onClick={() => zoom(0.2)} aria-label="放大"><ZoomIn size={17} /></button>
-          <button onClick={() => setView({ scale: 1, x: 0, y: 0 })} aria-label="重置视图"><RotateCcw size={16} /></button>
-          <button onClick={onClose} aria-label="关闭预览"><X size={18} /></button>
+          <button onClick={() => zoom(-0.2)} aria-label={t('缩小', 'Zoom Out')}><ZoomOut size={17} /></button>
+          <button onClick={() => zoom(0.2)} aria-label={t('放大', 'Zoom In')}><ZoomIn size={17} /></button>
+          <button onClick={() => setView({ scale: 1, x: 0, y: 0 })} aria-label={t('重置视图', 'Reset View')}><RotateCcw size={16} /></button>
+          <button onClick={onClose} aria-label={t('关闭预览', 'Close Preview')}><X size={18} /></button>
         </div>
       </div>
       <div
@@ -527,8 +534,8 @@ export default function ImagePreviewModal({ image, onClose }: { image?: ImagePre
       >
         {imageLoadFailed ? (
           <div className="raw-image-modal-error" role="status">
-            <strong>图片加载失败</strong>
-            <span>图片地址可能已过期或暂时不可访问。</span>
+            <strong>{t('图片加载失败', 'Image Failed to Load')}</strong>
+            <span>{t('图片地址可能已过期或暂时不可访问。', 'The image URL may have expired or be unreachable.')}</span>
           </div>
         ) : activeSrc ? (
           <Image
@@ -547,7 +554,12 @@ export default function ImagePreviewModal({ image, onClose }: { image?: ImagePre
           />
         ) : null}
       </div>
-      <span className="raw-image-modal-hint">点击空白处关闭 · 滚轮缩放 · 拖拽移动 · Esc 关闭</span>
+      <span className="raw-image-modal-hint">
+        {t(
+          '点击空白处关闭 · 滚轮缩放 · 拖拽移动 · Esc 关闭',
+          'Click backdrop to close · Scroll to zoom · Drag to pan · Esc to close',
+        )}
+      </span>
     </div>,
     document.body,
   );

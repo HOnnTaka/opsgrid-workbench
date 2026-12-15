@@ -1,6 +1,7 @@
 import { capabilityClient } from '@/platform-kit';
 import { logger } from '@/platform-kit/logger';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { getActiveLocale, tStatic, tdStatic, tfStatic, translateCountryScope, type AppLocale } from '@/i18n';
 import { saveMaintenanceBatch } from './maintenance-batch-service';
 import { loadXlsx } from './load-xlsx';
 import type {
@@ -95,12 +96,22 @@ export function getRollingFourMonthMeta(baseDate?: string): RollingFourMonthMeta
     targetFourMonths.push(`${ty}-${String(tm).padStart(2, '0')}`);
   }
 
-  const m0Name = `${parseInt(targetFourMonths[0].split('-')[1], 10)}月`;
-  const m1Name = `${parseInt(targetFourMonths[1].split('-')[1], 10)}月`;
-  const m2Name = `${parseInt(targetFourMonths[2].split('-')[1], 10)}月`;
-  const m3Name = `${parseInt(targetFourMonths[3].split('-')[1], 10)}月`;
+  const activeLocale = getActiveLocale();
+  const formatMonthTag = (monthStr: string) => {
+    const monthNum = parseInt(monthStr.split('-')[1], 10);
+    return activeLocale === 'en' ? `M${monthNum}` : `${monthNum}月`;
+  };
+  const m0Name = formatMonthTag(targetFourMonths[0]);
+  const m1Name = formatMonthTag(targetFourMonths[1]);
+  const m2Name = formatMonthTag(targetFourMonths[2]);
+  const m3Name = formatMonthTag(targetFourMonths[3]);
 
-  const formulaTooltip = `加权折算未来4个月目标销量 (${remainingRatio}*${m0Name} + ${m1Name} + ${m2Name} + ${passedRatio}*${m3Name})`;
+  const formulaTooltip = tfStatic(
+    '加权折算未来4个月目标销量 ({r0}*{m0} + {m1} + {m2} + {r3}*{m3})',
+    'Weighted 4-month rolling target ({r0}*{m0} + {m1} + {m2} + {r3}*{m3})',
+    { r0: remainingRatio, m0: m0Name, m1: m1Name, m2: m2Name, r3: passedRatio, m3: m3Name },
+    activeLocale,
+  );
 
   return {
     baseDate: dStr,
@@ -266,6 +277,23 @@ export const TARGET_SORT_OPTIONS: TargetSortOptionItem[] = [
   { key: 'spu_desc', label: '款号代码字典序 (Z-A)', shortLabel: '款号倒序' },
   { key: 'draft_first', label: '待存草稿优先', shortLabel: '草稿优先' },
 ];
+
+export function getTargetSortOptions(locale?: AppLocale): TargetSortOptionItem[] {
+  return [
+    { key: 'sales_desc', label: tStatic('近30天动销降序 (默认)', '30D Sales Desc (Default)', locale), shortLabel: tStatic('30d动销降序', '30D Sales Desc', locale) },
+    { key: 'sales_asc', label: tStatic('近30天动销升序', '30D Sales Asc', locale), shortLabel: tStatic('30d动销升序', '30D Sales Asc', locale) },
+    { key: 'firstOrderDate', label: tStatic('首次下单顺序', 'First Order Date', locale), shortLabel: tStatic('首次下单', 'First Order', locale) },
+    { key: 'daily_desc', label: tStatic('日均销量降序', 'Daily Avg Sales Desc', locale), shortLabel: tStatic('日均销量降序', 'Daily Avg Desc', locale) },
+    { key: 'daily_asc', label: tStatic('日均销量升序', 'Daily Avg Sales Asc', locale), shortLabel: tStatic('日均销量升序', 'Daily Avg Asc', locale) },
+    { key: 'target_desc', label: tStatic('4个月折算目标降序', '4M Rolling Target Desc', locale), shortLabel: tStatic('4个月目标降序', '4M Target Desc', locale) },
+    { key: 'target_asc', label: tStatic('4个月折算目标升序', '4M Rolling Target Asc', locale), shortLabel: tStatic('4个月目标升序', '4M Target Asc', locale) },
+    { key: 'current_month_desc', label: tStatic('当月目标销量降序', 'Current Month Target Desc', locale), shortLabel: tStatic('当月目标降序', 'Curr Mo Target Desc', locale) },
+    { key: 'current_month_asc', label: tStatic('当月目标销量升序', 'Current Month Target Asc', locale), shortLabel: tStatic('当月目标升序', 'Curr Mo Target Asc', locale) },
+    { key: 'spu_asc', label: tStatic('款号代码字典序 (A-Z)', 'Style Code A-Z', locale), shortLabel: tStatic('款号字典序', 'Style A-Z', locale) },
+    { key: 'spu_desc', label: tStatic('款号代码字典序 (Z-A)', 'Style Code Z-A', locale), shortLabel: tStatic('款号倒序', 'Style Z-A', locale) },
+    { key: 'draft_first', label: tStatic('待存草稿优先', 'Unsaved Drafts First', locale), shortLabel: tStatic('草稿优先', 'Drafts First', locale) },
+  ];
+}
 
 export interface TargetSortableEntity {
   spu: string;
@@ -544,7 +572,7 @@ export async function fetchPersistedTargets(
         params: country && country !== 'all' ? { country } : undefined,
       },
     );
-    if (!Array.isArray(res.data)) throw new Error('目标接口返回格式异常，请重试。');
+    if (!Array.isArray(res.data)) throw new Error(tStatic('目标接口返回格式异常，请重试。', 'Unexpected targets API response format. Please try again.'));
     const result: Record<string, TargetSeedItem> = {};
     res.data.forEach((item) => {
       if (item.appTargetKey && item.appStyleNo && item.country) {
@@ -1134,7 +1162,7 @@ export async function persistTargetUpdates(
   onRequestId?: (id: string) => void,
 ): Promise<{ success: boolean; count: number; targets: Record<string, TargetSeedItem> }> {
   if (diffs.length === 0) return { success: true, count: 0, targets: getSavedTargets() };
-  if (diffs.some((diff) => diff.needsReview)) throw new Error('请先核对旧草稿的当前目标。');
+  if (diffs.some((diff) => diff.needsReview)) throw new Error(tStatic('请先核对旧草稿的当前目标。', 'Please confirm current target values for older drafts first.'));
 
   const updates = diffs.map((d) => ({
     spu: d.spu,
@@ -1209,27 +1237,27 @@ export function deriveForecastTargets(
 export async function exportTargetsToExcel(
   rows: TargetMatrixItem[],
   months: readonly string[] = DEFAULT_TARGET_MONTHS,
-  filename = 'AetherStep_OpsGrid_月度销售目标维护表.xlsx',
+  filename = tStatic('AetherStep_OpsGrid_月度销售目标维护表.xlsx', 'AetherStep_OpsGrid_Monthly_Sales_Targets.xlsx'),
 ): Promise<void> {
   const XLSX = await loadXlsx();
   const header = [
-    '款号',
-    '销售国家',
-    '商品图',
-    '客价',
-    '工艺/分类',
-    '近30天动销',
-    '日均销量',
-    ...months.map((m) => `${m}目标`),
+    tStatic('款号', 'Style'),
+    tStatic('销售国家', 'Market'),
+    tStatic('商品图', 'Image'),
+    tStatic('客价', 'ASP'),
+    tStatic('工艺/分类', 'Craft / Category'),
+    tStatic('近30天动销', '30D Sales'),
+    tStatic('日均销量', 'Daily Avg Sales'),
+    ...months.map((m) => tfStatic('{month}目标', '{month} Target', { month: m })),
   ];
   const data = rows.map((r) => {
     const formula = buildExcelImageFormula(r.image);
     return [
       r.spu,
-      r.country,
+      translateCountryScope(r.country),
       formula ? { t: 's', f: formula } : '',
       r.customerPrice ?? '',
-      r.craft || r.category || '',
+      r.craft ? tdStatic(r.craft) : r.category ? tdStatic(r.category) : '',
       r.sales30d,
       r.dailySales30d,
       ...months.map((m) => r.monthlyTargets[m] ?? ''),
@@ -1238,7 +1266,7 @@ export async function exportTargetsToExcel(
 
   const worksheet = XLSX.utils.aoa_to_sheet([header, ...data]);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, '月度目标表');
+  XLSX.utils.book_append_sheet(workbook, worksheet, tStatic('月度目标表', 'Monthly Targets'));
   XLSX.writeFile(workbook, filename);
 }
 
@@ -1263,7 +1291,7 @@ export async function parseTargetsFromExcel(
         });
 
         if (rows.length < 2) {
-          throw new Error('Excel 文件内容为空或缺少表头行。');
+          throw new Error(tStatic('Excel 文件内容为空或缺少表头行。', 'Excel file is empty or missing a header row.'));
         }
 
         resolve(parseMonthlyTargetRows(rows));
@@ -1398,7 +1426,7 @@ export async function persistTargetPositionUpdates(
     return { success: true, count: 0, positions: await fetchStylePositionsFromBackend() };
   }
   if (diffs.some((diff) => diff.needsReview)) {
-    throw new Error('部分款式定位的原值已变化，请核对当前定位后再保存。');
+    throw new Error(tStatic('部分款式定位的原值已变化，请核对当前定位后再保存。', 'Some style tier baselines have changed. Please review current tiers before saving.'));
   }
   const updates = buildTargetPositionLocationUpdates(diffs, customRemark);
   const crossPageChanges: CrossPagePositionChange[] = diffs.map((diff) => ({

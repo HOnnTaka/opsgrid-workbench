@@ -1069,7 +1069,7 @@
   position: fixed;
   z-index: 2200;
   min-width: 196px;
-  max-width: min(300px, calc(100vw - 16px));
+  max-width: min(300px, calc(var(--app-vw) - 16px));
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 10px);
@@ -1243,7 +1243,7 @@ html[data-glass-mode="on"] .raw-wb-popover {
   box-shadow: var(--glass-popover-shadow);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 780px) {
   .raw-detail-layer {
     position: fixed;
     z-index: 120;
@@ -1251,14 +1251,14 @@ html[data-glass-mode="on"] .raw-wb-popover {
     right: 16px;
     bottom: 16px;
     left: auto;
-    width: min(560px, calc(100vw - 32px));
-    max-width: calc(100vw - 32px);
+    width: min(560px, calc(var(--app-vw) - 32px));
+    max-width: calc(var(--app-vw) - 32px);
     height: auto;
     box-shadow: -12px 0 36px color-mix(in oklab, var(--foreground) 18%, transparent);
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 820px) {
   .raw-wb-toolbar {
     padding: 8px 10px;
   }

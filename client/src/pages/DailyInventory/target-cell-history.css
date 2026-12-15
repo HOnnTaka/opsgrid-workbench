@@ -2,10 +2,10 @@
   position: fixed;
   inset: 0 0 0 auto;
   box-sizing: border-box;
-  width: min(580px, 92vw);
-  max-width: 100vw;
-  height: 100dvh;
-  max-height: 100dvh;
+  width: min(580px, calc(var(--app-vw) * 0.92));
+  max-width: var(--app-vw);
+  height: var(--app-dvh);
+  max-height: var(--app-dvh);
   margin: 0;
   padding: 0;
   overflow: hidden;

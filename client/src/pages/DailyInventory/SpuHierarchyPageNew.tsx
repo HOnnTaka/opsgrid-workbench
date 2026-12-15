@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { getAppZoomFactor, getZoomedViewportSize, toZoomedCssPx } from '@/lib/viewport-zoom';
 import {
   BarChart2,
   Check,
@@ -44,14 +45,23 @@ import {
 } from '@shared/four-country-replenishment-wide-fields';
 import {
   formatV9SkuStatusTooltip,
+  getSpuV9StatusFilterOptions,
   matchesSpuV9StatusFilter,
   pickStrongerV9StatusState,
-  SPU_V9_STATUS_FILTER_OPTIONS,
   summarizeV9CountryStatus,
   toV9StatusState,
   type SpuV9StatusFilterKey,
   type V9StatusState,
 } from './decision-alerts';
+import {
+  getActiveLocale,
+  nfStatic,
+  tdStatic,
+  tfStatic,
+  tStatic,
+  translateCountryScope,
+  useLocale,
+} from '@/i18n';
 import { normalizeDecisionCountry, resolveSkuColor, type DecisionRowV2 } from '@shared/daily-inventory-v2';
 import { toast } from 'sonner';
 
@@ -323,11 +333,11 @@ const roundV9OrderQty = (value: number) =>
   Math.round((value + Number.EPSILON) * 10000) / 10000;
 
 const statusLabel = (status: string) => {
-  if (status === '库存充足') return '充足';
-  if (status === '低于安全库存') return '低于安全';
-  if (status === '库存预警') return '预警';
-  if (status === '库存预警且需要补单') return '预警补单';
-  return status || '未标注';
+  if (status === '库存充足') return tStatic('充足', 'Adequate');
+  if (status === '低于安全库存') return tStatic('低于安全', 'Below Safe');
+  if (status === '库存预警') return tStatic('预警', 'Alert');
+  if (status === '库存预警且需要补单') return tStatic('预警补单', 'Alert·Order');
+  return status ? tdStatic(status) : tStatic('未标注', 'Unlabeled');
 };
 
 const statusBadgeTone = (status: string) => {
@@ -341,18 +351,23 @@ const formatGroupV9StatusTooltip = (
   warnings: ReadonlySet<string>,
   hasCurrentStockout: boolean,
 ): string => {
-  if (!state.supported) return '越南站点暂不参与四国补货测算';
-  if (!state.ready) return '四国补货快照未就绪，请刷新快照';
+  if (!state.supported) {
+    return tStatic('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations');
+  }
+  if (!state.ready) {
+    return tStatic('四国补货快照未就绪，请刷新快照', '4-country replenishment snapshot not ready; please refresh');
+  }
   const tokens = [
-    hasCurrentStockout ? '当前缺货' : '',
-    ...Array.from(warnings),
+    hasCurrentStockout ? tStatic('当前缺货', 'Out of Stock') : '',
+    ...Array.from(warnings).map((warning) => tdStatic(warning)),
   ].filter(Boolean);
-  const parts = [`状态: ${state.primaryStatus}`];
+  const parts = [tfStatic('状态: {status}', 'Status: {status}', { status: tdStatic(state.primaryStatus) })];
   if (tokens.length > 0) {
-    parts.push(`命中预警: ${tokens.join('、')}`);
+    const sep = getActiveLocale() === 'en' ? ', ' : '、';
+    parts.push(tfStatic('命中预警: {tokens}', 'Alerts: {tokens}', { tokens: tokens.join(sep) }));
   }
   if (order > 0) {
-    parts.push(`建议下单: +${num(order)}`);
+    parts.push(tfStatic('建议下单: +{qty}', 'Order: +{qty}', { qty: nfStatic(order) }));
   }
   return parts.join(' · ');
 };
@@ -369,32 +384,36 @@ const stockoutForecast = (
 ) => {
   if (v9Meta && !v9Meta.supported) {
     return {
-      label: '暂不参与',
+      label: tStatic('暂不参与', 'Excluded'),
       tone: 'neutral',
-      title: '越南站点暂不参与四国补货测算',
+      title: tStatic('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations'),
     };
   }
   if (v9Meta && !v9Meta.ready) {
     return {
-      label: '未就绪',
+      label: tStatic('未就绪', 'Not Ready'),
       tone: 'neutral',
-      title: '四国补货快照未就绪',
+      title: tStatic('四国补货快照未就绪', '4-country replenishment snapshot not ready'),
     };
   }
   if (v9Meta?.currentStockout && !stockoutDate) {
     return {
-      label: '当前缺货',
+      label: tStatic('当前缺货', 'Out of Stock'),
       tone: 'urgent',
-      title: '当前已处于缺货状态',
+      title: tStatic('当前已处于缺货状态', 'Currently out of stock'),
     };
   }
-  if (!stockoutDate || stockoutDate === '-')
-    return { label: '-', tone: 'neutral', title: '暂无四国补货预计断货日' };
+  if (!stockoutDate || stockoutDate === '-') {
+    return { label: '-', tone: 'neutral', title: tStatic('暂无四国补货预计断货日', 'No estimated 4-country stockout date') };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(stockoutDate)) {
+    const displayText = stockoutDate === '近7天销量为0'
+      ? tStatic('近7天无销量', 'No 7D Sales')
+      : tdStatic(stockoutDate);
     return {
-      label: stockoutDate === '近7天销量为0' ? '近7天无销量' : stockoutDate,
+      label: displayText,
       tone: 'neutral',
-      title: stockoutDate,
+      title: tdStatic(stockoutDate),
     };
   }
   const target = Date.parse(`${stockoutDate}T00:00:00Z`);
@@ -403,14 +422,17 @@ const stockoutForecast = (
     return {
       label: stockoutDate,
       tone: 'neutral',
-      title: `四国补货首次断货日：${stockoutDate}`,
+      title: tfStatic('四国补货首次断货日：{date}', '4-Country 1st Stockout Date: {date}', { date: stockoutDate }),
     };
   }
   const days = Math.max(0, Math.round((target - snapshot) / 86_400_000));
   return {
-    label: `${days}天`,
+    label: tfStatic('{days}天', '{days}d', { days }),
     tone: days <= 7 ? 'urgent' : days <= 20 ? 'warning' : 'safe',
-    title: `四国补货首次断货日：${stockoutDate}（从数据快照 ${dataDate} 起算）`,
+    title: tfStatic('四国补货首次断货日：{date}（从数据快照 {snapshot} 起算）', '4-Country 1st Stockout Date: {date} (from snapshot {snapshot})', {
+      date: stockoutDate,
+      snapshot: dataDate,
+    }),
   };
 };
 
@@ -424,7 +446,7 @@ const formatTrend = (trend: number | null) => {
     return {
       text: '—',
       className: 'text-muted-foreground',
-      title: '近7天销量小于 10 或近30天销量为 0 时不计算',
+      title: tStatic('近7天销量小于 10 或近30天销量为 0 时不计算', 'Not calculated when 7D sales < 10 or 30D sales = 0'),
     };
   }
   const absPct = Math.abs(trend * 100).toFixed(1);
@@ -444,7 +466,7 @@ const formatTrend = (trend: number | null) => {
   return {
     text,
     className,
-    title: `变化趋势: ${text}（近7天销量 × 30 ÷ 7 ÷ 近30天销量 − 1）`,
+    title: tfStatic('变化趋势: {text}（近7天销量 × 30 ÷ 7 ÷ 近30天销量 − 1）', 'Trend: {text} ((7D Sales × 30 ÷ 7) ÷ 30D Sales − 1)', { text }),
   };
 };
 
@@ -472,6 +494,7 @@ function StackedDistributionChart({
   visible?: boolean;
   showShareLabels?: boolean;
 }) {
+  const { locale, t, tf, nf } = useLocale();
   const [chartReady, setChartReady] = useState(false);
   const palette = useDashboardPalette();
 
@@ -571,7 +594,7 @@ function StackedDistributionChart({
         borderWidth: 1,
         textStyle: { color: palette.textColor, fontFamily: CHART_FONT_SANS },
         axisPointer: { type: 'shadow' },
-        valueFormatter: (value) => `${num(Number(value))} 件`,
+        valueFormatter: (value) => tf('{val} 件', '{val} pcs', { val: nf(Number(value)) }),
         extraCssText: `font-size: 11px; padding: 6px 9px; font-family: ${CHART_FONT_SANS};`,
       },
       xAxis: orientation === 'vertical' ? categoryAxis : valueAxis,
@@ -579,7 +602,7 @@ function StackedDistributionChart({
       dataZoom,
       series: [
         {
-          name: '可用库存',
+          name: t('可用库存', 'Available Stock'),
           type: 'bar',
           stack: 'inventory-sales',
           barMaxWidth: orientation === 'vertical' ? 14 : 12,
@@ -602,7 +625,7 @@ function StackedDistributionChart({
           },
         },
         {
-          name: '30天销量',
+          name: t('30天销量', '30D Sales'),
           type: 'bar',
           stack: 'inventory-sales',
           barMaxWidth: orientation === 'vertical' ? 14 : 12,
@@ -626,7 +649,7 @@ function StackedDistributionChart({
         },
       ],
     };
-  }, [data, orientation, showShareLabels, palette]);
+  }, [data, orientation, showShareLabels, palette, locale, t, tf, nf]);
   const chart = useDashboardChartTheme(option);
   const onEvents = useMemo(
     () =>
@@ -667,7 +690,7 @@ function StackedDistributionChart({
   if (!hasData) {
     return (
       <div className={`chart-empty-placeholder ${className}`}>
-        <span className="text-muted font-mono text-xs">暂无分布数据</span>
+        <span className="text-muted font-mono text-xs">{t('暂无分布数据', 'No distribution data')}</span>
       </div>
     );
   }
@@ -690,7 +713,7 @@ function StackedDistributionChart({
       }
     >
       <ReactECharts
-        key={`${chart.themeKey}-${orientation}`}
+        key={`${chart.themeKey}-${locale}-${orientation}`}
         option={chart.option}
         onEvents={onEvents}
         shouldSetOption={(prevProps, nextProps) => prevProps.option !== nextProps.option}
@@ -881,8 +904,8 @@ const buildSpuGroups = (
         status: v9.supported ? '未就绪' : '暂不参与',
         statusRank: 0,
         statusTooltip: v9.supported
-          ? '四国补货快照未就绪，请刷新快照'
-          : '越南站点暂不参与四国补货测算',
+          ? tStatic('四国补货快照未就绪，请刷新快照', '4-country replenishment snapshot not ready; please refresh')
+          : tStatic('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations'),
         v9Ready: false,
         v9Supported: v9.supported,
         v9RiskStatus: '',
@@ -907,10 +930,10 @@ const buildSpuGroups = (
           malaysia: '未就绪',
         },
         countryStatusTooltips: {
-          thai: '泰国：四国补货快照未就绪',
-          philippines: '菲律宾：四国补货快照未就绪',
-          indonesia: '印尼：四国补货快照未就绪',
-          malaysia: '马来西亚：四国补货快照未就绪',
+          thai: tfStatic('{country}：四国补货快照未就绪', '{country}: 4-country snapshot not ready', { country: translateCountryScope('thai') }),
+          philippines: tfStatic('{country}：四国补货快照未就绪', '{country}: 4-country snapshot not ready', { country: translateCountryScope('philippines') }),
+          indonesia: tfStatic('{country}：四国补货快照未就绪', '{country}: 4-country snapshot not ready', { country: translateCountryScope('indonesia') }),
+          malaysia: tfStatic('{country}：四国补货快照未就绪', '{country}: 4-country snapshot not ready', { country: translateCountryScope('malaysia') }),
         },
         countryPositions: {
           thai: '-',
@@ -1041,8 +1064,8 @@ const buildSpuGroups = (
         status: v9.supported ? '未就绪' : '暂不参与',
         statusRank: 0,
         statusTooltip: v9.supported
-          ? '四国补货快照未就绪，请刷新快照'
-          : '越南站点暂不参与四国补货测算',
+          ? tStatic('四国补货快照未就绪，请刷新快照', '4-country replenishment snapshot not ready; please refresh')
+          : tStatic('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations'),
         v9Ready: false,
         v9Supported: v9.supported,
         v9RiskStatus: '',
@@ -1198,6 +1221,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
   onOpenReorderAllocation,
   onOpenStyleColorPosition,
 }: SpuExpandedDetailSectionProps) {
+  const { isEn, t, tf, td, tc, nf } = useLocale();
   const [contentReady, setContentReady] = useState(false);
 
   useEffect(() => {
@@ -1279,6 +1303,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
             <div ref={colorGridRef} className="color-cards-grid">
               {spu.colors.map((color) => {
                 const isSelected = selectedColorKey === color.key;
+                const displayColorName = color.name === '默认色' ? t('默认色', 'Default') : color.name;
                 return (
                   <div
                     key={color.key}
@@ -1299,7 +1324,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                               onTrackImageHover(
                                 event,
                                 color.image,
-                                `${spu.code} · ${color.name}`,
+                                `${spu.code} · ${displayColorName}`,
                               )
                             }
                             onMouseLeave={onClearImageHover}
@@ -1307,20 +1332,20 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                               event.stopPropagation();
                               onOpenImagePreview(
                                 color.image,
-                                `${spu.code} · ${color.name}`,
+                                `${spu.code} · ${displayColorName}`,
                               );
                             }}
-                            title="悬浮预览，点击查看大图"
+                            title={t('悬浮预览，点击查看大图', 'Hover to preview, click for full image')}
                           >
                             <SpuCardImage
                               src={color.image}
-                              alt={color.name}
+                              alt={displayColorName}
                               size="thumb"
                             />
                           </button>
                         ) : (
                           <div className="color-img-placeholder">
-                            {color.name.slice(0, 2)}
+                            {displayColorName.slice(0, 2)}
                           </div>
                         )}
                       </div>
@@ -1328,9 +1353,9 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                       <div className="color-card-info-col">
                         <div
                           className="color-name-text font-bold"
-                          title={color.name}
+                          title={displayColorName}
                         >
-                          <span>{color.name}</span>
+                          <span>{displayColorName}</span>
                           {(() => {
                             const posSet = new Set<string>();
                             const posField =
@@ -1374,7 +1399,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                                     tier={spu.currentPosition}
                                     mini
                                     className="color-header-pos-badge"
-                                    title={`款定位: ${spu.currentPosition}`}
+                                    title={tf('款定位: {pos}', 'Style Tier: {pos}', { pos: td(spu.currentPosition) })}
                                   />
                                 );
                               }
@@ -1393,20 +1418,24 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                             const isCountry = countryScope !== 'summary';
                             if (isCountry && !color.productionAllocationReady) return null;
                             if (color.productionInTransit <= 0) return null;
-                            const countryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
+                            const rawCountryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
+                            const displayCountryLabel = isCountry ? tc(rawCountryLabel) : '';
                             const prodBadgeTitle = isCountry
-                              ? `${countryLabel}分到生产: ${num(color.productionInTransit)} 件${
+                              ? `${tf('{country}分到生产: {qty} 件', '{country} Allocated Prod: {qty} pcs', {
+                                  country: displayCountryLabel,
+                                  qty: nf(color.productionInTransit),
+                                })}${
                                   color.poolProductionInTransit > 0
-                                    ? ` · 全池 ${num(color.poolProductionInTransit)} 件${
+                                    ? `${tf(' · 全池 {qty} 件', ' · Pool {qty} pcs', { qty: nf(color.poolProductionInTransit) })}${
                                         color.productionAllocationReady && color.unallocatedPool > 0
-                                          ? `（共享余池 ${num(color.unallocatedPool)} 件）`
+                                          ? tf('（共享余池 {qty} 件）', ' (Shared Pool {qty} pcs)', { qty: nf(color.unallocatedPool) })
                                           : ''
                                       }`
                                     : ''
                                 }`
-                              : `采购生产(全池): ${num(color.productionInTransit)} 件${
+                              : `${tf('采购生产(全池): {qty} 件', 'Production Pool (Full Pool): {qty} pcs', { qty: nf(color.productionInTransit) })}${
                                   color.productionAllocationReady && color.unallocatedPool > 0
-                                    ? `（含共享余池 ${num(color.unallocatedPool)} 件）`
+                                    ? tf('（含共享余池 {qty} 件）', ' (Incl. Shared Pool {qty} pcs)', { qty: nf(color.unallocatedPool) })
                                     : ''
                                 }`;
                             return (
@@ -1414,7 +1443,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                                 className="color-header-prod-badge"
                                 title={prodBadgeTitle}
                               >
-                                产
+                                {t('产', 'Prod')}
                               </span>
                             );
                           })()}
@@ -1431,7 +1460,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                           )}
                           {color.order > 0 && (
                             <span className="color-order-badge font-mono">
-                              下单+{num(color.order)}
+                              {tf('下单+{qty}', 'Ord +{qty}', { qty: nf(color.order) })}
                             </span>
                           )}
                           <button
@@ -1458,8 +1487,8 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                                 })),
                               });
                             }}
-                            title={`查看【${color.name}】颜色侧边明细`}
-                            aria-label={`查看【${color.name}】颜色侧边明细`}
+                            title={tf('查看【{color}】颜色侧边明细', 'View [{color}] dock details', { color: displayColorName })}
+                            aria-label={tf('查看【{color}】颜色侧边明细', 'View [{color}] dock details', { color: displayColorName })}
                           >
                             <BarChart2 size={11} />
                           </button>
@@ -1469,20 +1498,20 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
 
                     <div className="color-card-stats font-mono">
                       <div>
-                        <span className="lbl">可用</span>
-                        <strong>{num(color.available)}</strong>
+                        <span className="lbl">{t('可用', 'Avail')}</span>
+                        <strong>{nf(color.available)}</strong>
                       </div>
                       <div>
-                        <span className="lbl">30天销</span>
-                        <strong>{num(color.sales)}</strong>
+                        <span className="lbl">{t('30天销', '30D')}</span>
+                        <strong>{nf(color.sales)}</strong>
                       </div>
                       <div>
-                        <span className="lbl">7天销</span>
-                        <strong>{num(color.sales7d)}</strong>
+                        <span className="lbl">{t('7天销', '7D')}</span>
+                        <strong>{nf(color.sales7d)}</strong>
                       </div>
                       <div>
                         <span className="lbl">SKU</span>
-                        <strong>{color.skus.length}</strong>
+                        <strong>{nf(color.skus.length)}</strong>
                       </div>
                     </div>
                   </div>
@@ -1499,39 +1528,61 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                 className="table-responsive-wrapper"
                 tabIndex={0}
                 role="region"
-                aria-label={`${spu.code} SKU 明细表`}
+                aria-label={tf('{code} SKU 明细表', '{code} SKU Breakdown Table', {
+                  code: spu.code === '未分配款' ? t('未分配款', 'Unassigned') : spu.code,
+                })}
               >
                 {(() => {
                   const inventoryLabels = resolveScopeInventoryDisplayLabels(countryScope);
+                  const transitProdHeader = isEn
+                    ? (inventoryLabels.isSummary ? 'Overseas/Prod Pool' : 'Overseas/Alloc Prod')
+                    : inventoryLabels.skuTransitProductionHeader;
+                  const transitProdTitle = isEn
+                    ? (inventoryLabels.isSummary
+                        ? 'Overseas Transit / Production Pool (4-Country Alloc + Shared Pool); together with Available = Chain Total'
+                        : inventoryLabels.isVietnam
+                          ? 'Overseas Transit / Allocated Prod (Vietnam excluded from 4-country production pool)'
+                          : 'Overseas Transit / Same-Snapshot 4-Country Allocated Prod (prs); together with Available = Site Total (excl. Shared Pool)')
+                    : inventoryLabels.skuTransitProductionHeaderTitle;
+                  const totalInvHeader = isEn
+                    ? (inventoryLabels.isSummary ? 'Chain Total' : 'Site Total')
+                    : inventoryLabels.totalInventoryLabel;
+                  const totalInvTitle = isEn
+                    ? (inventoryLabels.isSummary
+                        ? 'Full-Chain Total = Available + Overseas Transit + Production Pool (incl. Shared Pool)'
+                        : inventoryLabels.isVietnam
+                          ? 'Site Total = Available + Overseas Transit (Vietnam excluded from 4-country production pool)'
+                          : 'Site Total = Available + Overseas Transit + Allocated Prod (excl. Shared Pool)')
+                    : inventoryLabels.totalInventoryHeaderTitle;
                   return (
                 <table className="spu-v2-detail-table">
                   <thead>
                     <tr>
-                      <th className="whitespace-nowrap">SKU编码</th>
-                      <th className="whitespace-nowrap">尺码</th>
-                      <th className="whitespace-nowrap">定位</th>
-                      <th className="whitespace-nowrap" title="采购成本 / 近30天销售客单价 (元)">成本/30d客单价</th>
-                      <th className="whitespace-nowrap">可用库存</th>
-                      <th className="whitespace-nowrap" title={inventoryLabels.skuTransitProductionHeaderTitle}>{inventoryLabels.skuTransitProductionHeader}</th>
-                      <th className="whitespace-nowrap" title={inventoryLabels.totalInventoryHeaderTitle}>{inventoryLabels.totalInventoryLabel}</th>
-                      <th className="whitespace-nowrap" title="可用库销比 = 可用库存 ÷ 近30天销量 (按月)">
-                        可用库销比
+                      <th className="whitespace-nowrap">{t('SKU编码', 'SKU')}</th>
+                      <th className="whitespace-nowrap">{t('尺码', 'Size')}</th>
+                      <th className="whitespace-nowrap">{t('定位', 'Tier')}</th>
+                      <th className="whitespace-nowrap" title={t('采购成本 / 近30天销售客单价 (元)', 'Cost / 30D Avg Price (CNY)')}>{t('成本/30d客单价', 'Cost/30D Price')}</th>
+                      <th className="whitespace-nowrap">{t('可用库存', 'Available')}</th>
+                      <th className="whitespace-nowrap" title={transitProdTitle}>{transitProdHeader}</th>
+                      <th className="whitespace-nowrap" title={totalInvTitle}>{totalInvHeader}</th>
+                      <th className="whitespace-nowrap" title={t('可用库销比 = 可用库存 ÷ 近30天销量 (按月)', 'Available Ratio = Available / 30D Sales (months)')}>
+                        {t('可用库销比', 'Avail Ratio')}
                       </th>
-                      <th className="whitespace-nowrap text-center" title="昨日销量 / 近7天销量 / 近30天销量">
-                        昨/7d/30d
+                      <th className="whitespace-nowrap text-center" title={t('昨日销量 / 近7天销量 / 近30天销量', 'Yesterday / 7D Sales / 30D Sales')}>
+                        {t('昨/7d/30d', 'Yest/7d/30d')}
                       </th>
-                      <th className="whitespace-nowrap text-center" title="近90天销量">
+                      <th className="whitespace-nowrap text-center" title={t('近90天销量', '90D Sales')}>
                         90d
                       </th>
-                      <th className="whitespace-nowrap text-center" title="变化趋势 = (近7天销量 × 30 ÷ 7) ÷ 近30天销量 − 1；近7天销量小于 10 或近30天销量为 0 时不计算">
-                        变化趋势
+                      <th className="whitespace-nowrap text-center" title={t('变化趋势 = (近7天销量 × 30 ÷ 7) ÷ 近30天销量 − 1；近7天销量小于 10 或近30天销量为 0 时不计算', 'Trend = (7D Sales × 30 ÷ 7) ÷ 30D Sales − 1; omitted if 7D < 10 or 30D = 0')}>
+                        {t('变化趋势', 'Trend')}
                       </th>
-                      <th className="whitespace-nowrap" title="消费四国补货首次断货日（当前缺货直接标红提示）">
-                        断货预警
+                      <th className="whitespace-nowrap" title={t('消费四国补货首次断货日（当前缺货直接标红提示）', '4-Country 1st stockout date (highlighted red if currently out of stock)')}>
+                        {t('断货预警', 'Stockout Risk')}
                       </th>
-                      <th className="whitespace-nowrap">建议下单量</th>
-                      <th className="whitespace-nowrap">库存状态</th>
-                      <th className="whitespace-nowrap">操作</th>
+                      <th className="whitespace-nowrap">{t('建议下单量', 'Order Qty')}</th>
+                      <th className="whitespace-nowrap">{t('库存状态', 'Status')}</th>
+                      <th className="whitespace-nowrap">{t('操作', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1553,25 +1604,40 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                               : 0)
                         : 0;
                       const productionDisplayText = isSummaryScope
-                        ? num(sku.productionInTransit)
+                        ? nf(sku.productionInTransit)
                         : isVietnamScope || productionAllocation === null
                           ? '—'
-                          : num(productionAllocation);
+                          : nf(productionAllocation);
                       const productionCellTitle = isSummaryScope
-                        ? `海外在途: ${num(sku.allocatedInTransit)} · 采购生产(全池): ${num(sku.productionInTransit)}${
+                        ? `${tf('海外在途: {overseas} · 采购生产(全池): {prod}', 'Overseas: {overseas} · Prod Pool: {prod}', {
+                            overseas: nf(sku.allocatedInTransit),
+                            prod: nf(sku.productionInTransit),
+                          })}${
                             productionAllocation !== null
-                              ? `（四国已分 ${num(productionAllocation)} + 共享余池 ${num(summaryUnallocated)}）`
+                              ? tf('（四国已分 {alloc} + 共享余池 {pool}）', ' (4-Site {alloc} + Shared Pool {pool})', {
+                                  alloc: nf(productionAllocation),
+                                  pool: nf(summaryUnallocated),
+                                })
                               : summaryUnallocated > 0
-                                ? `（含共享余池 ${num(summaryUnallocated)}）`
+                                ? tf('（含共享余池 {pool}）', ' (Incl. Shared Pool {pool})', { pool: nf(summaryUnallocated) })
                                 : ''
                           }`
                         : isVietnamScope
-                          ? `海外在途: ${num(sku.allocatedInTransit)} · 分到生产: —（越南暂不参与四国生产池分配）`
-                          : `海外在途: ${num(sku.allocatedInTransit)} · 分到生产: ${productionDisplayText}${
+                          ? tf('海外在途: {overseas} · 分到生产: —（越南暂不参与四国生产池分配）', 'Overseas: {overseas} · Alloc Prod: — (Vietnam excluded from 4-country pool)', {
+                              overseas: nf(sku.allocatedInTransit),
+                            })
+                          : `${tf('海外在途: {overseas} · 分到生产: {alloc}', 'Overseas: {overseas} · Alloc Prod: {alloc}', {
+                              overseas: nf(sku.allocatedInTransit),
+                              alloc: productionDisplayText,
+                            })}${
                               productionAllocation === null
-                                ? '（四国补货快照未就绪或缺少分配结果）'
+                                ? t('（四国补货快照未就绪或缺少分配结果）', ' (4-country snapshot not ready or allocation missing)')
                                 : sku.poolProductionInTransit > 0
-                                  ? ` · 全池采购生产: ${num(sku.poolProductionInTransit)}${sku.unallocatedPool > 0 ? `（共享余池 ${num(sku.unallocatedPool)}）` : ''}`
+                                  ? `${tf(' · 全池采购生产: {pool}', ' · Full Pool: {pool}', { pool: nf(sku.poolProductionInTransit) })}${
+                                      sku.unallocatedPool > 0
+                                        ? tf('（共享余池 {shared}）', ' (Shared Pool {shared})', { shared: nf(sku.unallocatedPool) })
+                                        : ''
+                                    }`
                                   : ''
                             }`;
                       const isAlarm = sku.order > 0 || sku.statusRank >= 6;
@@ -1615,7 +1681,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                             />
                           </td>
                           <td className="whitespace-nowrap">
-                            <span className="size-badge">{sku.size}</span>
+                            <span className="size-badge">{sku.size === '均码' ? t('均码', 'OS') : sku.size}</span>
                           </td>
                           <td className="text-center whitespace-nowrap">
                             {(() => {
@@ -1678,11 +1744,11 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
 
                               const tooltip = [
                                 spuPosRaw
-                                  ? `款定位: ${spuPosRaw}`
+                                  ? tf('款定位: {pos}', 'Style Tier: {pos}', { pos: td(spuPosRaw) })
                                   : spu.currentPosition !== '-'
-                                    ? `款定位: ${spu.currentPosition}`
+                                    ? tf('款定位: {pos}', 'Style Tier: {pos}', { pos: td(spu.currentPosition) })
                                     : '',
-                                skuPosRaw ? `SKU定位: ${skuPosRaw}` : '',
+                                skuPosRaw ? tf('SKU定位: {pos}', 'SKU Tier: {pos}', { pos: td(skuPosRaw) }) : '',
                               ]
                                 .filter(Boolean)
                                 .join(' · ');
@@ -1690,7 +1756,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                               return (
                                 <div
                                   className="sku-pos-cell-wrap"
-                                  title={tooltip || `定位: ${displayPos}`}
+                                  title={tooltip || tf('定位: {pos}', 'Tier: {pos}', { pos: td(String(displayPos)) })}
                                 >
                                   <PositionBadge
                                     tier={String(displayPos)}
@@ -1701,9 +1767,9 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                                     displayPos !== '-' && (
                                       <span
                                         className="sku-spu-pos-sub"
-                                        title={`款定位: ${spuPosRaw}`}
+                                        title={tf('款定位: {pos}', 'Style Tier: {pos}', { pos: td(spuPosRaw) })}
                                       >
-                                        {spuPosRaw}
+                                        {td(spuPosRaw)}
                                       </span>
                                     )}
                                 </div>
@@ -1712,7 +1778,10 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                           </td>
                           <td
                             className="font-mono text-center text-xs whitespace-nowrap"
-                            title={`成本: ${sku.cost !== null ? `¥${sku.cost}` : '—'} · 30d客单价: ${sku.price30d !== null ? `¥${sku.price30d}` : '—'}`}
+                            title={tf('成本: {cost} · 30d客单价: {price}', 'Cost: {cost} · 30D Price: {price}', {
+                              cost: sku.cost !== null ? `¥${sku.cost}` : '—',
+                              price: sku.price30d !== null ? `¥${sku.price30d}` : '—',
+                            })}
                           >
                             <span className="font-medium text-foreground">
                               {sku.cost !== null ? `¥${formatPrice(sku.cost)}` : '—'}
@@ -1723,59 +1792,82 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                             </span>
                           </td>
                           <td className="font-mono font-bold font-large text-primary whitespace-nowrap">
-                            {num(sku.available)}
+                            {nf(sku.available)}
                           </td>
                           <td
                             className="font-mono text-center text-xs whitespace-nowrap"
                             title={productionCellTitle}
                           >
                             <span className="font-medium text-muted">
-                              {num(sku.allocatedInTransit)}
+                              {nf(sku.allocatedInTransit)}
                             </span>
                             <span className="text-muted-foreground/60 mx-1">/</span>
                             <span className="text-muted">
                               {productionDisplayText}
                             </span>
                             {isSummaryScope && summaryUnallocated > 0 && (
-                              <span className="sku-pool-hint-tag">余{num(summaryUnallocated)}</span>
+                              <span className="sku-pool-hint-tag">{tf('余{qty}', 'Pool {qty}', { qty: nf(summaryUnallocated) })}</span>
                             )}
                           </td>
                           <td
                             className="font-mono whitespace-nowrap"
                             title={
                               isSummaryScope
-                                ? `全链总库存 = 可用 ${num(sku.available)} + 海外在途 ${num(sku.allocatedInTransit)} + 采购生产(全池) ${num(sku.productionInTransit)}`
+                                ? tf('全链总库存 = 可用 {avail} + 海外在途 {overseas} + 采购生产(全池) {prod}', 'Chain Total = Avail {avail} + Overseas {overseas} + Prod Pool {prod}', {
+                                    avail: nf(sku.available),
+                                    overseas: nf(sku.allocatedInTransit),
+                                    prod: nf(sku.productionInTransit),
+                                  })
                                 : isVietnamScope
-                                  ? `站点总库存 = 可用 ${num(sku.available)} + 海外在途 ${num(sku.allocatedInTransit)}`
+                                  ? tf('站点总库存 = 可用 {avail} + 海外在途 {overseas}', 'Site Total = Avail {avail} + Overseas {overseas}', {
+                                      avail: nf(sku.available),
+                                      overseas: nf(sku.allocatedInTransit),
+                                    })
                                   : productionAllocation === null
-                                    ? `站点总库存 = 可用 ${num(sku.available)} + 海外在途 ${num(sku.allocatedInTransit)}（分到生产未就绪）`
-                                    : `站点总库存 = 可用 ${num(sku.available)} + 海外在途 ${num(sku.allocatedInTransit)} + 分到生产 ${num(productionAllocation)}（不含共享余池）`
+                                    ? tf('站点总库存 = 可用 {avail} + 海外在途 {overseas}（分到生产未就绪）', 'Site Total = Avail {avail} + Overseas {overseas} (Alloc Prod not ready)', {
+                                        avail: nf(sku.available),
+                                        overseas: nf(sku.allocatedInTransit),
+                                      })
+                                    : tf('站点总库存 = 可用 {avail} + 海外在途 {overseas} + 分到生产 {alloc}（不含共享余池）', 'Site Total = Avail {avail} + Overseas {overseas} + Alloc Prod {alloc} (excl. Shared Pool)', {
+                                        avail: nf(sku.available),
+                                        overseas: nf(sku.allocatedInTransit),
+                                        alloc: nf(productionAllocation),
+                                      })
                             }
                           >
-                            {num(sku.totalInventory)}
+                            {nf(sku.totalInventory)}
                           </td>
-                          <td className="font-mono whitespace-nowrap" title={sku.ratio > 0 ? `可用库销比: ${sku.ratio.toFixed(2)}月` : "可用库销比: —"}>{sku.ratio > 0 ? sku.ratio.toFixed(2) : "—"}</td>
+                          <td
+                            className="font-mono whitespace-nowrap"
+                            title={sku.ratio > 0 ? tf('可用库销比: {val}月', 'Avail Ratio: {val}mo', { val: sku.ratio.toFixed(2) }) : t('可用库销比: —', 'Avail Ratio: —')}
+                          >
+                            {sku.ratio > 0 ? sku.ratio.toFixed(2) : '—'}
+                          </td>
                           <td
                             className="font-mono text-center text-xs whitespace-nowrap"
-                            title={`昨日销量: ${num(sku.salesYesterday)} · 7天销量: ${num(sku.sales7d)} · 30天销量: ${num(sku.sales)}`}
+                            title={tf('昨日销量: {y} · 7天销量: {s7} · 30天销量: {s30}', 'Yesterday: {y} · 7D: {s7} · 30D: {s30}', {
+                              y: nf(sku.salesYesterday),
+                              s7: nf(sku.sales7d),
+                              s30: nf(sku.sales),
+                            })}
                           >
                             <span className="font-medium text-foreground">
-                              {num(sku.salesYesterday)}
+                              {nf(sku.salesYesterday)}
                             </span>
                             <span className="text-muted-foreground/60 mx-1">/</span>
                             <span className="text-muted-foreground">
-                              {num(sku.sales7d)}
+                              {nf(sku.sales7d)}
                             </span>
                             <span className="text-muted-foreground/60 mx-1">/</span>
                             <span className="text-muted-foreground">
-                              {num(sku.sales)}
+                              {nf(sku.sales)}
                             </span>
                           </td>
                           <td
                             className="font-mono text-center text-xs whitespace-nowrap"
-                            title={`近90天销量: ${num(sku.sales90d)}`}
+                            title={tf('近90天销量: {s90}', '90D Sales: {s90}', { s90: nf(sku.sales90d) })}
                           >
-                            {num(sku.sales90d)}
+                            {nf(sku.sales90d)}
                           </td>
                           <td
                             className="font-mono text-center text-xs whitespace-nowrap"
@@ -1803,7 +1895,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                               </span>
                             ) : sku.order > 0 ? (
                               <span className="text-alarm">
-                                +{num(sku.order)}
+                                +{nf(sku.order)}
                               </span>
                             ) : (
                               <span className="text-muted">0</span>
@@ -1813,7 +1905,9 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                             <HudStatusBadge
                               status={sku.status}
                               title={sku.statusTooltip}
-                            />
+                            >
+                              {td(sku.status)}
+                            </HudStatusBadge>
                           </td>
                           <td className="whitespace-nowrap">
                             <div className="spu-v2-table-action-group">
@@ -1825,7 +1919,7 @@ const SpuExpandedDetailSection = React.memo(function SpuExpandedDetailSection({
                                   onOpenDecisionDetail(sku);
                                 }}
                               >
-                                查看
+                                {t('查看', 'View')}
                               </button>
                             </div>
                           </td>
@@ -1888,6 +1982,7 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
   onOpenStyleColorPosition,
   onOpenReorderAllocation,
 }: SpuMaintenanceMenuProps) {
+  const { t, tf } = useLocale();
   const [open, setOpen] = useState(false);
 
   return (
@@ -1909,10 +2004,10 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
               event.stopPropagation();
             }
           }}
-          title={`展开【${spu.code}】维护菜单（目标 / 定位 / 返单）`}
-          aria-label={`【${spu.code}】维护菜单`}
+          title={tf('展开【{code}】维护菜单（目标 / 定位 / 返单）', 'Open [{code}] maintenance menu (Targets / Tiers / Reorder)', { code: spu.code })}
+          aria-label={tf('【{code}】维护菜单', '[{code}] maintenance menu', { code: spu.code })}
         >
-          <span>维护</span>
+          <span>{t('维护', 'Maintain')}</span>
           <ChevronDown
             size={11}
             className={`spu-maintenance-chevron shrink-0 transition-transform duration-200 ${
@@ -1934,7 +2029,7 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
         }}
       >
         <DropdownMenuLabel className="spu-maintenance-dropdown-label text-[11px] font-medium text-muted-foreground px-2 py-1 select-none">
-          【{spu.code}】配置维护
+          {tf('【{code}】配置维护', '[{code}] Settings', { code: spu.code })}
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="my-1 -mx-1 border-t border-border/50" />
         <DropdownMenuItem
@@ -1944,15 +2039,15 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
             setOpen(false);
             onOpenTargetMonthly?.(spu);
           }}
-          title={`前往【${spu.code}】目标月度维护`}
+          title={tf('前往【{code}】目标月度维护', 'Go to [{code}] monthly targets', { code: spu.code })}
         >
           <Target size={13} className="shrink-0 text-amber-500" />
           <div className="flex flex-col flex-1 min-w-0">
             <span className="font-medium text-foreground text-xs leading-tight">
-              目标月度维护
+              {t('目标月度维护', 'Monthly Targets')}
             </span>
             <span className="text-[10px] text-muted-foreground leading-tight">
-              月度目标与进度
+              {t('月度目标与进度', 'Monthly targets & progress')}
             </span>
           </div>
         </DropdownMenuItem>
@@ -1963,15 +2058,15 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
             setOpen(false);
             onOpenStyleColorPosition?.(spu);
           }}
-          title={`前往【${spu.code}】款号颜色定位维护`}
+          title={tf('前往【{code}】款号颜色定位维护', 'Go to [{code}] style & color tiers', { code: spu.code })}
         >
           <Tags size={13} className="shrink-0 text-sky-500" />
           <div className="flex flex-col flex-1 min-w-0">
             <span className="font-medium text-foreground text-xs leading-tight">
-              款色定位维护
+              {t('款色定位维护', 'Style & Color Tier')}
             </span>
             <span className="text-[10px] text-muted-foreground leading-tight">
-              款与颜色货盘定位
+              {t('款与颜色货盘定位', 'Style & color tier settings')}
             </span>
           </div>
         </DropdownMenuItem>
@@ -1982,15 +2077,15 @@ const SpuMaintenanceMenu = React.memo(function SpuMaintenanceMenu({
             setOpen(false);
             onOpenReorderAllocation?.(spu);
           }}
-          title={`前往【${spu.code}】返单比例维护`}
+          title={tf('前往【{code}】返单比例维护', 'Go to [{code}] reorder ratios', { code: spu.code })}
         >
           <Percent size={13} className="shrink-0 text-emerald-500" />
           <div className="flex flex-col flex-1 min-w-0">
             <span className="font-medium text-foreground text-xs leading-tight">
-              返单比例维护
+              {t('返单比例维护', 'Reorder Ratio')}
             </span>
             <span className="text-[10px] text-muted-foreground leading-tight">
-              建议返单配比规则
+              {t('建议返单配比规则', 'Reorder allocation rules')}
             </span>
           </div>
         </DropdownMenuItem>
@@ -2028,34 +2123,74 @@ const SpuCardItem = React.memo(function SpuCardItem({
   onOpenReorderAllocation,
   onOpenStyleColorPosition,
 }: SpuCardItemProps) {
+  const { isEn, t, tf, td, tc, nf } = useLocale();
   const spuTrend = computeTrend(spu.sales7d, spu.sales);
   const spuTrendInfo = formatTrend(spuTrend);
   const isCountry = countryScope !== 'summary';
-  const countryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
-  const {
-    label: productionLabel,
-    tooltip: productionTooltip,
-    displayValue: productionDisplayValue,
-    isUnavailable: productionUnavailable,
-  } = formatSpuProductionMetric({
+  const rawCountryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
+  const displayCountryLabel = isCountry ? tc(rawCountryLabel) : '';
+  const rawProdMetric = formatSpuProductionMetric({
     countryScope,
     productionInTransit: spu.productionInTransit,
     poolProductionInTransit: spu.poolProductionInTransit,
     unallocatedPool: spu.unallocatedPool,
-    countryLabel,
+    countryLabel: rawCountryLabel,
     isReady:
       countryScope === 'summary' || countryScope === 'vietnam'
         ? true
         : spu.productionAllocationReady,
   });
+  const productionLabel = td(rawProdMetric.label);
+  const productionUnavailable = rawProdMetric.isUnavailable;
+  const productionDisplayValue = productionUnavailable ? rawProdMetric.displayValue : nf(spu.productionInTransit);
+  const productionTooltip = !isEn
+    ? rawProdMetric.tooltip
+    : countryScope === 'vietnam'
+      ? `Vietnam excluded from 4-country production pool (counted as 0)${
+          spu.poolProductionInTransit > 0 ? ` · 4-Country Pool: ${nf(spu.poolProductionInTransit)} pcs` : ''
+        }`
+      : isCountry && !spu.productionAllocationReady
+        ? `${displayCountryLabel} Allocated Prod: — (4-country snapshot not ready)${
+            spu.poolProductionInTransit > 0 ? ` · Full Pool Prod: ${nf(spu.poolProductionInTransit)} pcs` : ''
+          }`
+        : isCountry
+          ? `${displayCountryLabel} Allocated Prod: ${nf(spu.productionInTransit)} pcs${
+              spu.poolProductionInTransit > 0
+                ? ` · Full Pool Prod: ${nf(spu.poolProductionInTransit)} pcs${
+                    spu.productionAllocationReady && spu.unallocatedPool > 0
+                      ? ` (Shared Pool: ${nf(spu.unallocatedPool)} pcs)`
+                      : ''
+                  }`
+                : ''
+            }`
+          : `Production Pool (Full Pool): ${nf(spu.productionInTransit)} pcs${
+              spu.unallocatedPool > 0 ? ` (Incl. Shared Pool: ${nf(spu.unallocatedPool)} pcs)` : ''
+            }`;
   const totalInventoryTitle =
     countryScope === 'summary'
-      ? `全链总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)} + 采购生产(全池) ${num(spu.productionInTransit)}`
+      ? tf('全链总库存 = 可用 {avail} + 海外在途 {overseas} + 采购生产(全池) {prod}', 'Chain Total = Avail {avail} + Overseas {overseas} + Prod Pool {prod}', {
+          avail: nf(spu.available),
+          overseas: nf(spu.allocatedInTransit),
+          prod: nf(spu.productionInTransit),
+        })
       : countryScope === 'vietnam'
-        ? `越南站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)}`
+        ? tf('越南站点总库存 = 可用 {avail} + 海外在途 {overseas}', 'Vietnam Site Total = Avail {avail} + Overseas {overseas}', {
+            avail: nf(spu.available),
+            overseas: nf(spu.allocatedInTransit),
+          })
         : !spu.productionAllocationReady
-          ? `${countryLabel}站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)}（分到生产未就绪）`
-          : `${countryLabel}站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)} + 分到生产 ${num(spu.productionInTransit)}（不含共享余池）`;
+          ? tf('{country}站点总库存 = 可用 {avail} + 海外在途 {overseas}（分到生产未就绪）', '{country} Site Total = Avail {avail} + Overseas {overseas} (Alloc Prod not ready)', {
+              country: displayCountryLabel,
+              avail: nf(spu.available),
+              overseas: nf(spu.allocatedInTransit),
+            })
+          : tf('{country}站点总库存 = 可用 {avail} + 海外在途 {overseas} + 分到生产 {prod}（不含共享余池）', '{country} Site Total = Avail {avail} + Overseas {overseas} + Alloc Prod {prod} (excl. Shared Pool)', {
+              country: displayCountryLabel,
+              avail: nf(spu.available),
+              overseas: nf(spu.allocatedInTransit),
+              prod: nf(spu.productionInTransit),
+            });
+  const displayCategory = spu.category === '未分类' ? t('未分类', 'Uncategorized') : td(spu.category);
 
   return (
     <div
@@ -2091,8 +2226,8 @@ const SpuCardItem = React.memo(function SpuCardItem({
             }}
             role="button"
             tabIndex={0}
-            title="点击展开该款"
-            aria-label={`展开 ${spu.code}`}
+            title={t('点击展开该款', 'Click to expand style')}
+            aria-label={tf('展开 {code}', 'Expand {code}', { code: spu.code })}
           >
             {spu.image ? (
               <SpuCardImage
@@ -2102,18 +2237,18 @@ const SpuCardItem = React.memo(function SpuCardItem({
               />
             ) : (
               <div className="no-image-placeholder">
-                <span>{spu.category || '样品'}</span>
+                <span>{displayCategory || t('样品', 'Sample')}</span>
               </div>
             )}
 
-            <span className="poster-category-tag" title={spu.category}>
-              {spu.category}
+            <span className="poster-category-tag" title={displayCategory}>
+              {displayCategory}
             </span>
 
             <div className="poster-badges">
               {spu.v9Supported && spu.v9Ready && spu.order > 0 && (
                 <span className="badge-order font-mono">
-                  需下单 +{num(spu.order)}
+                  {tf('需下单 +{qty}', 'Order +{qty}', { qty: nf(spu.order) })}
                 </span>
               )}
               <span
@@ -2128,7 +2263,7 @@ const SpuCardItem = React.memo(function SpuCardItem({
                   <PositionBadge
                     tier={spu.currentPosition}
                     className="spu-main-pos-badge"
-                    title={`当前站点款定位: ${spu.currentPosition}`}
+                    title={tf('当前站点款定位: {pos}', 'Site Style Tier: {pos}', { pos: td(spu.currentPosition) })}
                   />
                 )}
             </div>
@@ -2140,7 +2275,7 @@ const SpuCardItem = React.memo(function SpuCardItem({
             >
               <CopyableCode
                 code={spu.code}
-                label="款号"
+                label={t('款号', 'Style')}
                 className="spu-code-copy-btn"
                 textClassName="spu-code-title font-mono"
                 iconSize={12}
@@ -2151,57 +2286,57 @@ const SpuCardItem = React.memo(function SpuCardItem({
           <div className="spu-v2-card-body">
             <div className="kpi-metric-row">
               <div className="kpi-item">
-                <span className="kpi-label">可用库存</span>
+                <span className="kpi-label">{t('可用库存', 'Available')}</span>
                 <span className="kpi-value font-mono">
-                  {num(spu.available)}
+                  {nf(spu.available)}
                 </span>
                 <span className="kpi-sub font-mono">
-                  30天销 {num(spu.sales)}
+                  {tf('30天销 {val}', '30D {val}', { val: nf(spu.sales) })}
                 </span>
               </div>
 
               <div className={`kpi-item ${spu.order > 0 ? 'alarm' : ''}`}>
-                <span className="kpi-label">建议下单量</span>
+                <span className="kpi-label">{t('建议下单量', 'Rec. Order')}</span>
                 <span
                   className="kpi-value font-mono"
                   title={
                     !spu.v9Supported
-                      ? '越南站点暂不参与四国补货测算'
+                      ? t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations')
                       : !spu.v9Ready
-                        ? '四国补货快照未就绪'
+                        ? t('四国补货快照未就绪', '4-country replenishment snapshot not ready')
                         : undefined
                   }
                 >
                   {spu.v9Supported && spu.v9Ready ? (
                     <>
                       {spu.order > 0 && '+'}
-                      {num(spu.order)}
+                      {nf(spu.order)}
                     </>
                   ) : (
                     '—'
                   )}
                 </span>
                 <span className="kpi-sub font-mono">
-                  7天销 {num(spu.sales7d)}
+                  {tf('7天销 {val}', '7D {val}', { val: nf(spu.sales7d) })}
                 </span>
               </div>
             </div>
 
             <div
               className="spu-card-secondary-metrics font-mono"
-              aria-label="款号库存构成"
+              aria-label={t('款号库存构成', 'Style inventory breakdown')}
             >
               <span>
-                <small>海外在途</small>
-                <b>{num(spu.allocatedInTransit)}</b>
+                <small>{t('海外在途', 'Overseas')}</small>
+                <b>{nf(spu.allocatedInTransit)}</b>
               </span>
               <span title={productionTooltip}>
                 <small>{productionLabel}</small>
                 <b className={productionUnavailable ? 'text-muted-foreground' : undefined}>{productionDisplayValue}</b>
               </span>
               <span title={totalInventoryTitle}>
-                <small>总库存</small>
-                <b>{num(spu.totalInventory)}</b>
+                <small>{t('总库存', 'Total')}</small>
+                <b>{nf(spu.totalInventory)}</b>
               </span>
             </div>
 
@@ -2211,7 +2346,7 @@ const SpuCardItem = React.memo(function SpuCardItem({
               <span
                 className={`spu-footer-trend font-mono font-semibold ${spuTrendInfo.className}`}
                 title={spuTrendInfo.title}
-                aria-label={`变化趋势 ${spuTrendInfo.text}`}
+                aria-label={tf('变化趋势 {text}', 'Trend {text}', { text: spuTrendInfo.text })}
               >
                 {spuTrendInfo.text}
               </span>
@@ -2231,9 +2366,9 @@ const SpuCardItem = React.memo(function SpuCardItem({
                   event.stopPropagation();
                   onToggleSpu(spu.key);
                 }}
-                aria-label={isSelected ? '收起卡片' : '展开颜色维度'}
+                aria-label={isSelected ? t('收起卡片', 'Collapse card') : t('展开颜色维度', 'Expand color variants')}
               >
-                {isSelected ? '收起 ▲' : `展开 ${spu.colors.length} 色 ▼`}
+                {isSelected ? t('收起 ▲', 'Collapse ▲') : tf('展开 {count} 色 ▼', '{count} Colors ▼', { count: spu.colors.length })}
               </button>
               </div>
             </div>
@@ -2304,39 +2439,85 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
   onOpenReorderAllocation,
   onOpenStyleColorPosition,
 }: SpuExpandedCardProps) {
+  const { isEn, t, tf, td, tc, nf } = useLocale();
   const bannerImage = activeColorGroup?.image || spu.image;
+  const displayActiveColorName = activeColorGroup
+    ? (activeColorGroup.name === '默认色' ? t('默认色', 'Default') : activeColorGroup.name)
+    : '';
   const bannerPreviewTitle = activeColorGroup
-    ? `${spu.code} · ${activeColorGroup.name}`
-    : `款号 ${spu.code}`;
+    ? `${spu.code} · ${displayActiveColorName}`
+    : tf('款号 {code}', 'Style {code}', { code: spu.code });
   const spuTrend = computeTrend(spu.sales7d, spu.sales);
   const spuTrendInfo = formatTrend(spuTrend);
   const isCountry = countryScope !== 'summary';
-  const countryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
-  const {
-    label: productionLabel,
-    tooltip: productionTooltip,
-    displayValue: productionDisplayValue,
-    isUnavailable: productionUnavailable,
-    poolHint: productionPoolHint,
-  } = formatSpuProductionMetric({
+  const rawCountryLabel = isCountry ? scopeFields[countryScope]?.label || '当前国家' : '';
+  const displayCountryLabel = isCountry ? tc(rawCountryLabel) : '';
+  const rawProdMetric = formatSpuProductionMetric({
     countryScope,
     productionInTransit: spu.productionInTransit,
     poolProductionInTransit: spu.poolProductionInTransit,
     unallocatedPool: spu.unallocatedPool,
-    countryLabel,
+    countryLabel: rawCountryLabel,
     isReady:
       countryScope === 'summary' || countryScope === 'vietnam'
         ? true
         : spu.productionAllocationReady,
   });
+  const productionLabel = td(rawProdMetric.label);
+  const productionUnavailable = rawProdMetric.isUnavailable;
+  const productionDisplayValue = productionUnavailable ? rawProdMetric.displayValue : nf(spu.productionInTransit);
+  const productionPoolHint =
+    rawProdMetric.poolHint && spu.unallocatedPool > 0
+      ? tf('余池 {val}', 'Pool {val}', { val: nf(spu.unallocatedPool) })
+      : undefined;
+  const productionTooltip = !isEn
+    ? rawProdMetric.tooltip
+    : countryScope === 'vietnam'
+      ? `Vietnam excluded from 4-country production pool (counted as 0)${
+          spu.poolProductionInTransit > 0 ? ` · 4-Country Pool: ${nf(spu.poolProductionInTransit)} pcs` : ''
+        }`
+      : isCountry && !spu.productionAllocationReady
+        ? `${displayCountryLabel} Allocated Prod: — (4-country snapshot not ready)${
+            spu.poolProductionInTransit > 0 ? ` · Full Pool Prod: ${nf(spu.poolProductionInTransit)} pcs` : ''
+          }`
+        : isCountry
+          ? `${displayCountryLabel} Allocated Prod: ${nf(spu.productionInTransit)} pcs${
+              spu.poolProductionInTransit > 0
+                ? ` · Full Pool Prod: ${nf(spu.poolProductionInTransit)} pcs${
+                    spu.productionAllocationReady && spu.unallocatedPool > 0
+                      ? ` (Shared Pool: ${nf(spu.unallocatedPool)} pcs)`
+                      : ''
+                  }`
+                : ''
+            }`
+          : `Production Pool (Full Pool): ${nf(spu.productionInTransit)} pcs${
+              spu.unallocatedPool > 0 ? ` (Incl. Shared Pool: ${nf(spu.unallocatedPool)} pcs)` : ''
+            }`;
   const totalInventoryTitle =
     countryScope === 'summary'
-      ? `全链总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)} + 采购生产(全池) ${num(spu.productionInTransit)}`
+      ? tf('全链总库存 = 可用 {avail} + 海外在途 {overseas} + 采购生产(全池) {prod}', 'Chain Total = Avail {avail} + Overseas {overseas} + Prod Pool {prod}', {
+          avail: nf(spu.available),
+          overseas: nf(spu.allocatedInTransit),
+          prod: nf(spu.productionInTransit),
+        })
       : countryScope === 'vietnam'
-        ? `越南站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)}`
+        ? tf('越南站点总库存 = 可用 {avail} + 海外在途 {overseas}', 'Vietnam Site Total = Avail {avail} + Overseas {overseas}', {
+            avail: nf(spu.available),
+            overseas: nf(spu.allocatedInTransit),
+          })
         : !spu.productionAllocationReady
-          ? `${countryLabel}站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)}（分到生产未就绪）`
-          : `${countryLabel}站点总库存 = 可用 ${num(spu.available)} + 海外在途 ${num(spu.allocatedInTransit)} + 分到生产 ${num(spu.productionInTransit)}（不含共享余池）`;
+          ? tf('{country}站点总库存 = 可用 {avail} + 海外在途 {overseas}（分到生产未就绪）', '{country} Site Total = Avail {avail} + Overseas {overseas} (Alloc Prod not ready)', {
+              country: displayCountryLabel,
+              avail: nf(spu.available),
+              overseas: nf(spu.allocatedInTransit),
+            })
+          : tf('{country}站点总库存 = 可用 {avail} + 海外在途 {overseas} + 分到生产 {prod}（不含共享余池）', '{country} Site Total = Avail {avail} + Overseas {overseas} + Alloc Prod {prod} (excl. Shared Pool)', {
+              country: displayCountryLabel,
+              avail: nf(spu.available),
+              overseas: nf(spu.allocatedInTransit),
+              prod: nf(spu.productionInTransit),
+            });
+  const displayCategory = spu.category === '未分类' ? t('未分类', 'Uncategorized') : td(spu.category);
 
   return (
     <div
@@ -2369,8 +2550,8 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
             style={{
               cursor: bannerImage ? 'zoom-in' : 'default',
             }}
-            title={bannerImage ? '点击查看大图' : undefined}
-            aria-label={bannerImage ? `查看 ${spu.code} 图片` : undefined}
+            title={bannerImage ? t('点击查看大图', 'Click for full image') : undefined}
+            aria-label={bannerImage ? tf('查看 {code} 图片', 'View {code} image', { code: spu.code }) : undefined}
           >
             {bannerImage ? (
               <SpuCardImage
@@ -2381,18 +2562,18 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
               />
             ) : (
               <div className="no-image-placeholder">
-                <span>{spu.category || '样品'}</span>
+                <span>{displayCategory || t('样品', 'Sample')}</span>
               </div>
             )}
 
-            <span className="poster-category-tag" title={spu.category}>
-              {spu.category}
+            <span className="poster-category-tag" title={displayCategory}>
+              {displayCategory}
             </span>
 
             <div className="poster-badges">
               {spu.v9Supported && spu.v9Ready && spu.order > 0 && (
                 <span className="badge-order font-mono">
-                  需下单 +{num(spu.order)}
+                  {tf('需下单 +{qty}', 'Order +{qty}', { qty: nf(spu.order) })}
                 </span>
               )}
               <span
@@ -2407,7 +2588,7 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
                   <PositionBadge
                     tier={spu.currentPosition}
                     className="spu-main-pos-badge"
-                    title={`当前站点款定位: ${spu.currentPosition}`}
+                    title={tf('当前站点款定位: {pos}', 'Site Style Tier: {pos}', { pos: td(spu.currentPosition) })}
                   />
                 )}
             </div>
@@ -2419,7 +2600,7 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
             >
               <CopyableCode
                 code={spu.code}
-                label="款号"
+                label={t('款号', 'Style')}
                 className="spu-code-copy-btn"
                 textClassName="spu-code-title font-mono"
                 iconSize={12}
@@ -2430,49 +2611,49 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
           <div className="spu-v2-card-body">
             <div className="kpi-metric-row">
               <div className="kpi-item">
-                <span className="kpi-label">可用库存</span>
+                <span className="kpi-label">{t('可用库存', 'Available')}</span>
                 <span className="kpi-value font-mono">
-                  {num(spu.available)}
+                  {nf(spu.available)}
                 </span>
                 <span className="kpi-sub font-mono">
-                  30天销 {num(spu.sales)}
+                  {tf('30天销 {val}', '30D {val}', { val: nf(spu.sales) })}
                 </span>
               </div>
 
               <div className={`kpi-item ${spu.order > 0 ? 'alarm' : ''}`}>
-                <span className="kpi-label">建议下单量</span>
+                <span className="kpi-label">{t('建议下单量', 'Rec. Order')}</span>
                 <span
                   className="kpi-value font-mono"
                   title={
                     !spu.v9Supported
-                      ? '越南站点暂不参与四国补货测算'
+                      ? t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations')
                       : !spu.v9Ready
-                        ? '四国补货快照未就绪'
+                        ? t('四国补货快照未就绪', '4-country replenishment snapshot not ready')
                         : undefined
                   }
                 >
                   {spu.v9Supported && spu.v9Ready ? (
                     <>
                       {spu.order > 0 && '+'}
-                      {num(spu.order)}
+                      {nf(spu.order)}
                     </>
                   ) : (
                     '—'
                   )}
                 </span>
                 <span className="kpi-sub font-mono">
-                  7天销 {num(spu.sales7d)}
+                  {tf('7天销 {val}', '7D {val}', { val: nf(spu.sales7d) })}
                 </span>
               </div>
             </div>
 
             <div
               className="spu-card-secondary-metrics font-mono"
-              aria-label="款号库存构成"
+              aria-label={t('款号库存构成', 'Style inventory breakdown')}
             >
               <span>
-                <small>海外在途</small>
-                <b>{num(spu.allocatedInTransit)}</b>
+                <small>{t('海外在途', 'Overseas')}</small>
+                <b>{nf(spu.allocatedInTransit)}</b>
               </span>
               <span title={productionTooltip}>
                 <small>{productionLabel}</small>
@@ -2482,17 +2663,17 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
                 )}
               </span>
               <span title={totalInventoryTitle}>
-                <small>总库存</small>
-                <b>{num(spu.totalInventory)}</b>
+                <small>{t('总库存', 'Total')}</small>
+                <b>{nf(spu.totalInventory)}</b>
               </span>
             </div>
 
             <div
               className="spu-expanded-top-trend font-mono"
               title={spuTrendInfo.title}
-              aria-label="动销变化趋势"
+              aria-label={t('动销变化趋势', 'Sales velocity trend')}
             >
-              <small>变化趋势</small>
+              <small>{t('变化趋势', 'Trend')}</small>
               <b className={spuTrendInfo.className}>{spuTrendInfo.text}</b>
             </div>
 
@@ -2518,11 +2699,11 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
                     })),
                   });
                 }}
-                title={`查看【${spu.code}】全款汇总侧边明细`}
-                aria-label={`【${spu.code}】款明细查看`}
+                title={tf('查看【{code}】全款汇总侧边明细', 'View [{code}] full style dock', { code: spu.code })}
+                aria-label={tf('【{code}】款明细查看', '[{code}] style dock', { code: spu.code })}
               >
                 <Layers size={13} className="shrink-0" />
-                <span>款明细查看</span>
+                <span>{t('款明细查看', 'Style Details')}</span>
               </button>
               <div className="spu-expand-footer-actions">
                 <div className="spu-quick-nav-group">
@@ -2540,9 +2721,9 @@ const SpuExpandedCard = React.memo(function SpuExpandedCard({
                     event.stopPropagation();
                     onToggleSpu(spu.key);
                   }}
-                  aria-label="收起卡片"
+                  aria-label={t('收起卡片', 'Collapse card')}
                 >
-                  收起 ▲
+                  {t('收起 ▲', 'Collapse ▲')}
                 </button>
               </div>
             </div>
@@ -2596,6 +2777,7 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
   onSelect,
   onChange,
 }: StatusFilterPopoverProps) {
+  const { locale, isEn, t, tf } = useLocale();
   const [open, setOpen] = useState(false);
 
   const activeStatuses = useMemo<QuickFilter[]>(() => {
@@ -2616,15 +2798,15 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
     badgeClass: string;
   }> = useMemo(
     () =>
-      SPU_V9_STATUS_FILTER_OPTIONS.map((opt) => ({
+      getSpuV9StatusFilterOptions(locale).map((opt) => ({
         ...opt,
         count: filterStats[opt.key] ?? 0,
       })),
-    [filterStats],
+    [filterStats, locale],
   );
 
   const triggerValue = useMemo(() => {
-    if (activeStatuses.length === 0) return '全部';
+    if (activeStatuses.length === 0) return t('全部', 'All');
     if (activeStatuses.length === 1) {
       const opt = statusOptions.find((o) => o.key === activeStatuses[0]);
       return opt?.shortLabel || activeStatuses[0];
@@ -2634,10 +2816,10 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
         const opt = statusOptions.find((o) => o.key === k);
         return opt?.shortLabel || k;
       });
-      return names.join('、');
+      return names.join(isEn ? ', ' : '、');
     }
-    return '已选 (' + activeStatuses.length + ')';
-  }, [activeStatuses, statusOptions]);
+    return tf('已选 ({count})', 'Selected ({count})', { count: activeStatuses.length });
+  }, [activeStatuses, isEn, statusOptions, t, tf]);
 
   const allOption = statusOptions.find((o) => o.key === 'all') || statusOptions[0];
   const singleOption = activeStatuses.length === 1 ? statusOptions.find((o) => o.key === activeStatuses[0]) : null;
@@ -2657,9 +2839,9 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
         <button
           type="button"
           className={'spu-popover-trigger ' + (activeStatuses.length > 0 ? 'active' : '')}
-          aria-label="状态筛选"
+          aria-label={t('状态筛选', 'Status filter')}
         >
-          <span className="trigger-label">状态:</span>
+          <span className="trigger-label">{t('状态:', 'Status:')}</span>
           <span className="trigger-value">{triggerValue}</span>
           {triggerCount !== null && triggerCount !== undefined && (
             <span className="trigger-count font-mono">
@@ -2677,7 +2859,7 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
         className="spu-filter-popover-content status-popover-content"
       >
         <div className="spu-popover-header">
-          <span className="popover-title">库存与下单状态</span>
+          <span className="popover-title">{t('库存与下单状态', 'Inventory & Order Status')}</span>
           {activeStatuses.length > 0 && (
             <button
               type="button"
@@ -2687,7 +2869,7 @@ const StatusFilterPopover = React.memo(function StatusFilterPopover({
                 onSelect?.('all');
               }}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -2770,6 +2952,7 @@ export default function SpuHierarchyPageNew({
   decisionRowsByLegacyId?: ReadonlyMap<string, DecisionRowV2>;
   allSheetItems?: Item[];
 }) {
+  const { locale, t, tf } = useLocale();
   const setActiveExportItems = useSetActiveExportItems();
   const {
     focusedSku,
@@ -3032,11 +3215,13 @@ export default function SpuHierarchyPageNew({
 
   const trackImageHover = useCallback(
     (event: ReactMouseEvent<HTMLElement>, src: string, title: string) => {
+      const zoom = getAppZoomFactor();
+      const { width: vw, height: vh } = getZoomedViewportSize(zoom);
       pendingHoveredImageRef.current = {
         src,
         title,
-        x: Math.min(event.clientX + 16, window.innerWidth - 244),
-        y: Math.min(event.clientY + 16, window.innerHeight - 244),
+        x: Math.min(toZoomedCssPx(event.clientX, zoom) + 16, vw - 244),
+        y: Math.min(toZoomedCssPx(event.clientY, zoom) + 16, vh - 244),
       };
       if (hoveredImageFrameRef.current !== null) return;
       hoveredImageFrameRef.current = requestAnimationFrame(() => {
@@ -3056,7 +3241,7 @@ export default function SpuHierarchyPageNew({
     setHoveredImage(undefined);
   }, []);
 
-  const spuGroups = useMemo(() => buildSpuGroups(rows, countryScope), [rows, countryScope]);
+  const spuGroups = useMemo(() => buildSpuGroups(rows, countryScope), [rows, countryScope, locale]);
 
   // 国家或全局筛选范围变化后，就地刷新侧边栏数据；仅在整款已被当前筛选移除时收起
   useLayoutEffect(() => {
@@ -4354,15 +4539,15 @@ export default function SpuHierarchyPageNew({
     });
 
     const list: Array<{ gender: string; label: string; count: number }> = [
-      { gender: 'all', label: '全部', count: spuGroups.length },
+      { gender: 'all', label: t('全部', 'All'), count: spuGroups.length },
     ];
-    if (female > 0) list.push({ gender: '女鞋', label: '女鞋', count: female });
-    if (male > 0) list.push({ gender: '男鞋', label: '男鞋', count: male });
-    if (kids > 0) list.push({ gender: '童鞋', label: '童鞋', count: kids });
-    if (others > 0) list.push({ gender: '其他', label: '其他', count: others });
+    if (female > 0) list.push({ gender: '女鞋', label: t('女鞋', "Women's"), count: female });
+    if (male > 0) list.push({ gender: '男鞋', label: t('男鞋', "Men's"), count: male });
+    if (kids > 0) list.push({ gender: '童鞋', label: t('童鞋', 'Kids'), count: kids });
+    if (others > 0) list.push({ gender: '其他', label: t('其他', 'Other'), count: others });
 
     return list;
-  }, [spuGroups]);
+  }, [spuGroups, t]);
 
   const leafCategoryStats = useMemo(() => {
     const map = new Map<string, number>();
@@ -4380,9 +4565,9 @@ export default function SpuHierarchyPageNew({
       .map(([category, count]) => ({ category, count }))
       .sort(
         (a, b) =>
-          b.count - a.count || a.category.localeCompare(b.category, 'zh-CN'),
+          b.count - a.count || a.category.localeCompare(b.category, locale),
       );
-  }, [spuGroups, selectedGenders]);
+  }, [spuGroups, selectedGenders, locale]);
 
   const pmcCategories = useMemo(() => {
     const set = new Set<string>();
@@ -4391,8 +4576,8 @@ export default function SpuHierarchyPageNew({
         if (type) set.add(type);
       });
     });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'));
-  }, [spuGroups]);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, locale));
+  }, [spuGroups, locale]);
 
   const hasActiveFilters = useMemo(() => {
     return (
@@ -4426,7 +4611,7 @@ export default function SpuHierarchyPageNew({
 
   const handleLocateTarget = useCallback(() => {
     if (!focusTarget || !focusTarget.spuKey) {
-      toast.warning('当前暂无需要定位的目标 SKU');
+      toast.warning(t('当前暂无需要定位的目标 SKU', 'No target SKU to locate'));
       return;
     }
     const targetSpuKey = focusTarget.spuKey;
@@ -4502,9 +4687,13 @@ export default function SpuHierarchyPageNew({
 
     // 关键修复 3：弹出明确通知反馈
     const spuCodeDisplay = targetSpu?.code || targetSpuKey;
-    const colorNameDisplay = matchedColor?.name ? ` · ${matchedColor.name}` : '';
+    const colorNameDisplay = matchedColor?.name
+      ? ` · ${matchedColor.name === '默认色' ? t('默认色', 'Default') : matchedColor.name}`
+      : '';
     const skuCodeDisplay = focusTarget.skuCode ? ` · SKU: ${focusTarget.skuCode}` : '';
-    toast.success(`已定位当前 SKU (${spuCodeDisplay}${colorNameDisplay}${skuCodeDisplay})`);
+    toast.success(tf('已定位当前 SKU ({detail})', 'Located SKU ({detail})', {
+      detail: `${spuCodeDisplay}${colorNameDisplay}${skuCodeDisplay}`,
+    }));
 
     // 关键修复 4：独立调度多轮对齐重试，不受 cancelScheduledScroll 误伤
     clearLocateTimers();
@@ -4543,6 +4732,8 @@ export default function SpuHierarchyPageNew({
     scrollToSpu,
     setSearchParams,
     spuGroups,
+    t,
+    tf,
   ]);
 
   // 筛选仅收起失配的展开款，不把列表加载或筛选当成用户选款。
@@ -4616,22 +4807,22 @@ export default function SpuHierarchyPageNew({
     () =>
       (activeExpandedSpu?.colors || []).map((color) => ({
         key: color.key,
-        label: color.name,
+        label: color.name === '默认色' ? t('默认色', 'Default') : color.name,
         available: color.available,
         sales: color.sales,
       })),
-    [activeExpandedSpu],
+    [activeExpandedSpu, t],
   );
 
   const sizeDistributionData = useMemo<DistributionDatum[]>(
     () =>
       (activeColorGroup?.skus || []).map((sku) => ({
         key: sku.skuCode,
-        label: sku.size,
+        label: sku.size === '均码' ? t('均码', 'OS') : sku.size,
         available: sku.available,
         sales: sku.sales,
       })),
-    [activeColorGroup],
+    [activeColorGroup, t],
   );
 
   const selectColorByKey = useCallback(
@@ -4855,7 +5046,7 @@ export default function SpuHierarchyPageNew({
             <Search size={13} className="search-icon" />
             <input
               type="text"
-              placeholder="搜索款号/品类/颜色/SKU..."
+              placeholder={t('搜索款号/品类/颜色/SKU...', 'Search style/category/color/SKU...')}
               value={keyword}
               onChange={(e) => handleSearchChange(e.target.value)}
             />
@@ -4868,8 +5059,8 @@ export default function SpuHierarchyPageNew({
                   e.stopPropagation();
                 }}
                 onClick={() => handleSearchChange('')}
-                aria-label="清空搜索"
-                title="清空搜索"
+                aria-label={t('清空搜索', 'Clear search')}
+                title={t('清空搜索', 'Clear search')}
               >
                 <X size={12} />
               </button>
@@ -4941,10 +5132,10 @@ export default function SpuHierarchyPageNew({
                 type="button"
                 className="spu-v2-reset-filters-btn font-mono"
                 onClick={resetAllFilters}
-                title="清空所有已选筛选条件"
+                title={t('清空所有已选筛选条件', 'Clear all active filters')}
               >
                 <RotateCcw size={12} />
-                <span>重置</span>
+                <span>{t('重置', 'Reset')}</span>
               </button>
             )}
           </div>
@@ -4965,10 +5156,10 @@ export default function SpuHierarchyPageNew({
                 type="button"
                 className="spu-v2-locate-target-btn font-mono"
                 onClick={handleLocateTarget}
-                title="清除筛选并直接展开定位当前目标 SKU"
+                title={t('清除筛选并直接展开定位当前目标 SKU', 'Clear filters and scroll to target SKU')}
               >
                 <Locate size={12} className="locate-icon" />
-                <span>定位当前 SKU</span>
+                <span>{t('定位当前 SKU', 'Locate SKU')}</span>
               </button>
             )}
           </div>
@@ -4976,13 +5167,13 @@ export default function SpuHierarchyPageNew({
           {/* 控台右侧遥测数据 */}
           <div className="telemetry-summary-compact font-mono">
             <span>
-              款{' '}
+              {t('款', 'Styles')}{' '}
               <b>
                 <AnimatedNumber value={summaryMetrics.spuCount} />
               </b>
             </span>
             <span>
-              色{' '}
+              {t('色', 'Colors')}{' '}
               <b>
                 <AnimatedNumber value={summaryMetrics.totalColors} />
               </b>
@@ -4994,22 +5185,22 @@ export default function SpuHierarchyPageNew({
               </b>
             </span>
             <span>
-              总可用{' '}
+              {t('总可用', 'Avail')}{' '}
               <b>
                 <AnimatedNumber value={summaryMetrics.totalAvailable} />
               </b>
             </span>
             {countryScope === 'vietnam' ? (
-              <span title="越南站点暂不参与四国补货测算">
-                需下单 <b>暂不参与</b>
+              <span title={t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-country replenishment calculations')}>
+                {t('需下单', 'Order')} <b>{t('暂不参与', 'Excluded')}</b>
               </span>
             ) : filteredSpus.length > 0 && !summaryMetrics.hasReadyV9 ? (
-              <span title="当前快照暂无四国补货数据">
-                需下单 <b>未就绪</b>
+              <span title={t('当前快照暂无四国补货数据', 'No 4-country replenishment data in current snapshot')}>
+                {t('需下单', 'Order')} <b>{t('未就绪', 'Not Ready')}</b>
               </span>
             ) : (
               <span className="alarm-text">
-                需下单{' '}
+                {t('需下单', 'Order')}{' '}
                 <b>
                   +<AnimatedNumber value={summaryMetrics.totalOrder} />
                 </b>
@@ -5023,15 +5214,15 @@ export default function SpuHierarchyPageNew({
             onClick={() => {
               setExportDialogOpen(true);
             }}
-            title="导出数据报表 (原始数据、在途流水等，含高清缩略图)"
+            title={t('导出数据报表 (原始数据、在途流水等，含高清缩略图)', 'Export data reports (raw data, transit ledger, etc., with HD thumbnails)')}
           >
             <Download size={13} />
-            <span>导出</span>
+            <span>{t('导出', 'Export')}</span>
           </button>
         </div>
         {focusedSkuExcluded && (
           <span className="spu-v2-focus-filter-notice" role="status">
-            该 SKU 不符合当前筛选
+            {t('该 SKU 不符合当前筛选', 'Target SKU is hidden by current filters')}
           </span>
         )}
       </div>
@@ -5157,7 +5348,7 @@ export default function SpuHierarchyPageNew({
             size={36}
             style={{ opacity: 0.4, marginBottom: '8px' }}
           />
-          <p>未找到符合当前多维筛选条件的款项</p>
+          <p>{t('未找到符合当前多维筛选条件的款项', 'No styles match current multi-dimensional filters')}</p>
           {hasActiveFilters && (
             <button
               type="button"
@@ -5165,7 +5356,7 @@ export default function SpuHierarchyPageNew({
               onClick={resetAllFilters}
             >
               <RotateCcw size={12} />
-              <span>清空所有筛选条件</span>
+              <span>{t('清空所有筛选条件', 'Clear All Filters')}</span>
             </button>
           )}
         </OperationalEmptyState>
@@ -5176,7 +5367,7 @@ export default function SpuHierarchyPageNew({
       {activeDockTarget && (
         <aside
           className={`spu-decision-dock-drawer ${drawerClosing ? 'is-closing' : ''}`}
-          aria-label="SKU决策分析坞"
+          aria-label={t('SKU决策分析坞', 'SKU Decision Dock')}
         >
           <React.Suspense
             fallback={

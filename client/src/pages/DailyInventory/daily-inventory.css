@@ -36,8 +36,7 @@ body {
   line-height: 1.5;
   display: flex;
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -54,8 +53,7 @@ body {
   position: relative;
   overflow: hidden;
   display: flex;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   width: 100%;
   min-width: 0;
 }
@@ -148,8 +146,7 @@ body {
   contain: layout style;
   transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), padding 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   box-sizing: border-box;
 }
 
@@ -519,8 +516,7 @@ body {
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
 }
 
 .lt-top-telemetry {
@@ -952,7 +948,7 @@ body {
   top: 0;
   left: 0;
   width: 100%;
-  height: calc(100vh - 48px);
+  height: calc(var(--app-dvh) - 48px);
   overflow-y: auto;
   box-sizing: border-box;
 
@@ -1016,6 +1012,8 @@ body {
 /* HUD 卡片外框 */
 .lt-hud-card {
   position: relative;
+  box-sizing: border-box;
+  min-width: 0;
   background-color: var(--lt-color-bg-card);
   border: 1px solid var(--lt-color-hud-line) !important;
   padding: var(--lt-spacing-md);
@@ -1369,8 +1367,8 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(100vh - 48px);
-  height: calc(100dvh - 48px);
+  height: calc(var(--app-vh) - 48px);
+  height: calc(var(--app-dvh) - 48px);
   background: transparent;
   z-index: 1000;
   display: flex;
@@ -1588,7 +1586,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: calc(100vh - 120px);
+  height: calc(var(--app-dvh) - 120px);
   width: 100%;
   color: var(--lt-color-rhine-blue);
   font-family: var(--lt-font-sans);
@@ -1684,7 +1682,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: calc(100vh - 120px);
+  height: calc(var(--app-dvh) - 120px);
   width: 100%;
   color: var(--lt-color-carbon-muted);
   font-family: var(--lt-font-mono);
@@ -1850,7 +1848,7 @@ td.selected-cell {
   align-items: stretch;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 960px) {
   .lt-quad-section {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1919,7 +1917,7 @@ th.selected-cell {
   align-items: stretch;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 960px) {
   .lt-quad-section {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -2564,13 +2562,14 @@ th.selected-cell {
 }
 
 .executive-overview .lt-hud-card {
+  box-sizing: border-box;
   border: 1px solid var(--overview-line);
   border-radius: var(--radius-md, 12px);
   background: var(--card);
   box-shadow: 0 4px 16px rgba(27, 43, 43, 0.04);
 }
 
-@media (max-width: 1160px) {
+@media (max-width: 960px) {
   .executive-overview .lt-kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -3627,7 +3626,7 @@ th.selected-cell {
 /* 统一毛玻璃悬浮小窗 */
 [data-slot="popover-content"].snapshot-freshness-popover {
   width: 316px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(var(--app-vw) - 24px);
   padding: 12px;
   border: 1px solid var(--lt-color-hud-line, var(--border));
   border-radius: var(--lt-radius-sm, var(--radius-md, 8px));
@@ -3921,7 +3920,7 @@ th.selected-cell {
   font: 600 10px/1.5 var(--lt-font-mono);
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 860px) {
   .top-country-tabs {
     width: auto;
   }
@@ -4121,7 +4120,7 @@ th.selected-cell {
 }
 
 /* 2. 中屏 / Tablet 视口断点 (768px ~ 1199px) */
-@media (max-width: 1199px) {
+@media (max-width: 960px) {
   .lt-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--lt-spacing-sm);
@@ -5309,7 +5308,7 @@ body,
 }
 
 /* 顶部遥测工具栏按容器可用宽度阶梯适配（兼容侧栏展开/折叠，严禁左右控件碰撞） */
-@container lt-telemetry (max-width: 1120px) {
+@container lt-telemetry (max-width: 1040px) {
   .lt-top-telemetry {
     padding: 0 12px;
     gap: 6px;
@@ -5339,7 +5338,7 @@ body,
   }
 }
 
-@container lt-telemetry (max-width: 1020px) {
+@container lt-telemetry (max-width: 920px) {
   .lt-top-telemetry .telemetry-v-divider {
     display: none;
   }
@@ -5362,7 +5361,7 @@ body,
   }
 }
 
-@container lt-telemetry (max-width: 920px) {
+@container lt-telemetry (max-width: 820px) {
   .lt-top-telemetry .telemetry-progress {
     display: none;
   }
@@ -5382,7 +5381,7 @@ body,
   }
 }
 
-@container lt-telemetry (max-width: 680px) {
+@container lt-telemetry (max-width: 620px) {
   .lt-top-telemetry .top-country-tabs {
     display: none;
   }
@@ -5402,7 +5401,7 @@ body,
 }
 
 @supports not (container-type: inline-size) {
-  @media (max-width: 1180px) {
+  @media (max-width: 1020px) {
     .lt-top-telemetry .telemetry-progress-track {
       display: none;
     }
@@ -5416,7 +5415,7 @@ body,
     }
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .lt-top-telemetry .telemetry-progress {
       display: none;
     }

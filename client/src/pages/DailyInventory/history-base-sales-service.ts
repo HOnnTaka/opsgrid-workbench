@@ -1,5 +1,12 @@
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import {
+  getActiveLocale,
+  tdStatic,
+  translateCountryScope,
+  tStatic,
+  type AppLocale,
+} from '@/i18n';
+import {
   BASE_INVENTORY_SCOPE_LABELS,
   type BackfillBaseInventoryHistoryResult,
   type HistoryBaseDatesResponse,
@@ -73,55 +80,59 @@ function formatNum(value: number | null | undefined): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-const PRESENCE_LABELS: Record<'primary_only' | 'compare_only' | 'both', string> = {
-  both: '双期均有',
-  primary_only: '仅本期有',
-  compare_only: '仅对比期有',
+const PRESENCE_LABELS: Record<'primary_only' | 'compare_only' | 'both', { zh: string; en: string }> = {
+  both: { zh: '双期均有', en: 'Both' },
+  primary_only: { zh: '仅本期有', en: 'Primary Only' },
+  compare_only: { zh: '仅对比期有', en: 'Compare Only' },
 };
 
 /**
  * 将历史基础库销查询/对比结果序列化为带 UTF-8 BOM 的安全 CSV 字符串。
  */
-export function buildHistoryBaseCsv(response: HistoryBaseSalesResponse): string {
+export function buildHistoryBaseCsv(
+  response: HistoryBaseSalesResponse,
+  locale: AppLocale = getActiveLocale(),
+): string {
   const hasCompare = Boolean(response.compareSnapshot);
-  const scopeLabel = BASE_INVENTORY_SCOPE_LABELS[response.scope] || response.scopeLabel;
+  const rawScopeLabel = BASE_INVENTORY_SCOPE_LABELS[response.scope] || response.scopeLabel;
+  const scopeLabel = translateCountryScope(rawScopeLabel, locale);
   const primaryDate = response.snapshot.snapshotDate;
   const compareDate = response.compareSnapshot?.snapshotDate ?? '';
 
   const headers = [
-    '主快照日期',
-    '主快照版本',
-    '统计口径',
+    tStatic('主快照日期', 'Primary Snapshot Date', locale),
+    tStatic('主快照版本', 'Primary Snapshot Version', locale),
+    tStatic('统计口径', 'Market Scope', locale),
     'SKU',
     'SPU',
-    '颜色',
-    '尺码',
-    '品类',
-    '商品状态',
-    '成本',
-    '可用库存',
-    '海外在途',
-    '生产在途',
-    '总库存',
-    '昨日销量',
-    '近7天销量',
-    '近30天销量',
-    '近90天销量',
-    '近30天客单价',
+    tStatic('颜色', 'Color', locale),
+    tStatic('尺码', 'Size', locale),
+    tStatic('品类', 'Category', locale),
+    tStatic('商品状态', 'Product Status', locale),
+    tStatic('成本', 'Unit Cost', locale),
+    tStatic('可用库存', 'Available Stock', locale),
+    tStatic('海外在途', 'Overseas Transit', locale),
+    tStatic('生产在途', 'Production Pool', locale),
+    tStatic('总库存', 'Total Stock', locale),
+    tStatic('昨日销量', 'Yesterday Sales', locale),
+    tStatic('近7天销量', '7D Sales', locale),
+    tStatic('近30天销量', '30D Sales', locale),
+    tStatic('近90天销量', '90D Sales', locale),
+    tStatic('近30天客单价', '30D ASP', locale),
     ...(hasCompare
       ? [
-          '对比快照日期',
-          '对比可用库存',
-          '可用库存变化',
-          '对比总库存',
-          '总库存变化',
-          '对比昨日销量',
-          '昨日销量变化',
-          '对比近7天销量',
-          '近7天销量变化',
-          '对比近30天销量',
-          '近30天销量变化',
-          '对比存在状态',
+          tStatic('对比快照日期', 'Compare Snapshot Date', locale),
+          tStatic('对比可用库存', 'Compare Available Stock', locale),
+          tStatic('可用库存变化', 'Available Stock Delta', locale),
+          tStatic('对比总库存', 'Compare Total Stock', locale),
+          tStatic('总库存变化', 'Total Stock Delta', locale),
+          tStatic('对比昨日销量', 'Compare Yesterday Sales', locale),
+          tStatic('昨日销量变化', 'Yesterday Sales Delta', locale),
+          tStatic('对比近7天销量', 'Compare 7D Sales', locale),
+          tStatic('近7天销量变化', '7D Sales Delta', locale),
+          tStatic('对比近30天销量', 'Compare 30D Sales', locale),
+          tStatic('近30天销量变化', '30D Sales Delta', locale),
+          tStatic('对比存在状态', 'Comparison Presence', locale),
         ]
       : []),
   ];
@@ -134,10 +145,10 @@ export function buildHistoryBaseCsv(response: HistoryBaseSalesResponse): string 
       escapeCsvCell(scopeLabel),
       escapeCsvCell(row.sku),
       escapeCsvCell(row.spu),
-      escapeCsvCell(row.color),
+      escapeCsvCell(locale === 'en' ? tdStatic(row.color, locale) : row.color),
       escapeCsvCell(row.size),
-      escapeCsvCell(row.category),
-      escapeCsvCell(row.productStatus ?? ''),
+      escapeCsvCell(locale === 'en' ? tdStatic(row.category, locale) : row.category),
+      escapeCsvCell(locale === 'en' ? tdStatic(row.productStatus ?? '', locale) : (row.productStatus ?? '')),
       escapeCsvCell(formatNum(row.cost), true),
       escapeCsvCell(formatNum(row.availableStock), true),
       escapeCsvCell(formatNum(row.overseasInTransit), true),
@@ -151,6 +162,7 @@ export function buildHistoryBaseCsv(response: HistoryBaseSalesResponse): string 
     ];
 
     if (hasCompare) {
+      const presence = PRESENCE_LABELS[row.presenceStatus];
       baseCols.push(
         escapeCsvCell(compareDate),
         escapeCsvCell(formatNum(row.compareAvailableStock), true),
@@ -163,7 +175,7 @@ export function buildHistoryBaseCsv(response: HistoryBaseSalesResponse): string 
         escapeCsvCell(formatNum(row.deltaSales7d), true),
         escapeCsvCell(formatNum(row.compareSales30d), true),
         escapeCsvCell(formatNum(row.deltaSales30d), true),
-        escapeCsvCell(PRESENCE_LABELS[row.presenceStatus]),
+        escapeCsvCell(locale === 'en' ? presence.en : presence.zh),
       );
     }
     lines.push(baseCols.join(','));
@@ -173,14 +185,20 @@ export function buildHistoryBaseCsv(response: HistoryBaseSalesResponse): string 
 }
 
 /** 触发浏览器下载历史基础库销 CSV 文件。 */
-export function downloadHistoryBaseCsv(response: HistoryBaseSalesResponse): void {
-  const csv = buildHistoryBaseCsv(response);
+export function downloadHistoryBaseCsv(
+  response: HistoryBaseSalesResponse,
+  locale: AppLocale = getActiveLocale(),
+): void {
+  const csv = buildHistoryBaseCsv(response, locale);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   const comparePart = response.compareSnapshot ? `-vs-${response.compareSnapshot.snapshotDate}` : '';
   anchor.href = url;
-  anchor.download = `历史基础库销-${response.scope}-${response.snapshot.snapshotDate}${comparePart}.csv`;
+  anchor.download =
+    locale === 'en'
+      ? `Historical-Base-Stock-Sales-${response.scope}-${response.snapshot.snapshotDate}${comparePart}.csv`
+      : `历史基础库销-${response.scope}-${response.snapshot.snapshotDate}${comparePart}.csv`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

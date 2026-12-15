@@ -1,8 +1,11 @@
 import React, { memo } from 'react';
+import { useLocale } from '@/i18n';
 import {
   type ColorStatus,
   COLOR_STATUSES,
   COLOR_STATUS_CONFIGS,
+  getColorStatusDesc,
+  getColorStatusLabel,
 } from './style-position-service';
 
 export interface ColorStatusSelectorProps {
@@ -25,17 +28,21 @@ export const ColorStatusSelector: React.FC<ColorStatusSelectorProps> = memo(
     mini = false,
     className = '',
   }) => {
+    const { locale, t, tf } = useLocale();
     return (
       <div
         className={`inline-flex items-center rounded-md p-0.5 bg-muted/60 border border-border/70 select-none shrink-0 ${
           isDraft ? 'ring-1 ring-amber-400/50 border-amber-400 bg-amber-500/5' : ''
         } ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}
         role="group"
-        aria-label="产品在售状态"
+        aria-label={t('产品在售状态', 'Color selling status')}
       >
         {COLOR_STATUSES.map((status) => {
           const isSelected = value === status;
           const config = COLOR_STATUS_CONFIGS[status];
+          const statusLabel = getColorStatusLabel(status, mini, locale);
+          const statusFullLabel = getColorStatusLabel(status, false, locale);
+          const statusDesc = getColorStatusDesc(status, locale);
 
           let activeStyle = '';
           if (isSelected) {
@@ -62,8 +69,12 @@ export const ColorStatusSelector: React.FC<ColorStatusSelectorProps> = memo(
               onClick={() => onChange(status)}
               title={
                 isSelected && isDraft && originalValue
-                  ? `待提交草稿: 原【${originalValue}】 → 现【${value}】(${config.desc})`
-                  : `${config.label}: ${config.desc}`
+                  ? tf('待提交草稿: 原【{old}】 → 现【{next}】({desc})', 'Pending draft: {old} -> {next} ({desc})', {
+                      old: getColorStatusLabel(originalValue, false, locale),
+                      next: getColorStatusLabel(value, false, locale),
+                      desc: statusDesc,
+                    })
+                  : `${statusFullLabel}: ${statusDesc}`
               }
               className={`relative inline-flex items-center justify-center gap-1 rounded border transition-all duration-150 cursor-pointer outline-none ${
                 mini
@@ -76,7 +87,7 @@ export const ColorStatusSelector: React.FC<ColorStatusSelectorProps> = memo(
                   isSelected && isDraft ? 'animate-pulse' : ''
                 }`}
               />
-              <span className="truncate">{mini ? config.shortLabel : config.label}</span>
+              <span className="truncate">{statusLabel}</span>
             </button>
           );
         })}

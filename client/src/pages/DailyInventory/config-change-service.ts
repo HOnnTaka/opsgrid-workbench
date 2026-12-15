@@ -1,3 +1,4 @@
+import { getActiveLocale, tdStatic, translateCountryScope, tStatic, type AppLocale } from '@/i18n';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import type {
   InventoryConfigChange,
@@ -15,22 +16,22 @@ export const CONFIG_CHANGE_DOMAIN_LABELS: Record<
   InventoryConfigChangeDomain,
   string
 > = {
-  target: '目标维护',
-  'style-location': '定位维护',
-  allocation: '比例维护',
-  'size-curve': '尺码曲线维护',
+  get target() { return tStatic('目标维护', 'Target Maintenance'); },
+  get 'style-location'() { return tStatic('定位维护', 'Positioning Maintenance'); },
+  get allocation() { return tStatic('比例维护', 'Allocation Maintenance'); },
+  get 'size-curve'() { return tStatic('尺码曲线维护', 'Size Curve Maintenance'); },
 };
 
 export const CONFIG_CHANGE_STATUS_LABELS: Record<
   InventoryConfigChangeSummary['status'],
   string
 > = {
-  collecting: '收集中',
-  pending: '待审批',
-  applied: '已生效',
-  rejected: '已驳回',
-  withdrawn: '已撤回',
-  failed: '应用失败',
+  get collecting() { return tStatic('收集中', 'Collecting'); },
+  get pending() { return tStatic('待审批', 'Pending Approval'); },
+  get applied() { return tStatic('已生效', 'Applied'); },
+  get rejected() { return tStatic('已驳回', 'Rejected'); },
+  get withdrawn() { return tStatic('已撤回', 'Withdrawn'); },
+  get failed() { return tStatic('应用失败', 'Apply Failed'); },
 };
 
 export type ConfigChangeDiffLine = {
@@ -82,8 +83,14 @@ function text(value: unknown): string {
   return String(value);
 }
 
-export function formatConfigChangeRatio(value: unknown, precision = 2): string {
-  if (value === null || value === undefined || value === '') return '自动动销兜底';
+export function formatConfigChangeRatio(
+  value: unknown,
+  precision = 2,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  if (value === null || value === undefined || value === '') {
+    return tStatic('自动动销兜底', 'Auto Sales Fallback', locale);
+  }
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return text(value);
   return `${(numeric * 100).toFixed(precision).replace(/(\.\d{2}\d*?)0+$/, '$1')}%`;
@@ -95,6 +102,7 @@ export function formatConfigChangeRatio(value: unknown, precision = 2): string {
 export function describeConfigChangeNode(
   domain: InventoryConfigChangeDomain,
   node: InventoryConfigChangeNode,
+  locale: AppLocale = getActiveLocale(),
 ): ConfigChangeNodeView {
   if (domain === 'target') {
     const item = node as {
@@ -105,12 +113,13 @@ export function describeConfigChangeNode(
       oldTargetSales?: number | null;
     };
     const key = `${item.spu || ''}|${item.country || ''}|${item.month || ''}`;
+    const countryLabel = item.country ? translateCountryScope(item.country, locale) : text(item.country);
     return {
       key,
-      title: `${text(item.spu)} · ${text(item.country)} · ${text(item.month)}`,
+      title: `${text(item.spu)} · ${countryLabel} · ${text(item.month)}`,
       lines: [
         {
-          label: '月度目标销量',
+          label: tStatic('月度目标销量', 'Monthly Target Sales', locale),
           before: text(item.oldTargetSales),
           after: text(item.targetSales),
         },
@@ -135,34 +144,52 @@ export function describeConfigChangeNode(
       if (source[field] !== undefined) return source[field];
       return source[`${field}Sku`] ?? source[`${field}Spu`];
     };
+    const formatPosition = (val: unknown) => {
+      const raw = text(val);
+      return raw === '—' ? raw : tdStatic(raw, locale);
+    };
     const lines: ConfigChangeDiffLine[] = COUNTRY_COLUMNS.flatMap(
       ([field, label]) => {
         const after = pickPos(item, field);
         if (after === undefined) return [];
         const before = pickPos(oldPositions, field);
         if (text(before) === text(after)) return [];
-        return [{ label, before: text(before), after: text(after) }];
+        return [{
+          label: translateCountryScope(label, locale),
+          before: formatPosition(before),
+          after: formatPosition(after),
+        }];
       },
     );
-    const suffix = item.sku || item.color || '';
+    const suffix = item.sku || (item.color ? tdStatic(item.color, locale) : '');
     return {
       key: `${item.spu || ''}|${item.color || ''}|${item.sku || ''}`,
       title: suffix ? `${text(item.spu)} / ${suffix}` : text(item.spu),
       lines: lines.length
         ? lines
         : COUNTRY_COLUMNS.map(([field, label]) => ({
-            label,
-            before: text(pickPos(oldPositions, field)),
-            after: text(pickPos(item, field)),
+            label: translateCountryScope(label, locale),
+            before: formatPosition(pickPos(oldPositions, field)),
+            after: formatPosition(pickPos(item, field)),
           })),
     };
   }
 
   if (domain === 'allocation' && 'confirmedRatio' in node) {
+    const countryLabel = node.country ? translateCountryScope(String(node.country), locale) : text(node.country);
+    const colorLabel = node.color ? tdStatic(String(node.color), locale) : text(node.color);
     return {
       key: JSON.stringify([node.country, node.spu, node.color]),
-      title: `${node.spu} / ${node.color} · ${node.country}`,
-      lines: [{ label: '款色确认比例', before: node.oldConfirmedRatio == null ? '未确认' : formatConfigChangeRatio(node.oldConfirmedRatio, 4), after: node.confirmedRatio == null ? '未确认' : formatConfigChangeRatio(node.confirmedRatio, 4) }],
+      title: `${node.spu} / ${colorLabel} · ${countryLabel}`,
+      lines: [{
+        label: tStatic('款色确认比例', 'Confirmed Color Ratio', locale),
+        before: node.oldConfirmedRatio == null
+          ? tStatic('未确认', 'Unconfirmed', locale)
+          : formatConfigChangeRatio(node.oldConfirmedRatio, 4, locale),
+        after: node.confirmedRatio == null
+          ? tStatic('未确认', 'Unconfirmed', locale)
+          : formatConfigChangeRatio(node.confirmedRatio, 4, locale),
+      }],
     };
   }
 
@@ -173,15 +200,16 @@ export function describeConfigChangeNode(
     ratio?: number | null;
     oldRatio?: number | null;
   };
+  const countryLabel = item.country ? translateCountryScope(item.country, locale) : text(item.country);
   return {
     key: `${item.skuCode || ''}|${item.country || ''}`,
-    title: `${text(item.skuCode)} · ${text(item.country)}`,
+    title: `${text(item.skuCode)} · ${countryLabel}`,
     historical: domain === 'allocation' && Boolean(item.skuCode),
     lines: [
       {
-        label: '人工覆盖比例',
-        before: formatConfigChangeRatio(item.oldRatio),
-        after: formatConfigChangeRatio(item.ratio),
+        label: tStatic('人工覆盖比例', 'Manual Override Ratio', locale),
+        before: formatConfigChangeRatio(item.oldRatio, 2, locale),
+        after: formatConfigChangeRatio(item.ratio, 2, locale),
       },
     ],
   };
@@ -220,7 +248,7 @@ export async function submitInventoryConfigChange(
     { ...input, updates: firstChunk, staged: true } as SubmitInventoryConfigChangeInput,
   );
   if (created.data.mode !== 'collecting') {
-    throw new Error('当前角色为直接生效，未按分片提交，请减少单次变更条目数后重试。');
+    throw new Error(tStatic('当前角色为直接生效，未按分片提交，请减少单次变更条目数后重试。', 'Your role applies changes directly without chunked staging. Please reduce the number of items per submission and retry.'));
   }
 
   let change = created.data.change;
@@ -246,7 +274,7 @@ export async function fetchInventoryConfigChanges(
     '/api/inventory-config-changes',
     { params: { domain, limit } },
   );
-  if (!Array.isArray(response.data)) throw new Error('服务端变更记录响应格式无效');
+  if (!Array.isArray(response.data)) throw new Error(tStatic('服务端变更记录响应格式无效', 'Invalid change log response format from server'));
   return response.data;
 }
 

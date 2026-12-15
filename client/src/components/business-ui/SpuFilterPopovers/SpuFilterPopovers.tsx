@@ -20,6 +20,7 @@ import {
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import { useLocale } from '@/i18n';
 import {
   type GenderFilterPopoverProps,
   type LeafCategoryFilterPopoverProps,
@@ -53,6 +54,7 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const { locale, t, tf, td } = useLocale();
 
   const activeGenders = useMemo(() => {
     if (selectedGenders && selectedGenders.length > 0) {
@@ -65,11 +67,13 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
   }, [selectedGenders, selectedGender]);
 
   const triggerValue = useMemo(() => {
-    if (activeGenders.length === 0) return '全部';
-    if (activeGenders.length === 1) return activeGenders[0];
-    if (activeGenders.length === 2) return activeGenders.join('、');
-    return `已选 (${activeGenders.length})`;
-  }, [activeGenders]);
+    if (activeGenders.length === 0) return t('全部', 'All');
+    if (activeGenders.length === 1) return td(activeGenders[0]);
+    if (activeGenders.length === 2) {
+      return activeGenders.map((g) => td(g)).join(locale === 'en' ? ', ' : '、');
+    }
+    return tf('已选 ({count})', 'Selected ({count})', { count: activeGenders.length });
+  }, [activeGenders, locale, t, td, tf]);
 
   const allOption = genderStats.find((g) => g.gender === 'all') || genderStats[0];
   const singleOption = activeGenders.length === 1 ? genderStats.find((g) => g.gender === activeGenders[0]) : null;
@@ -89,9 +93,9 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
         <button
           type="button"
           className={`spu-popover-trigger ${activeGenders.length > 0 ? 'active' : ''} ${className}`}
-          aria-label="性别筛选"
+          aria-label={t('性别筛选', 'Gender filter')}
         >
-          <span className="trigger-label">性别:</span>
+          <span className="trigger-label">{t('性别:', 'Gender:')}</span>
           <span className="trigger-value">{triggerValue}</span>
           {triggerCount !== null && triggerCount !== undefined && (
             <span className="trigger-count font-mono">({triggerCount})</span>
@@ -104,7 +108,7 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content gender-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">性别分类</span>
+          <span className="popover-title">{t('性别分类', 'Gender Category')}</span>
           {activeGenders.length > 0 && (
             <button
               type="button"
@@ -114,7 +118,7 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
                 onSelect?.('all');
               }}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -142,7 +146,7 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
                 >
                   <div className="status-item-left">
                     <span className="status-indicator-dot" />
-                    <span className="status-item-label">{item.label}</span>
+                    <span className="status-item-label">{td(item.label)}</span>
                   </div>
                   <span className="status-item-badge font-mono">{item.count}</span>
                 </div>
@@ -170,7 +174,7 @@ export const GenderFilterPopover = memo<GenderFilterPopoverProps>(function Gende
                     tabIndex={-1}
                   />
                   <span className="status-indicator-dot" />
-                  <span className="status-item-label">{item.label}</span>
+                  <span className="status-item-label">{td(item.label)}</span>
                 </div>
                 <span className="status-item-badge font-mono">{item.count}</span>
               </div>
@@ -195,6 +199,9 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
   searchPlaceholder = '搜索末尾品类...',
   className = '',
 }) {
+  const { t, tf, td } = useLocale();
+  const resolvedTitle = td(title);
+  const resolvedSearchPlaceholder = td(searchPlaceholder);
   const [search, setSearch] = useState('');
 
   const filteredList = useMemo(() => {
@@ -225,13 +232,13 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
 
   const triggerLabel = useMemo(() => {
     if (selectedCategories.length === 0) {
-      return '全部';
+      return t('全部', 'All');
     }
     if (selectedCategories.length === 1) {
-      return selectedCategories[0];
+      return td(selectedCategories[0]);
     }
-    return `已选 (${selectedCategories.length})`;
-  }, [selectedCategories]);
+    return tf('已选 ({count})', 'Selected ({count})', { count: selectedCategories.length });
+  }, [selectedCategories, t, td, tf]);
 
   return (
     <Popover>
@@ -239,9 +246,9 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
         <button
           type="button"
           className={`spu-popover-trigger ${selectedCategories.length > 0 ? 'active' : ''} ${className}`}
-          aria-label="品类筛选"
+          aria-label={t('品类筛选', 'Category filter')}
         >
-          <span className="trigger-label">品类:</span>
+          <span className="trigger-label">{t('品类:', 'Category:')}</span>
           <span className="trigger-value">{triggerLabel}</span>
           {selectedCategories.length === 0 && (
             <span className="trigger-count font-mono">({totalCount})</span>
@@ -255,7 +262,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
       <PopoverContent align="start" className="spu-filter-popover-content category-popover-content">
         <div className="spu-popover-header">
           <span className="popover-title">
-            {title} ({selectedCategories.length}/{categoryStats.length})
+            {resolvedTitle} ({selectedCategories.length}/{categoryStats.length})
           </span>
           <div className="popover-header-actions">
             <button
@@ -263,7 +270,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
               className="popover-action-btn"
               onClick={handleSelectAll}
             >
-              {allSelected ? '取消全选' : '全选'}
+              {allSelected ? t('取消全选', 'Deselect All') : t('全选', 'Select All')}
             </button>
             {selectedCategories.length > 0 && !allSelected && (
               <button
@@ -271,7 +278,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
                 className="popover-reset-link"
                 onClick={() => onChange([])}
               >
-                清空
+                {t('清空', 'Clear')}
               </button>
             )}
           </div>
@@ -282,7 +289,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
           <Search size={12} className="search-icon" />
           <input
             type="text"
-            placeholder={searchPlaceholder}
+            placeholder={resolvedSearchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -295,8 +302,8 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
                 e.stopPropagation();
               }}
               onClick={() => setSearch('')}
-              aria-label="清空搜索"
-              title="清空搜索"
+              aria-label={t('清空搜索', 'Clear search')}
+              title={t('清空搜索', 'Clear search')}
             >
               <X size={11} />
             </button>
@@ -306,7 +313,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
         {/* 列表 */}
         <div className="spu-checkbox-scroll-list">
           {filteredList.length === 0 ? (
-            <div className="spu-popover-empty">无匹配品类</div>
+            <div className="spu-popover-empty">{t('无匹配品类', 'No matching categories')}</div>
           ) : (
             filteredList.map((item) => {
               const isChecked = selectedCategories.includes(item.category);
@@ -320,7 +327,7 @@ export const LeafCategoryFilterPopover = memo<LeafCategoryFilterPopoverProps>(fu
                     checked={isChecked}
                     onCheckedChange={() => toggleCategory(item.category)}
                   />
-                  <span className="checkbox-item-label">{item.category}</span>
+                  <span className="checkbox-item-label">{td(item.category)}</span>
                   <span className="checkbox-item-count font-mono">{item.count}</span>
                 </div>
               );
@@ -343,6 +350,8 @@ export const PmcFilterPopover = memo<PmcFilterPopoverProps>(function PmcFilterPo
   title = '工艺 (冷粘/注塑)',
   className = '',
 }) {
+  const { t, tf, td } = useLocale();
+  const resolvedTitle = td(title);
   const togglePmc = (type: string) => {
     if (selectedPmcCategories.includes(type)) {
       onPmcChange(selectedPmcCategories.filter((t) => t !== type));
@@ -352,10 +361,10 @@ export const PmcFilterPopover = memo<PmcFilterPopoverProps>(function PmcFilterPo
   };
 
   const triggerLabel = useMemo(() => {
-    if (selectedPmcCategories.length === 0) return '全部';
-    if (selectedPmcCategories.length === 1) return selectedPmcCategories[0];
-    return `已选 (${selectedPmcCategories.length})`;
-  }, [selectedPmcCategories]);
+    if (selectedPmcCategories.length === 0) return t('全部', 'All');
+    if (selectedPmcCategories.length === 1) return td(selectedPmcCategories[0]);
+    return tf('已选 ({count})', 'Selected ({count})', { count: selectedPmcCategories.length });
+  }, [selectedPmcCategories, t, td, tf]);
 
   return (
     <Popover>
@@ -363,10 +372,10 @@ export const PmcFilterPopover = memo<PmcFilterPopoverProps>(function PmcFilterPo
         <button
           type="button"
           className={`spu-popover-trigger ${selectedPmcCategories.length > 0 ? 'active' : ''} ${className}`}
-          aria-label="工艺筛选"
+          aria-label={t('工艺筛选', 'Process filter')}
         >
           <SlidersHorizontal size={12} className="trigger-icon" />
-          <span className="trigger-label">工艺:</span>
+          <span className="trigger-label">{t('工艺:', 'Process:')}</span>
           <span className="trigger-value">{triggerLabel}</span>
           {selectedPmcCategories.length > 1 && (
             <span className="trigger-badge font-mono">{selectedPmcCategories.length}</span>
@@ -376,14 +385,14 @@ export const PmcFilterPopover = memo<PmcFilterPopoverProps>(function PmcFilterPo
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content more-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">{title}</span>
+          <span className="popover-title">{resolvedTitle}</span>
           {selectedPmcCategories.length > 0 && (
             <button
               type="button"
               className="popover-reset-link"
               onClick={() => onPmcChange([])}
             >
-              清空
+              {t('清空', 'Clear')}
             </button>
           )}
         </div>
@@ -397,7 +406,7 @@ export const PmcFilterPopover = memo<PmcFilterPopoverProps>(function PmcFilterPo
                 className={`pmc-chip ${isChecked ? 'active' : ''}`}
                 onClick={() => togglePmc(type)}
               >
-                {type}
+                {td(type)}
               </button>
             );
           })}
@@ -418,6 +427,7 @@ export const YearFilterPopover = memo<YearFilterPopoverProps>(function YearFilte
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const { locale, t } = useLocale();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -425,17 +435,17 @@ export const YearFilterPopover = memo<YearFilterPopoverProps>(function YearFilte
         <button
           type="button"
           className={`spu-popover-trigger ${className}`}
-          aria-label="年份规划切换"
+          aria-label={t('年份规划切换', 'Switch planning year')}
         >
           <Calendar size={12} className="trigger-icon" />
-          <span className="trigger-label">年份:</span>
-          <span className="trigger-value font-mono">{selectedYear}年</span>
+          <span className="trigger-label">{t('年份:', 'Year:')}</span>
+          <span className="trigger-value font-mono">{locale === 'en' ? selectedYear : `${selectedYear}年`}</span>
           <ChevronDown size={12} className="trigger-chevron" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content gender-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">目标规划年份</span>
+          <span className="popover-title">{t('目标规划年份', 'Target Planning Year')}</span>
         </div>
         <div className="spu-status-option-list">
           {availableYears.map((y) => {
@@ -453,7 +463,8 @@ export const YearFilterPopover = memo<YearFilterPopoverProps>(function YearFilte
                 <div className="status-item-left">
                   <span className="status-indicator-dot" />
                   <span className="status-item-label font-mono">
-                    {y} 年{y === 2026 ? ' (当前当期)' : ''}
+                    {locale === 'en' ? y : `${y} 年`}
+                    {y === 2026 ? t(' (当前当期)', ' (Current)') : ''}
                   </span>
                 </div>
               </button>
@@ -477,11 +488,12 @@ export const TargetStatusFilterPopover = memo<TargetStatusFilterPopoverProps>(fu
 }) {
   const [open, setOpen] = useState(false);
 
+  const { t, td } = useLocale();
   const options = [
-    { key: 'all', label: '全部款式', shortLabel: '全部' },
-    { key: 'has_target', label: '仅看已配目标款', shortLabel: '已配目标' },
-    { key: 'no_target', label: '仅看未配目标款', shortLabel: '未配目标' },
-    { key: 'has_draft', label: '仅看待保存草稿', shortLabel: '待保存' },
+    { key: 'all', label: t('全部款式', 'All Styles'), shortLabel: t('全部', 'All') },
+    { key: 'has_target', label: t('仅看已配目标款', 'Configured Only'), shortLabel: t('已配目标', 'Configured') },
+    { key: 'no_target', label: t('仅看未配目标款', 'Unconfigured Only'), shortLabel: t('未配目标', 'Unconfigured') },
+    { key: 'has_draft', label: t('仅看待保存草稿', 'Drafts Only'), shortLabel: t('待保存', 'Drafts') },
   ];
 
   const current = options.find((o) => o.key === selectedStatus) || options[0];
@@ -492,17 +504,17 @@ export const TargetStatusFilterPopover = memo<TargetStatusFilterPopoverProps>(fu
         <button
           type="button"
           className={`spu-popover-trigger ${selectedStatus !== 'all' ? 'active' : ''} ${className}`}
-          aria-label="目标配置状态筛选"
+          aria-label={t('目标配置状态筛选', 'Target configuration status filter')}
         >
           <Filter size={12} className="trigger-icon" />
-          <span className="trigger-label">状态:</span>
+          <span className="trigger-label">{t('状态:', 'Status:')}</span>
           <span className="trigger-value">{current.shortLabel}</span>
           <ChevronDown size={12} className="trigger-chevron" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content status-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">目标配置状态</span>
+          <span className="popover-title">{t('目标配置状态', 'Target Configuration Status')}</span>
           {selectedStatus !== 'all' && (
             <button
               type="button"
@@ -512,7 +524,7 @@ export const TargetStatusFilterPopover = memo<TargetStatusFilterPopoverProps>(fu
                 setOpen(false);
               }}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -538,7 +550,7 @@ export const TargetStatusFilterPopover = memo<TargetStatusFilterPopoverProps>(fu
               >
                 <div className="status-item-left">
                   <span className="status-indicator-dot" />
-                  <span className="status-item-label">{opt.label}</span>
+                  <span className="status-item-label">{td(opt.label)}</span>
                 </div>
                 {count !== undefined && (
                   <span className="status-item-badge font-mono">{count}</span>
@@ -572,6 +584,9 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
   onSetDefaultKey,
 }) {
   const [open, setOpen] = useState(false);
+  const { t, tf, td } = useLocale();
+  const resolvedLabel = td(label);
+  const resolvedTitle = td(title);
   const current = options.find((o) => o.key === value) || options[0];
   const isComposite = Boolean(sortOrder && onSortOrderChange);
   const isDesc = sortOrder === 'desc';
@@ -622,7 +637,7 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
         <div
           className={`spu-popover-trigger spu-sort-trigger-composite ${open ? 'active' : ''} ${className}`}
           role="group"
-          aria-label="排序规则与升降序切换"
+          aria-label={t('排序规则与升降序切换', 'Sort field and direction toggle')}
           style={{ padding: 0, gap: 0 }}
         >
           <button
@@ -632,24 +647,32 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
               e.stopPropagation();
               onSortOrderChange?.(isDesc ? 'asc' : 'desc');
             }}
-            title={`当前为${isDesc ? '降序' : '升序'}，点击切换为${isDesc ? '升序' : '降序'}`}
-            aria-label={`切换排序方向，当前为${isDesc ? '降序' : '升序'}`}
+            title={
+              isDesc
+                ? t('当前为降序，点击切换为升序', 'Currently descending, click to switch to ascending')
+                : t('当前为升序，点击切换为降序', 'Currently ascending, click to switch to descending')
+            }
+            aria-label={
+              isDesc
+                ? t('切换排序方向，当前为降序', 'Toggle sort direction, currently descending')
+                : t('切换排序方向，当前为升序', 'Toggle sort direction, currently ascending')
+            }
           >
             {isDesc ? (
               <ArrowDown size={12} className="sort-order-icon" />
             ) : (
               <ArrowUp size={12} className="sort-order-icon" />
             )}
-            <span className="sort-order-text">{isDesc ? '降序' : '升序'}</span>
+            <span className="sort-order-text">{isDesc ? t('降序', 'Desc') : t('升序', 'Asc')}</span>
           </button>
           <span className="spu-sort-divider" aria-hidden="true" />
           <PopoverTrigger asChild>
             <button
               type="button"
               className="spu-sort-field-btn"
-              aria-label="选择排序字段"
+              aria-label={t('选择排序字段', 'Select sort field')}
             >
-              <span className="trigger-value">{current?.shortLabel || current?.label}</span>
+              <span className="trigger-value">{td(current?.shortLabel || current?.label || '')}</span>
               <ChevronDown size={12} className="trigger-chevron" />
             </button>
           </PopoverTrigger>
@@ -659,11 +682,11 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
           <button
             type="button"
             className={`spu-popover-trigger ${className}`}
-            aria-label="排序规则切换"
+            aria-label={t('排序规则切换', 'Switch sort rule')}
           >
             <ArrowUpDown size={12} className="trigger-icon opacity-75" />
-            <span className="trigger-label">{label}</span>
-            <span className="trigger-value">{current?.shortLabel || current?.label}</span>
+            <span className="trigger-label">{resolvedLabel}</span>
+            <span className="trigger-value">{td(current?.shortLabel || current?.label || '')}</span>
             <ChevronDown size={12} className="trigger-chevron" />
           </button>
         </PopoverTrigger>
@@ -673,7 +696,7 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
         className={`spu-filter-popover-content status-popover-content ${canSetDefault ? 'sort-popover-with-default' : ''}`}
       >
         <div className="spu-popover-header">
-          <span className="popover-title">{title}</span>
+          <span className="popover-title">{resolvedTitle}</span>
         </div>
         <div className="spu-status-option-list">
           {options.map((opt) => {
@@ -699,22 +722,24 @@ export const SortFilterPopover = memo<SortFilterPopoverProps>(function SortFilte
               >
                 <div className="status-item-left">
                   <span className="status-indicator-dot" />
-                  <span className="status-item-label">{opt.label}</span>
+                  <span className="status-item-label">{td(opt.label)}</span>
                 </div>
                 {canSetDefault && (
                   <div className="status-item-right" onClick={(e) => e.stopPropagation()}>
                     {isDefault ? (
-                      <span className="spu-sort-default-badge" title="当前默认排序规则">
-                        默认
+                      <span className="spu-sort-default-badge" title={t('当前默认排序规则', 'Current default sort rule')}>
+                        {t('默认', 'Default')}
                       </span>
                     ) : (
                       <button
                         type="button"
                         className="spu-sort-set-default-btn"
-                        title={`将“${opt.label}”设为默认排序`}
+                        title={tf('将“{label}”设为默认排序', 'Set "{label}" as default sort', {
+                          label: td(opt.label),
+                        })}
                         onClick={(e) => handleSetDefault(opt.key, e)}
                       >
-                        设为默认
+                        {t('设为默认', 'Set Default')}
                       </button>
                     )}
                   </div>
@@ -749,6 +774,7 @@ export const PositionFilterPopover = memo<PositionFilterPopoverProps>(function P
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const { locale, t, tf, td } = useLocale();
 
   const activePositions = useMemo(() => {
     if (selectedPositions && selectedPositions.length > 0) {
@@ -765,17 +791,18 @@ export const PositionFilterPopover = memo<PositionFilterPopoverProps>(function P
 
   const triggerLabel = useMemo(() => {
     if (activePositions.length === 0) {
-      return (options.find((o) => o.key === 'all') || options[0])?.label || '全部定位';
+      const allLbl = (options.find((o) => o.key === 'all') || options[0])?.label || '全部定位';
+      return td(allLbl);
     }
     if (activePositions.length === 1) {
       const found = options.find((o) => o.key === activePositions[0]);
-      return found ? found.label : activePositions[0];
+      return found ? td(found.label) : td(activePositions[0]);
     }
     if (activePositions.length === 2) {
-      return activePositions.join('、');
+      return activePositions.map((p) => td(p)).join(locale === 'en' ? ', ' : '、');
     }
-    return `已选 (${activePositions.length})`;
-  }, [activePositions, options]);
+    return tf('已选 ({count})', 'Selected ({count})', { count: activePositions.length });
+  }, [activePositions, locale, options, td, tf]);
 
   const resetPositions = () => {
     onPositionsChange?.([]);
@@ -800,10 +827,10 @@ export const PositionFilterPopover = memo<PositionFilterPopoverProps>(function P
         <button
           type="button"
           className={`spu-popover-trigger ${activePositions.length > 0 ? 'active' : ''} ${className}`}
-          aria-label="款式定位筛选"
+          aria-label={t('款式定位筛选', 'Style tier filter')}
         >
           <Target size={12} className="trigger-icon opacity-75" />
-          <span className="trigger-label">定位:</span>
+          <span className="trigger-label">{t('定位:', 'Tier:')}</span>
           <span className="trigger-value">{triggerLabel}</span>
           {activePositions.length > 1 && (
             <span className="trigger-badge font-mono">{activePositions.length}</span>
@@ -813,14 +840,14 @@ export const PositionFilterPopover = memo<PositionFilterPopoverProps>(function P
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content status-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">款式定位等级（可多选）</span>
+          <span className="popover-title">{t('款式定位等级（可多选）', 'Style Tier (Multi-select)')}</span>
           {activePositions.length > 0 && (
             <button
               type="button"
               className="popover-reset-link"
               onClick={resetPositions}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -847,7 +874,7 @@ export const PositionFilterPopover = memo<PositionFilterPopoverProps>(function P
                       {isSelected && <Check size={10} strokeWidth={3} />}
                     </span>
                   )}
-                  <span className="status-item-label">{opt.label}</span>
+                  <span className="status-item-label">{td(opt.label)}</span>
                 </div>
                 {opt.count !== undefined && (
                   <span className="status-item-badge font-mono">{opt.count}</span>
@@ -887,6 +914,7 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
   onInTransitChange,
   className = '',
 }) {
+  const { t, td } = useLocale();
   const activeCount =
     (selectedPmcCategories.length > 0 ? 1 : 0) +
     (selectedPositions.length > 0 ? 1 : 0) +
@@ -927,10 +955,10 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
         <button
           type="button"
           className={`spu-popover-trigger ${activeCount > 0 ? 'active' : ''} ${className}`}
-          aria-label="更多筛选"
+          aria-label={t('更多筛选', 'More filters')}
         >
           <Filter size={12} className="trigger-icon" />
-          <span className="trigger-label">更多筛选</span>
+          <span className="trigger-label">{t('更多筛选', 'More Filters')}</span>
           {activeCount > 0 && (
             <span className="trigger-badge font-mono">{activeCount}</span>
           )}
@@ -939,14 +967,14 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content more-popover-content" style={{ width: 310 }}>
         <div className="spu-popover-header">
-          <span className="popover-title">更多筛选条件</span>
+          <span className="popover-title">{t('更多筛选条件', 'More Filter Conditions')}</span>
           {activeCount > 0 && (
             <button
               type="button"
               className="popover-reset-link"
               onClick={onResetMore}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -956,14 +984,14 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
           {positionOptions.length > 0 && (
             <div className="more-filter-section">
               <div className="section-header">
-                <span className="section-title">款式定位</span>
+                <span className="section-title">{t('款式定位', 'Style Tier')}</span>
                 {selectedPositions.length > 0 && (
                   <button
                     type="button"
                     className="section-clear-btn"
                     onClick={() => onPositionChange?.([])}
                   >
-                    清空
+                    {t('清空', 'Clear')}
                   </button>
                 )}
               </div>
@@ -977,7 +1005,7 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
                       className={`pmc-chip ${isChecked ? 'active' : ''}`}
                       onClick={() => togglePosition(pos)}
                     >
-                      {pos}
+                      {td(pos)}
                     </button>
                   );
                 })}
@@ -988,12 +1016,12 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
           {/* 建议下单判断 */}
           {onOrderJudgmentChange && (
             <div className="more-filter-section">
-              <span className="section-title">下单判断建议</span>
+              <span className="section-title">{t('下单判断建议', 'Order Recommendation')}</span>
               <div className="spu-pmc-chip-list">
                 {[
-                  { key: 'all', label: '全部' },
-                  { key: 'order', label: '建议下单款' },
-                  { key: 'observe', label: '观察款' },
+                  { key: 'all', label: t('全部', 'All') },
+                  { key: 'order', label: t('建议下单款', 'Order Suggested') },
+                  { key: 'observe', label: t('观察款', 'Watch') },
                 ].map((item) => (
                   <button
                     key={item.key}
@@ -1011,11 +1039,11 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
           {/* 在途状态 */}
           {onInTransitChange && (
             <div className="more-filter-section">
-              <span className="section-title">在途库存状态</span>
+              <span className="section-title">{t('在途库存状态', 'In-Transit Status')}</span>
               <div className="spu-pmc-chip-list">
                 {[
-                  { key: 'allocated', label: '有海外在途' },
-                  { key: 'production', label: '有生产在途' },
+                  { key: 'allocated', label: t('有海外在途', 'Has Overseas Transit') },
+                  { key: 'production', label: t('有生产在途', 'Has Production') },
                 ].map((item) => (
                   <button
                     key={item.key}
@@ -1034,14 +1062,14 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
           {pmcCategories.length > 0 && (
             <div className="more-filter-section">
               <div className="section-header">
-                <span className="section-title">工艺 (冷粘/注塑)</span>
+                <span className="section-title">{t('工艺 (冷粘/注塑)', 'Process (Cement/Molded)')}</span>
                 {selectedPmcCategories.length > 0 && (
                   <button
                     type="button"
                     className="section-clear-btn"
                     onClick={() => onPmcChange([])}
                   >
-                    清空
+                    {t('清空', 'Clear')}
                   </button>
                 )}
               </div>
@@ -1055,7 +1083,7 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
                       className={`pmc-chip ${isChecked ? 'active' : ''}`}
                       onClick={() => togglePmc(type)}
                     >
-                      {type}
+                      {td(type)}
                     </button>
                   );
                 })}
@@ -1065,12 +1093,12 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
 
           {/* 近30天销量范围 */}
           <div className="more-filter-section">
-            <span className="section-title">近30天销量范围</span>
+            <span className="section-title">{t('近30天销量范围', '30D Sales Range')}</span>
             <div className="range-input-row">
               <div className="range-input-group">
                 <input
                   type="number"
-                  placeholder="最小"
+                  placeholder={t('最小', 'Min')}
                   value={sales30dMin}
                   onChange={(e) => setSales30dMin(e.target.value)}
                 />
@@ -1079,7 +1107,7 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
               <div className="range-input-group">
                 <input
                   type="number"
-                  placeholder="最大"
+                  placeholder={t('最大', 'Max')}
                   value={sales30dMax}
                   onChange={(e) => setSales30dMax(e.target.value)}
                 />
@@ -1089,12 +1117,12 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
 
           {/* 本地库存范围 */}
           <div className="more-filter-section">
-            <span className="section-title">本地库存范围</span>
+            <span className="section-title">{t('本地库存范围', 'Available Stock Range')}</span>
             <div className="range-input-row">
               <div className="range-input-group">
                 <input
                   type="number"
-                  placeholder="最小"
+                  placeholder={t('最小', 'Min')}
                   value={availableMin}
                   onChange={(e) => setAvailableMin(e.target.value)}
                 />
@@ -1103,7 +1131,7 @@ export const MoreFilterPopover = memo<MoreFilterPopoverProps>(function MoreFilte
               <div className="range-input-group">
                 <input
                   type="number"
-                  placeholder="最大"
+                  placeholder={t('最大', 'Max')}
                   value={availableMax}
                   onChange={(e) => setAvailableMax(e.target.value)}
                 />
@@ -1130,6 +1158,7 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const { locale, t, tf, td } = useLocale();
 
   const activeStatuses = useMemo(() => {
     if (selectedStatuses && selectedStatuses.length > 0) {
@@ -1142,20 +1171,20 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
   }, [selectedStatuses, quickFilter]);
 
   const triggerValue = useMemo(() => {
-    if (activeStatuses.length === 0) return '全部';
+    if (activeStatuses.length === 0) return t('全部', 'All');
     if (activeStatuses.length === 1) {
       const opt = statusOptions.find((o) => o.key === activeStatuses[0]);
-      return opt?.shortLabel || activeStatuses[0];
+      return td(opt?.shortLabel || activeStatuses[0]);
     }
     if (activeStatuses.length === 2) {
       const names = activeStatuses.map((k) => {
         const opt = statusOptions.find((o) => o.key === k);
-        return opt?.shortLabel || k;
+        return td(opt?.shortLabel || k);
       });
-      return names.join('、');
+      return names.join(locale === 'en' ? ', ' : '、');
     }
-    return `已选 (${activeStatuses.length})`;
-  }, [activeStatuses, statusOptions]);
+    return tf('已选 ({count})', 'Selected ({count})', { count: activeStatuses.length });
+  }, [activeStatuses, locale, statusOptions, t, td, tf]);
 
   const allOption = statusOptions.find((o) => o.key === 'all') || statusOptions[0];
   const singleOption = activeStatuses.length === 1 ? statusOptions.find((o) => o.key === activeStatuses[0]) : null;
@@ -1175,9 +1204,9 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
         <button
           type="button"
           className={`spu-popover-trigger ${activeStatuses.length > 0 ? 'active' : ''} ${className}`}
-          aria-label="状态筛选"
+          aria-label={t('状态筛选', 'Status filter')}
         >
-          <span className="trigger-label">状态:</span>
+          <span className="trigger-label">{t('状态:', 'Status:')}</span>
           <span className="trigger-value">{triggerValue}</span>
           {triggerCount !== null && triggerCount !== undefined && (
             <span className="trigger-count font-mono">({triggerCount})</span>
@@ -1190,7 +1219,7 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
       </PopoverTrigger>
       <PopoverContent align="start" className="spu-filter-popover-content status-popover-content">
         <div className="spu-popover-header">
-          <span className="popover-title">库存与下单状态</span>
+          <span className="popover-title">{t('库存与下单状态', 'Inventory & Order Status')}</span>
           {activeStatuses.length > 0 && (
             <button
               type="button"
@@ -1200,7 +1229,7 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
                 onSelect?.('all');
               }}
             >
-              重置
+              {t('重置', 'Reset')}
             </button>
           )}
         </div>
@@ -1228,7 +1257,7 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
                 >
                   <div className="status-item-left">
                     <span className="status-indicator-dot" />
-                    <span className="status-item-label">{opt.label}</span>
+                    <span className="status-item-label">{td(opt.label)}</span>
                   </div>
                   {opt.count !== undefined && (
                     <span className="status-item-badge font-mono">{opt.count}</span>
@@ -1258,7 +1287,7 @@ export const StatusFilterPopover = memo<StatusFilterPopoverProps>(function Statu
                     tabIndex={-1}
                   />
                   <span className="status-indicator-dot" />
-                  <span className="status-item-label">{opt.label}</span>
+                  <span className="status-item-label">{td(opt.label)}</span>
                 </div>
                 {opt.count !== undefined && (
                   <span className="status-item-badge font-mono">{opt.count}</span>
@@ -1298,6 +1327,9 @@ export const CountryFilterPopover = memo<CountryFilterPopoverProps>(
     portalContainer,
   }) {
     const [open, setOpen] = useState(false);
+    const { t, td } = useLocale();
+    const resolvedLabel = label ? td(label) : label;
+    const resolvedTitle = td(title);
     const current = options.find((o) => o.key === value) || options[0];
 
     return (
@@ -1306,11 +1338,11 @@ export const CountryFilterPopover = memo<CountryFilterPopoverProps>(
           <button
             type="button"
             className={`spu-popover-trigger ${value !== allKey ? 'active' : ''} ${className}`}
-            aria-label={title}
+            aria-label={resolvedTitle}
           >
             {showIcon && <Globe2 size={12} className="trigger-icon opacity-80" />}
-            {label && <span className="trigger-label">{label}</span>}
-            <span className="trigger-value">{current?.label || value}</span>
+            {resolvedLabel && <span className="trigger-label">{resolvedLabel}</span>}
+            <span className="trigger-value">{td(current?.label || value)}</span>
             {current?.count !== undefined && (
               <span className="trigger-count font-mono">({current.count})</span>
             )}
@@ -1323,7 +1355,7 @@ export const CountryFilterPopover = memo<CountryFilterPopoverProps>(
           className="spu-filter-popover-content status-popover-content"
         >
           <div className="spu-popover-header">
-            <span className="popover-title">{title}</span>
+            <span className="popover-title">{resolvedTitle}</span>
             {value !== allKey && options.some((o) => o.key === allKey) && (
               <button
                 type="button"
@@ -1333,7 +1365,7 @@ export const CountryFilterPopover = memo<CountryFilterPopoverProps>(
                   setOpen(false);
                 }}
               >
-                重置
+                {t('重置', 'Reset')}
               </button>
             )}
           </div>
@@ -1352,7 +1384,7 @@ export const CountryFilterPopover = memo<CountryFilterPopoverProps>(
                 >
                   <div className="status-item-left">
                     <span className="status-indicator-dot" />
-                    <span className="status-item-label">{opt.label}</span>
+                    <span className="status-item-label">{td(opt.label)}</span>
                   </div>
                   {opt.count !== undefined && (
                     <span className="status-item-badge font-mono">{opt.count}</span>
@@ -1383,52 +1415,61 @@ export const AllocationStatusFilterPopover = memo<AllocationStatusFilterPopoverP
     className = '',
   }) {
     const [open, setOpen] = useState(false);
+    const { t, tf, td } = useLocale();
 
     const options = useMemo(
       () => [
         {
           key: 'all',
-          label: '全部状态',
-          shortLabel: '全部',
+          label: t('全部状态', 'All Statuses'),
+          shortLabel: t('全部', 'All'),
           count: totalSpuCount,
           badgeClass: '',
         },
         {
           key: 'divergent',
-          label: `仅30d偏离款${divergentCount !== undefined ? ` (${divergentCount})` : ''}`,
-          shortLabel: `30d偏离${divergentCount !== undefined && divergentCount > 0 ? ` (${divergentCount})` : ''}`,
+          label: tf('仅30d偏离款{suffix}', '30D Divergent Only{suffix}', {
+            suffix: divergentCount !== undefined ? ` (${divergentCount})` : '',
+          }),
+          shortLabel: tf('30d偏离{suffix}', '30D Divergent{suffix}', {
+            suffix: divergentCount !== undefined && divergentCount > 0 ? ` (${divergentCount})` : '',
+          }),
           count: divergentCount,
           badgeClass: divergentCount && divergentCount > 0 ? 'chip-alarm' : '',
         },
         {
           key: 'unbalanced',
-          label: `仅待配平款 (${unbalancedCount})`,
-          shortLabel: `仅待配平款${unbalancedCount > 0 ? ` (${unbalancedCount})` : ''}`,
+          label: tf('仅待配平款 ({count})', 'Unbalanced Only ({count})', { count: unbalancedCount }),
+          shortLabel: tf('仅待配平款{suffix}', 'Unbalanced{suffix}', {
+            suffix: unbalancedCount > 0 ? ` (${unbalancedCount})` : '',
+          }),
           count: unbalancedCount,
           badgeClass: unbalancedCount > 0 ? 'chip-alarm' : '',
         },
         {
           key: 'override',
-          label: '仅人工覆盖',
-          shortLabel: '人工覆盖',
+          label: t('仅人工覆盖', 'Manual Override Only'),
+          shortLabel: t('人工覆盖', 'Manual'),
           count: overrideCount,
           badgeClass: 'chip-warning',
         },
         {
           key: 'auto',
-          label: '仅系统动销推荐',
-          shortLabel: '系统推荐',
+          label: t('仅系统动销推荐', 'System Recommended Only'),
+          shortLabel: t('系统推荐', 'Auto'),
           badgeClass: 'chip-safe',
         },
         {
           key: 'hasDraft',
-          label: '仅有草稿',
-          shortLabel: `有草稿${draftCount !== undefined && draftCount > 0 ? ` (${draftCount})` : ''}`,
+          label: t('仅有草稿', 'Drafts Only'),
+          shortLabel: tf('有草稿{suffix}', 'Drafts{suffix}', {
+            suffix: draftCount !== undefined && draftCount > 0 ? ` (${draftCount})` : '',
+          }),
           count: draftCount,
           badgeClass: 'chip-below',
         },
       ],
-      [unbalancedCount, overrideCount, totalSpuCount, draftCount, divergentCount]
+      [unbalancedCount, overrideCount, totalSpuCount, draftCount, divergentCount, t, tf],
     );
 
     const current = options.find((o) => o.key === statusFilter) || options[0];
@@ -1439,17 +1480,17 @@ export const AllocationStatusFilterPopover = memo<AllocationStatusFilterPopoverP
           <button
             type="button"
             className={`spu-popover-trigger ${statusFilter !== 'all' ? 'active' : ''} ${className}`}
-            aria-label="分摊状态筛选"
+            aria-label={t('分摊状态筛选', 'Allocation status filter')}
           >
             <Filter size={12} className="trigger-icon opacity-80" />
-            <span className="trigger-label">状态:</span>
+            <span className="trigger-label">{t('状态:', 'Status:')}</span>
             <span className="trigger-value">{current.shortLabel}</span>
             <ChevronDown size={12} className="trigger-chevron" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="spu-filter-popover-content status-popover-content">
           <div className="spu-popover-header">
-            <span className="popover-title">分摊配置状态</span>
+            <span className="popover-title">{t('分摊配置状态', 'Allocation Status')}</span>
             {statusFilter !== 'all' && (
               <button
                 type="button"
@@ -1459,7 +1500,7 @@ export const AllocationStatusFilterPopover = memo<AllocationStatusFilterPopoverP
                   setOpen(false);
                 }}
               >
-                重置
+                {t('重置', 'Reset')}
               </button>
             )}
           </div>
@@ -1478,7 +1519,7 @@ export const AllocationStatusFilterPopover = memo<AllocationStatusFilterPopoverP
                 >
                   <div className="status-item-left">
                     <span className="status-indicator-dot" />
-                    <span className="status-item-label">{opt.label}</span>
+                    <span className="status-item-label">{td(opt.label)}</span>
                   </div>
                   {opt.count !== undefined && (
                     <span className="status-item-badge font-mono">{opt.count}</span>
@@ -1510,6 +1551,9 @@ export const SimpleSelectFilterPopover = memo<SimpleSelectFilterPopoverProps>(
     portalContainer,
   }) {
     const [open, setOpen] = useState(false);
+    const { t, td } = useLocale();
+    const resolvedLabel = label ? td(label) : label;
+    const resolvedTitle = td(title);
     const current = options.find((o) => o.key === value) || options[0];
 
     return (
@@ -1518,11 +1562,11 @@ export const SimpleSelectFilterPopover = memo<SimpleSelectFilterPopoverProps>(
           <button
             type="button"
             className={`spu-popover-trigger ${value !== allKey ? 'active' : ''} ${className}`}
-            aria-label={title}
+            aria-label={resolvedTitle}
           >
             {icon && <span className="trigger-icon opacity-80">{icon}</span>}
-            {label && <span className="trigger-label">{label}</span>}
-            <span className="trigger-value">{current?.shortLabel || current?.label || value}</span>
+            {resolvedLabel && <span className="trigger-label">{resolvedLabel}</span>}
+            <span className="trigger-value">{td(current?.shortLabel || current?.label || value)}</span>
             {current?.count !== undefined && (
               <span className="trigger-count font-mono">({current.count})</span>
             )}
@@ -1535,7 +1579,7 @@ export const SimpleSelectFilterPopover = memo<SimpleSelectFilterPopoverProps>(
           className="spu-filter-popover-content status-popover-content"
         >
           <div className="spu-popover-header">
-            <span className="popover-title">{title}</span>
+            <span className="popover-title">{resolvedTitle}</span>
             {value !== allKey && options.some((o) => o.key === allKey) && (
               <button
                 type="button"
@@ -1545,7 +1589,7 @@ export const SimpleSelectFilterPopover = memo<SimpleSelectFilterPopoverProps>(
                   setOpen(false);
                 }}
               >
-                重置
+                {t('重置', 'Reset')}
               </button>
             )}
           </div>
@@ -1564,7 +1608,7 @@ export const SimpleSelectFilterPopover = memo<SimpleSelectFilterPopoverProps>(
                 >
                   <div className="status-item-left">
                     <span className="status-indicator-dot" />
-                    <span className="status-item-label">{opt.label}</span>
+                    <span className="status-item-label">{td(opt.label)}</span>
                   </div>
                   {opt.count !== undefined && (
                     <span className="status-item-badge font-mono">{opt.count}</span>

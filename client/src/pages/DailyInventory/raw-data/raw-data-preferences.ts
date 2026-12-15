@@ -1,4 +1,5 @@
 import { isLegacyHiddenInventoryField } from '@shared/daily-inventory-fields';
+import { tStatic } from '@/i18n';
 import type { RawSortPresetId, RawSortRule } from './raw-data-presets';
 import type { FieldScope } from './raw-data-schema';
 
@@ -47,7 +48,9 @@ export const DENSITY_METRICS: Record<
   }
 > = {
   compact: {
-    label: '紧凑',
+    get label() {
+      return tStatic('紧凑', 'Compact');
+    },
     rowHeight: 28,
     headerHeight: 28,
     groupHeaderHeight: 24,
@@ -55,7 +58,9 @@ export const DENSITY_METRICS: Record<
     spacing: 4,
   },
   standard: {
-    label: '标准',
+    get label() {
+      return tStatic('标准', 'Standard');
+    },
     rowHeight: 34,
     headerHeight: 32,
     groupHeaderHeight: 26,
@@ -63,7 +68,9 @@ export const DENSITY_METRICS: Record<
     spacing: 5,
   },
   comfortable: {
-    label: '舒展',
+    get label() {
+      return tStatic('舒展', 'Comfortable');
+    },
     rowHeight: 40,
     headerHeight: 36,
     groupHeaderHeight: 28,

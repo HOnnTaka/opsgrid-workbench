@@ -1,6 +1,7 @@
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { DashboardErrorFallback } from '@/components/ui/DashboardErrorFallback';
+import { useLocale } from '@/i18n';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import NotFound from './pages/NotFound/NotFound';
@@ -55,14 +56,18 @@ const PageErrorBoundary = ({
   children: React.ReactNode;
   pageName: string;
 }) => {
+  const { t, tf } = useLocale();
   return (
     <ErrorBoundary
       fallbackRender={({ error, resetErrorBoundary }) => (
         <DashboardErrorFallback
           error={error}
           resetErrorBoundary={resetErrorBoundary}
-          title={`${pageName}加载遇到异常`}
-          subtitle="该功能模块遇到未捕获错误。你可以点击下方按钮重试当前模块，或切换至其他页面。"
+          title={tf('{pageName}加载遇到异常', 'Failed to load {pageName}', { pageName })}
+          subtitle={t(
+            '该功能模块遇到未捕获错误。你可以点击下方按钮重试当前模块，或切换至其他页面。',
+            'This module encountered an unexpected error. You can retry or switch to another page.',
+          )}
           isRoot={false}
         />
       )}
@@ -74,6 +79,7 @@ const PageErrorBoundary = ({
 
 // 路由组件包装器，负责从顶层数据总线提取并按需透传标准化数据
 const SpuOperationsRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { filteredItems, allSheet, deferredCountryScope, configs, filteredDecisionRowsByLegacyId } = useDailyInventoryCoreData();
   const { globalFilter, handleGlobalFilterChange } = useDailyInventoryTransition();
   const frozenRows = useFrozenWhenInactive(filteredItems, isActive);
@@ -86,7 +92,7 @@ const SpuOperationsRoute = memo(({ isActive = true }: { isActive?: boolean }) =>
     [globalFilter, handleGlobalFilterChange],
   );
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="库销看板" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('库销看板', 'Inventory HUD')} />}>
       <SpuOperationsPage
         rows={frozenRows}
         countryScope={frozenScope}
@@ -102,6 +108,7 @@ const SpuOperationsRoute = memo(({ isActive = true }: { isActive?: boolean }) =>
 });
 
 const HomePageRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const { summary, countryStats, filteredItems, riskSkus, dataFreshness, deferredCountryScope, loadSheet } = useDailyInventoryCoreData();
   const frozenSummary = useFrozenWhenInactive(summary, isActive);
@@ -114,7 +121,7 @@ const HomePageRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
   const openRankings = useCallback(() => navigate(INVENTORY_ROUTES.rankings), [navigate]);
   if (!frozenSummary) return null;
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="总览（beta）" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('总览（beta）', 'Overview (beta)')} />}>
       <HomePage
         summary={frozenSummary}
         stats={frozenStats!}
@@ -131,13 +138,14 @@ const HomePageRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
 });
 
 const SpuHierarchyRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { filteredItems, deferredCountryScope, configs, filteredDecisionRowsByLegacyId } = useDailyInventoryCoreData();
   const frozenRows = useFrozenWhenInactive(filteredItems, isActive);
   const frozenScope = useFrozenWhenInactive(deferredCountryScope, isActive);
   const frozenConfigs = useFrozenWhenInactive(configs, isActive);
   const frozenDecisions = useFrozenWhenInactive(filteredDecisionRowsByLegacyId, isActive);
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="决策分析" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('决策分析', 'Decision Analysis')} />}>
       <SpuHierarchyPage
         rows={frozenRows}
         countryScope={frozenScope}
@@ -150,6 +158,7 @@ const SpuHierarchyRoute = memo(({ isActive = true }: { isActive?: boolean }) => 
 });
 
 const RankingsRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { filteredItems, summary, dataFreshness, deferredCountryScope, filteredDecisionRowsByLegacyId } = useDailyInventoryCoreData();
   const frozenRows = useFrozenWhenInactive(filteredItems, isActive);
   const frozenSummary = useFrozenWhenInactive(summary, isActive);
@@ -158,7 +167,7 @@ const RankingsRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
   const frozenDecisions = useFrozenWhenInactive(filteredDecisionRowsByLegacyId, isActive);
   if (!frozenSummary) return null;
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="排行（beta）" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('排行（beta）', 'Rankings (beta)')} />}>
       <RankingsPage
         rows={frozenRows}
         summary={frozenSummary}
@@ -172,6 +181,7 @@ const RankingsRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
 });
 
 const RawDataRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { filteredAllSheet, allSheet, sheet, sheetLoading, deferredCountryScope, configs, filteredDecisionRowsByLegacyId } = useDailyInventoryCoreData();
   const activeSheet = filteredAllSheet || sheet || allSheet;
   const frozenSheet = useFrozenWhenInactive(activeSheet, isActive);
@@ -179,7 +189,7 @@ const RawDataRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
   const frozenConfigs = useFrozenWhenInactive(configs, isActive);
   const frozenDecisions = useFrozenWhenInactive(filteredDecisionRowsByLegacyId, isActive);
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="原始数据" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('原始数据', 'Raw Data')} />}>
       <RawDataPage
         sheet={frozenSheet}
         loading={sheetLoading}
@@ -192,6 +202,7 @@ const RawDataRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
 });
 
 const FourCountryReplenishmentRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t, td } = useLocale();
   const {
     fourCountryReplenishment,
     fourCountryReplenishmentLoading,
@@ -225,13 +236,13 @@ const FourCountryReplenishmentRoute = memo(({ isActive = true }: { isActive?: bo
   if (fourCountryReplenishmentError && (!frozenSnapshot || frozenSnapshot.status === 'failed')) {
     return (
       <div style={{ padding: 32, textAlign: 'center', fontSize: 13 }}>
-        <p style={{ marginBottom: 12 }}>{fourCountryReplenishmentError}</p>
+        <p style={{ marginBottom: 12 }}>{td(fourCountryReplenishmentError)}</p>
         <button
           type="button"
           className="hud-btn hud-btn-primary"
           onClick={() => void ensureFourCountryReplenishment({ force: true })}
         >
-          重试加载四国补货数据
+          {t('重试加载四国补货数据', 'Retry Loading 4-Site Replenishment')}
         </button>
       </div>
     );
@@ -240,24 +251,29 @@ const FourCountryReplenishmentRoute = memo(({ isActive = true }: { isActive?: bo
   if (frozenSnapshot?.status === 'failed') {
     return (
       <div style={{ padding: 32, textAlign: 'center', fontSize: 13 }}>
-        <p style={{ marginBottom: 12 }}>四国补货数据此前生成失败，请点击重试加载或等待新快照。</p>
+        <p style={{ marginBottom: 12 }}>
+          {t(
+            '四国补货数据此前生成失败，请点击重试加载或等待新快照。',
+            '4-site replenishment snapshot generation failed previously. Please retry or wait for the next snapshot.',
+          )}
+        </p>
         <button
           type="button"
           className="hud-btn hud-btn-primary"
           onClick={() => void ensureFourCountryReplenishment({ force: true })}
         >
-          重试加载四国补货数据
+          {t('重试加载四国补货数据', 'Retry Loading 4-Site Replenishment')}
         </button>
       </div>
     );
   }
 
   if (!frozenSnapshot) {
-    return <PageChunkLoadingState pageName="四国补货数据" />;
+    return <PageChunkLoadingState pageName={t('四国补货数据', '4-Site Replenishment Data')} />;
   }
 
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="四国补货" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('四国补货', '4-Site Replenish')} />}>
       <FourCountryReplenishmentPage
         snapshot={frozenSnapshot}
         items={frozenItems}
@@ -270,6 +286,7 @@ const FourCountryReplenishmentRoute = memo(({ isActive = true }: { isActive?: bo
 });
 
 const DeliveryTrackingRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const { clearFocus } = useSkuFocus();
@@ -295,7 +312,7 @@ const DeliveryTrackingRoute = memo(({ isActive = true }: { isActive?: boolean })
   const frozenAllSheetItems = useFrozenWhenInactive(allSheet?.items, isActive);
 
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="货期跟踪" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('货期跟踪', 'Delivery Tracking')} />}>
       <DeliveryTrackingPage
         isActive={isActive}
         navigationSearch={navigationSearch}
@@ -313,12 +330,13 @@ const DeliveryTrackingRoute = memo(({ isActive = true }: { isActive?: boolean })
 });
 
 const ReplenishmentWorkflowRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { summary, allSheet } = useDailyInventoryCoreData();
   const frozenSnapshotDate = useFrozenWhenInactive(summary?.snapshotDate, isActive);
   const frozenSnapshotVersion = useFrozenWhenInactive(allSheet?.version, isActive);
   const frozenAllSheetItems = useFrozenWhenInactive(allSheet?.items, isActive);
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="补货下单流程" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('补货下单流程', 'Replenishment Workflow')} />}>
       <ReplenishmentWorkflowPage
         isActive={isActive}
         snapshotDate={frozenSnapshotDate}
@@ -330,13 +348,14 @@ const ReplenishmentWorkflowRoute = memo(({ isActive = true }: { isActive?: boole
 });
 
 const TargetMonthlyRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { itemsBeforeRetention, deferredCountryScope, deferredGlobalFilter, allSheet } = useDailyInventoryCoreData();
   const frozenItems = useFrozenWhenInactive(itemsBeforeRetention, isActive);
   const frozenAllItems = useFrozenWhenInactive(allSheet?.items, isActive);
   const frozenScope = useFrozenWhenInactive(deferredCountryScope, isActive);
   const frozenOnlyActiveSku = useFrozenWhenInactive(deferredGlobalFilter.onlyActiveSku, isActive);
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="目标维护" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('目标维护', 'Sales Targets')} />}>
       <TargetMonthlyConfigPage
         items={frozenItems}
         allSheetItems={frozenAllItems}
@@ -350,6 +369,7 @@ const TargetMonthlyRoute = memo(({ isActive = true }: { isActive?: boolean }) =>
 });
 
 const StyleColorPositionRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const { allSheet, deferredCountryScope, configs, deferredGlobalFilter } = useDailyInventoryCoreData();
   const frozenItems = useFrozenWhenInactive(allSheet?.items, isActive);
   const frozenScope = useFrozenWhenInactive(deferredCountryScope, isActive);
@@ -359,7 +379,7 @@ const StyleColorPositionRoute = memo(({ isActive = true }: { isActive?: boolean 
     isActive,
   );
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="定位维护" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('定位维护', 'Positioning')} />}>
       <StyleColorPositionConfigPage
         items={frozenItems}
         allSheetItems={frozenItems}
@@ -373,6 +393,7 @@ const StyleColorPositionRoute = memo(({ isActive = true }: { isActive?: boolean 
 });
 
 const ReorderAllocationRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   const {
     allSheet,
     deferredCountryScope,
@@ -386,7 +407,7 @@ const ReorderAllocationRoute = memo(({ isActive = true }: { isActive?: boolean }
   const frozenConfigs = useFrozenWhenInactive(configs, isActive);
   const frozenFilter = useFrozenWhenInactive(deferredGlobalFilter, isActive);
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="比例维护" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('比例维护', 'Allocation Ratios')} />}>
       <ReorderAllocationConfigPage
         items={frozenItems}
         countryScope={frozenScope}
@@ -400,16 +421,18 @@ const ReorderAllocationRoute = memo(({ isActive = true }: { isActive?: boolean }
 });
 
 const AdminRoute = memo(() => {
+  const { t } = useLocale();
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="系统管理" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('系统管理', 'System Admin')} />}>
       <InventoryAdminPage />
     </Suspense>
   );
 });
 
 const HistoryBaseSalesRoute = memo(({ isActive = true }: { isActive?: boolean }) => {
+  const { t } = useLocale();
   return (
-    <Suspense fallback={<PageChunkLoadingState pageName="历史快照" />}>
+    <Suspense fallback={<PageChunkLoadingState pageName={t('历史快照', 'Snapshots')} />}>
       <HistoryBaseSalesPage isActive={isActive} />
     </Suspense>
   );
@@ -474,6 +497,7 @@ const ROUTE_ORDER: Record<RouteKey, number> = {
 };
 
 const DailyInventoryStageShell = () => {
+  const { t } = useLocale();
   const location = useLocation();
   const canonicalNavigate = useNavigate();
   useEffect(() => {
@@ -584,7 +608,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="spu-operations-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="库销看板"><SpuOperationsRoute isActive={activeRouteKey === 'operations'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('库销看板', 'Inventory HUD')}><SpuOperationsRoute isActive={activeRouteKey === 'operations'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -594,7 +618,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="home-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="总览"><HomePageRoute isActive={activeRouteKey === 'home'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('总览', 'Overview')}><HomePageRoute isActive={activeRouteKey === 'home'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -604,7 +628,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="spu-hierarchy-new-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="决策分析"><SpuHierarchyRoute isActive={activeRouteKey === 'spuAnalysis'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('决策分析', 'Decision Analysis')}><SpuHierarchyRoute isActive={activeRouteKey === 'spuAnalysis'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -614,14 +638,14 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="rankings-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="排行"><RankingsRoute isActive={activeRouteKey === 'rankings'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('排行', 'Rankings')}><RankingsRoute isActive={activeRouteKey === 'rankings'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
       {effectiveMountedRoutes.has('fourCountryReplenishment') && (
         <PagePanel active={activeRouteKey === 'fourCountryReplenishment'} direction={navDirection}
           className="four-country-replenishment-page-shell keep-alive-page-shell">
-          <PageErrorBoundary pageName="四国补货"><FourCountryReplenishmentRoute isActive={activeRouteKey === 'fourCountryReplenishment'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('四国补货', '4-Site Replenish')}><FourCountryReplenishmentRoute isActive={activeRouteKey === 'fourCountryReplenishment'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -631,7 +655,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="replenishment-workflow-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="补货下单流程">
+          <PageErrorBoundary pageName={t('补货下单流程', 'Replenishment Workflow')}>
             <ReplenishmentWorkflowRoute isActive={activeRouteKey === 'replenishmentWorkflow'} />
           </PageErrorBoundary>
         </PagePanel>
@@ -643,7 +667,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="delivery-tracking-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="货期跟踪">
+          <PageErrorBoundary pageName={t('货期跟踪', 'Delivery Tracking')}>
             <DeliveryTrackingRoute isActive={activeRouteKey === 'deliveryTracking'} />
           </PageErrorBoundary>
         </PagePanel>
@@ -655,7 +679,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="raw-data-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="原始数据"><RawDataRoute isActive={activeRouteKey === 'rawData'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('原始数据', 'Raw Data')}><RawDataRoute isActive={activeRouteKey === 'rawData'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -665,7 +689,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="history-base-sales-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="历史快照">
+          <PageErrorBoundary pageName={t('历史快照', 'Snapshots')}>
             <HistoryBaseSalesRoute isActive={activeRouteKey === 'historySnapshots'} />
           </PageErrorBoundary>
         </PagePanel>
@@ -677,7 +701,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="config-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="目标维护"><TargetMonthlyRoute isActive={activeRouteKey === 'targetMonthlyConfig'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('目标维护', 'Sales Targets')}><TargetMonthlyRoute isActive={activeRouteKey === 'targetMonthlyConfig'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -687,7 +711,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="config-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="定位维护"><StyleColorPositionRoute isActive={activeRouteKey === 'styleColorPositionConfig'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('定位维护', 'Positioning')}><StyleColorPositionRoute isActive={activeRouteKey === 'styleColorPositionConfig'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -697,7 +721,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="config-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="比例维护"><ReorderAllocationRoute isActive={activeRouteKey === 'reorderAllocationConfig'} /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('比例维护', 'Allocation Ratios')}><ReorderAllocationRoute isActive={activeRouteKey === 'reorderAllocationConfig'} /></PageErrorBoundary>
         </PagePanel>
       )}
 
@@ -707,7 +731,7 @@ const DailyInventoryStageShell = () => {
           direction={navDirection}
           className="config-page-shell keep-alive-page-shell"
         >
-          <PageErrorBoundary pageName="系统管理"><AdminRoute /></PageErrorBoundary>
+          <PageErrorBoundary pageName={t('系统管理', 'System Admin')}><AdminRoute /></PageErrorBoundary>
         </PagePanel>
       )}
     </DailyInventoryLayout>

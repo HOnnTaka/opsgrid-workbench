@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocale } from '@/i18n';
 import {
   X,
   Save,
@@ -63,6 +64,7 @@ export default function WorkflowDefinitionModal({
   onSaveWorkflow,
   saving,
 }: WorkflowDefinitionModalProps) {
+  const { t, tf, td, tr } = useLocale();
   const [activeTab, setActiveTab] = useState<string>(currentWorkflowKey);
 
   useEffect(() => {
@@ -184,11 +186,11 @@ export default function WorkflowDefinitionModal({
               <Layers size={18} />
             </div>
             <div>
-              <strong id="workflow-modal-title">审批流程定义与配置</strong>
+              <strong id="workflow-modal-title">{t('审批流程定义与配置', 'Approval Workflow Definitions')}</strong>
               <p>
                 {canManage
-                  ? '可视化管理审批步骤节点、表单字段及消息通知对象。'
-                  : '当前流程由管理员维护，您当前处于只读概览模式。'}
+                  ? t('可视化管理审批步骤节点、表单字段及消息通知对象。', 'Configure approval steps, form fields, and notification recipients.')
+                  : t('当前流程由管理员维护，您当前处于只读概览模式。', 'Workflows are managed by administrators (read-only view).')}
               </p>
             </div>
           </div>
@@ -196,7 +198,7 @@ export default function WorkflowDefinitionModal({
             type="button"
             className="approval-modal-close"
             onClick={onClose}
-            title="关闭弹窗"
+            title={t('关闭弹窗', 'Close dialog')}
           >
             <X size={16} />
           </button>
@@ -208,14 +210,14 @@ export default function WorkflowDefinitionModal({
             className={`approval-modal-tab ${activeTab === 'replenishment' ? 'is-active' : ''}`}
             onClick={() => void handleTabChange('replenishment')}
           >
-            日销补货流程
+            {t('日销补货流程', 'Daily Replenishment Workflow')}
           </button>
           <button
             type="button"
             className={`approval-modal-tab ${activeTab === CONFIG_CHANGE_WORKFLOW_KEY ? 'is-active' : ''}`}
             onClick={() => void handleTabChange(CONFIG_CHANGE_WORKFLOW_KEY)}
           >
-            三维配置变更流程
+            {t('三维配置变更流程', '3D Config Change Workflow')}
           </button>
         </div>
 
@@ -225,22 +227,22 @@ export default function WorkflowDefinitionModal({
               <section className="approval-form-section">
                 <div className="approval-form-section-title">
                   <FileCode2 size={15} />
-                  <span>基本信息</span>
+                  <span>{t('基本信息', 'Basic Info')}</span>
                 </div>
                 <div className="approval-form-grid-2">
                   <label className="approval-form-field">
-                    <span className="approval-form-label">流程名称</span>
+                    <span className="approval-form-label">{t('流程名称', 'Workflow Name')}</span>
                     <input
                       className="approval-form-input"
                       value={draft.name}
                       onChange={(e) =>
                         setDraft({ ...draft, name: e.target.value })
                       }
-                      placeholder="例如：补货申请审批"
+                      placeholder={t('例如：补货申请审批', 'e.g., Replenishment Request Approval')}
                     />
                   </label>
                   <label className="approval-form-field">
-                    <span className="approval-form-label">流程启用状态</span>
+                    <span className="approval-form-label">{t('流程启用状态', 'Workflow Status')}</span>
                     <label className="approval-toggle-box">
                       <input
                         type="checkbox"
@@ -249,12 +251,16 @@ export default function WorkflowDefinitionModal({
                           setDraft({ ...draft, enabled: e.target.checked })
                         }
                       />
-                      <span>{draft.enabled ? '流程已启用（可正常提单）' : '流程已停用（暂无法发起新单）'}</span>
+                      <span>
+                        {draft.enabled
+                          ? t('流程已启用（可正常提单）', 'Enabled (accepting submissions)')
+                          : t('流程已停用（暂无法发起新单）', 'Disabled (submissions paused)')}
+                      </span>
                     </label>
                   </label>
                 </div>
                 <label className="approval-form-field" style={{ marginTop: '12px' }}>
-                  <span className="approval-form-label">流程说明</span>
+                  <span className="approval-form-label">{t('流程说明', 'Description')}</span>
                   <textarea
                     className="approval-form-textarea"
                     value={draft.description}
@@ -262,7 +268,7 @@ export default function WorkflowDefinitionModal({
                       setDraft({ ...draft, description: e.target.value })
                     }
                     rows={2}
-                    placeholder="描述该流程的适用场景与审批规则"
+                    placeholder={t('描述该流程的适用场景与审批规则', 'Describe workflow scope and approval rules')}
                   />
                 </label>
               </section>
@@ -271,7 +277,7 @@ export default function WorkflowDefinitionModal({
                 <div className="approval-form-section-header">
                   <div className="approval-form-section-title">
                     <ListOrdered size={15} />
-                    <span>审批步骤链 ({draft.steps.length} 步)</span>
+                    <span>{tf('审批步骤链 ({count} 步)', 'Approval Steps ({count})', { count: draft.steps.length })}</span>
                   </div>
                   <button
                     className="hud-btn hud-btn-ghost approval-btn-sm"
@@ -279,17 +285,17 @@ export default function WorkflowDefinitionModal({
                     type="button"
                   >
                     <Plus size={13} />
-                    添加审批步骤
+                    {t('添加审批步骤', 'Add Step')}
                   </button>
                 </div>
                 <div className="approval-steps-editor-list">
                   {draft.steps.map((step, index) => (
                     <div className="approval-step-editor-item" key={step.id}>
-                      <div className="approval-step-badge">第 {index + 1} 步</div>
+                      <div className="approval-step-badge">{tf('第 {step} 步', 'Step {step}', { step: index + 1 })}</div>
                       <input
                         className="approval-form-input approval-step-name-input"
                         value={step.name}
-                        placeholder="请输入步骤名称，如：计划审核"
+                        placeholder={t('请输入步骤名称，如：计划审核', 'Step name, e.g., Planning Review')}
                         onChange={(e) =>
                           updateStep(index, { name: e.target.value })
                         }
@@ -306,8 +312,8 @@ export default function WorkflowDefinitionModal({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="frosted-popover">
-                          <SelectItem value="inventory_operator">运营</SelectItem>
-                          <SelectItem value="inventory_admin">管理员</SelectItem>
+                          <SelectItem value="inventory_operator">{tr('运营')}</SelectItem>
+                          <SelectItem value="inventory_admin">{tr('管理员')}</SelectItem>
                         </SelectContent>
                       </Select>
                       {draft.steps.length > 1 && (
@@ -315,7 +321,7 @@ export default function WorkflowDefinitionModal({
                           className="hud-btn hud-btn-danger approval-btn-sm"
                           onClick={() => removeStep(index)}
                           type="button"
-                          title="删除该步骤"
+                          title={t('删除该步骤', 'Remove step')}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -329,7 +335,7 @@ export default function WorkflowDefinitionModal({
                 <div className="approval-form-section-header">
                   <div className="approval-form-section-title">
                     <FileCode2 size={15} />
-                    <span>表单字段配置 ({draft.formSchema.length} 个)</span>
+                    <span>{tf('表单字段配置 ({count} 个)', 'Form Fields ({count})', { count: draft.formSchema.length })}</span>
                   </div>
                   <button
                     className="hud-btn hud-btn-ghost approval-btn-sm"
@@ -337,7 +343,7 @@ export default function WorkflowDefinitionModal({
                     type="button"
                   >
                     <Plus size={13} />
-                    添加字段
+                    {t('添加字段', 'Add Field')}
                   </button>
                 </div>
                 <div className="approval-fields-editor-list">
@@ -346,7 +352,7 @@ export default function WorkflowDefinitionModal({
                       <input
                         className="approval-form-input"
                         value={field.key}
-                        placeholder="字段标识 (key)"
+                        placeholder={t('字段标识 (key)', 'Field key')}
                         onChange={(e) =>
                           updateField(index, { key: e.target.value })
                         }
@@ -354,7 +360,7 @@ export default function WorkflowDefinitionModal({
                       <input
                         className="approval-form-input"
                         value={field.label}
-                        placeholder="展示名称 (label)"
+                        placeholder={t('展示名称 (label)', 'Display label')}
                         onChange={(e) =>
                           updateField(index, { label: e.target.value })
                         }
@@ -371,10 +377,10 @@ export default function WorkflowDefinitionModal({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="frosted-popover">
-                          <SelectItem value="text">文本</SelectItem>
-                          <SelectItem value="number">数字</SelectItem>
-                          <SelectItem value="date">日期</SelectItem>
-                          <SelectItem value="textarea">多行文本</SelectItem>
+                          <SelectItem value="text">{t('文本', 'Text')}</SelectItem>
+                          <SelectItem value="number">{t('数字', 'Number')}</SelectItem>
+                          <SelectItem value="date">{t('日期', 'Date')}</SelectItem>
+                          <SelectItem value="textarea">{t('多行文本', 'Textarea')}</SelectItem>
                         </SelectContent>
                       </Select>
                       <label className="approval-checkbox-label">
@@ -387,13 +393,13 @@ export default function WorkflowDefinitionModal({
                             })
                           }
                         />
-                        <span>必填</span>
+                        <span>{t('必填', 'Required')}</span>
                       </label>
                       <button
                         className="hud-btn hud-btn-danger approval-btn-sm"
                         onClick={() => removeField(index)}
                         type="button"
-                        title="删除该字段"
+                        title={t('删除该字段', 'Remove field')}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -405,10 +411,13 @@ export default function WorkflowDefinitionModal({
               <section className="approval-form-section">
                 <div className="approval-form-section-title">
                   <Bell size={15} />
-                  <span>消息通知对象</span>
+                  <span>{t('消息通知对象', 'Notifications')}</span>
                 </div>
                 <p className="approval-section-tip">
-                  审批单提交、各级审批通过、驳回或撤回时，系统将通过 Webhook 机器人向下列人员与群组发送卡片提醒。
+                  {t(
+                    '审批单提交、各级审批通过、驳回或撤回时，系统将通过 Webhook 机器人向下列人员与群组发送卡片提醒。',
+                    'When requests are submitted, approved, rejected, or withdrawn, Webhook bots send card alerts to the recipients below.',
+                  )}
                 </p>
                 <div
                   className="approval-notify-approver-config"
@@ -425,10 +434,13 @@ export default function WorkflowDefinitionModal({
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <strong style={{ fontSize: '13px', color: 'var(--foreground)' }}>
-                      通知当前节点待审人
+                      {t('通知当前节点待审人', 'Notify Current Step Approvers')}
                     </strong>
                     <span style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>
-                      审批单提交或流转至待审节点时，自动向具备审批权限的待审人员推送卡片
+                      {t(
+                        '审批单提交或流转至待审节点时，自动向具备审批权限的待审人员推送卡片',
+                        'Automatically send cards to eligible approvers when requests reach a pending step',
+                      )}
                     </span>
                   </div>
                   <label
@@ -452,13 +464,13 @@ export default function WorkflowDefinitionModal({
                       }
                     />
                     <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                      {draft.notifyApprovers ? '开启通知' : '关闭通知'}
+                      {draft.notifyApprovers ? t('开启通知', 'Enabled') : t('关闭通知', 'Disabled')}
                     </span>
                   </label>
                 </div>
                 <div className="approval-form-grid-2" style={{ marginTop: '12px' }}>
                   <div className="approval-form-field">
-                    <span className="approval-form-label">通知人员</span>
+                    <span className="approval-form-label">{t('通知人员', 'Notify Users')}</span>
                     <UserSelect
                       valueType="string"
                       multiple
@@ -473,11 +485,11 @@ export default function WorkflowDefinitionModal({
                               : [],
                         })
                       }
-                      placeholder="选择通知人员"
+                      placeholder={t('选择通知人员', 'Select users')}
                     />
                   </div>
                   <div className="approval-form-field">
-                    <span className="approval-form-label">通知群组</span>
+                    <span className="approval-form-label">{t('通知群组', 'Notify Groups')}</span>
                     <ChatSelect
                       valueType="string"
                       multiple
@@ -492,7 +504,7 @@ export default function WorkflowDefinitionModal({
                               : [],
                         })
                       }
-                      placeholder="选择通知群组"
+                      placeholder={t('选择通知群组', 'Select groups')}
                     />
                   </div>
                 </div>
@@ -502,30 +514,30 @@ export default function WorkflowDefinitionModal({
             <div className="approval-workflow-readonly">
               <div className="approval-readonly-card">
                 <div className="approval-readonly-row">
-                  <span className="approval-readonly-label">流程名称</span>
-                  <strong className="approval-readonly-val">{workflow?.name || '—'}</strong>
+                  <span className="approval-readonly-label">{t('流程名称', 'Workflow Name')}</span>
+                  <strong className="approval-readonly-val">{workflow?.name ? td(workflow.name) : '—'}</strong>
                 </div>
                 <div className="approval-readonly-row">
-                  <span className="approval-readonly-label">运行状态</span>
+                  <span className="approval-readonly-label">{t('运行状态', 'Status')}</span>
                   <span className={`approval-status-tag ${workflow?.enabled ? 'approved' : 'withdrawn'}`}>
-                    {workflow?.enabled ? '已启用' : '已停用'}
+                    {workflow?.enabled ? t('已启用', 'Enabled') : t('已停用', 'Disabled')}
                   </span>
                 </div>
                 <div className="approval-readonly-row">
-                  <span className="approval-readonly-label">流程说明</span>
-                  <span className="approval-readonly-val">{workflow?.description || '无详细说明'}</span>
+                  <span className="approval-readonly-label">{t('流程说明', 'Description')}</span>
+                  <span className="approval-readonly-val">{workflow?.description ? td(workflow.description) : t('无详细说明', 'No description')}</span>
                 </div>
               </div>
 
               <div className="approval-readonly-card">
-                <strong className="approval-readonly-heading">审批步骤链</strong>
+                <strong className="approval-readonly-heading">{t('审批步骤链', 'Approval Steps')}</strong>
                 <div className="approval-readonly-steps">
                   {workflow?.steps.map((step, idx) => (
                     <div className="approval-readonly-step-item" key={step.id}>
                       <span className="approval-step-num">{idx + 1}</span>
                       <div className="approval-step-info">
-                        <strong>{step.name || '未命名步骤'}</strong>
-                        <span>{step.roleId === 'inventory_admin' ? '管理员复核' : '运营审核'}</span>
+                        <strong>{step.name ? td(step.name) : t('未命名步骤', 'Unnamed Step')}</strong>
+                        <span>{step.roleId === 'inventory_admin' ? t('管理员复核', 'Admin Review') : t('运营审核', 'Operator Review')}</span>
                       </div>
                     </div>
                   ))}
@@ -533,18 +545,24 @@ export default function WorkflowDefinitionModal({
               </div>
 
               <div className="approval-readonly-card">
-                <strong className="approval-readonly-heading">消息通知配置</strong>
+                <strong className="approval-readonly-heading">{t('消息通知配置', 'Notification Settings')}</strong>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px', fontSize: '12px' }}>
                   <div>
-                    <span style={{ color: 'var(--muted-foreground)' }}>通知节点待审人：</span>
-                    <strong>{workflow?.notifyApprovers !== false ? '已开启（自动提醒待审人员）' : '已关闭（不提醒待审人员）'}</strong>
+                    <span style={{ color: 'var(--muted-foreground)' }}>{t('通知节点待审人：', 'Notify Step Approvers: ')}</span>
+                    <strong>
+                      {workflow?.notifyApprovers !== false
+                        ? t('已开启（自动提醒待审人员）', 'Enabled (auto-remind pending approvers)')
+                        : t('已关闭（不提醒待审人员）', 'Disabled (no automatic reminders)')}
+                    </strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--muted-foreground)' }}>自定义通知接收对象：</span>
+                    <span style={{ color: 'var(--muted-foreground)' }}>{t('自定义通知接收对象：', 'Custom Recipients: ')}</span>
                     <span>
                       {workflow?.notificationDestinations?.filter((d) => d.type !== 'approver').length
-                        ? `已配置 ${workflow.notificationDestinations.filter((d) => d.type !== 'approver').length} 个接收对象`
-                        : '未额外配置人员或群组'}
+                        ? tf('已配置 {count} 个接收对象', '{count} recipient(s) configured', {
+                            count: workflow.notificationDestinations.filter((d) => d.type !== 'approver').length,
+                          })
+                        : t('未额外配置人员或群组', 'No additional users or groups configured')}
                     </span>
                   </div>
                 </div>
@@ -559,7 +577,7 @@ export default function WorkflowDefinitionModal({
             className="hud-btn hud-btn-ghost"
             onClick={onClose}
           >
-            关闭
+            {t('关闭', 'Close')}
           </button>
           {canManage && (
             <button
@@ -569,7 +587,7 @@ export default function WorkflowDefinitionModal({
               onClick={() => void onSaveWorkflow()}
             >
               <Save size={14} />
-              {saving ? '保存中…' : '保存流程配置'}
+              {saving ? t('保存中…', 'Saving…') : t('保存流程配置', 'Save Workflow')}
             </button>
           )}
         </div>

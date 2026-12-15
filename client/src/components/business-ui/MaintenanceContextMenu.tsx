@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { getAppZoomFactor, getZoomedViewportSize, toZoomedCssPx } from '@/lib/viewport-zoom';
 import {
   Sparkles,
   Tags,
@@ -15,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { useSkuFocus } from '@/pages/DailyInventory/SkuFocusContext';
 import type { Item } from '@/pages/DailyInventory/types';
+import { useLocale } from '@/i18n';
 import { copyToClipboard } from './CopyableCode';
 
 export interface MaintenanceContextMenuAction {
@@ -90,6 +92,7 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const { locale, t, tf, td } = useLocale();
   const {
     openSpuHierarchy,
     openStyleColorPosition,
@@ -121,8 +124,10 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
     const el = menuRef.current;
     const width = el?.offsetWidth || 248;
     const height = el?.offsetHeight || 400;
-    const left = Math.max(8, Math.min(target.x, window.innerWidth - width - 12));
-    const top = Math.max(8, Math.min(target.y, window.innerHeight - height - 12));
+    const zoom = getAppZoomFactor();
+    const { width: vw, height: vh } = getZoomedViewportSize(zoom);
+    const left = Math.max(8, Math.min(toZoomedCssPx(target.x, zoom), vw - width - 12));
+    const top = Math.max(8, Math.min(toZoomedCssPx(target.y, zoom), vh - height - 12));
     setPosition({ left, top });
   }, [target]);
 
@@ -198,9 +203,19 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
         if (success) {
           setCopied(true);
           if (count && count > 1) {
-            toast.success(`已复制 ${count} 个 ${label} (换行分隔)`);
+            toast.success(
+              tf('已复制 {count} 个 {label} (换行分隔)', 'Copied {count} {label} items (newline-separated)', {
+                count,
+                label,
+              }),
+            );
           } else {
-            toast.success(`已复制${label}: ${text}`);
+            toast.success(
+              tf('已复制{label}: {text}', 'Copied {label}: {text}', {
+                label,
+                text,
+              }),
+            );
           }
           if (copyTimerRef.current !== null) {
             window.clearTimeout(copyTimerRef.current);
@@ -211,11 +226,11 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
             onClose();
           }, 300);
         } else {
-          toast.error('复制失败，请重试');
+          toast.error(t('复制失败，请重试', 'Copy failed, please retry'));
         }
       });
     },
-    [onClose],
+    [onClose, t, tf],
   );
 
   const effectiveSpu = target?.spu || (target?.styles && target.styles.length > 0 ? target.styles[0] : '');
@@ -277,7 +292,12 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
     ? target.pr
     : isSkuMode
       ? target.sku
-      : target.spu || target.sku || target.pr || (target.factories?.[0] ? `工厂: ${target.factories[0]}` : '操作菜单');
+      : target.spu ||
+        target.sku ||
+        target.pr ||
+        (target.factories?.[0]
+          ? tf('工厂: {factory}', 'Factory: {factory}', { factory: target.factories[0] })
+          : t('操作菜单', 'Actions Menu'));
 
   const menuWidth = 232;
   const menuHeight = 280;
@@ -301,37 +321,37 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
   const menuItems = [
     {
       key: 'spuOperations' as const,
-      label: '库销看板',
+      label: t('库销看板', 'Inventory Board'),
       icon: Sparkles,
       iconColor: 'text-amber-500',
     },
     {
       key: 'styleColorPositionConfig' as const,
-      label: '款色定位维护',
+      label: t('款色定位维护', 'Style Positioning'),
       icon: Tags,
       iconColor: 'text-indigo-500',
     },
     {
       key: 'reorderAllocationConfig' as const,
-      label: '返单比例维护',
+      label: t('返单比例维护', 'Reorder Ratio'),
       icon: Percent,
       iconColor: 'text-emerald-500',
     },
     {
       key: 'targetMonthlyConfig' as const,
-      label: '月度目标维护',
+      label: t('月度目标维护', 'Monthly Targets'),
       icon: Target,
       iconColor: 'text-rose-500',
     },
     {
       key: 'fourCountryReplenishment' as const,
-      label: '四国补货',
+      label: t('四国补货', '4-Country Replenish'),
       icon: ClipboardList,
       iconColor: 'text-blue-500',
     },
     {
       key: 'deliveryTracking' as const,
-      label: '货期跟踪',
+      label: t('货期跟踪', 'Delivery Tracking'),
       icon: Truck,
       iconColor: 'text-primary',
     },
@@ -341,8 +361,12 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
     <div
       ref={menuRef}
       role="menu"
-      aria-label={headerMainTitle ? `${headerMainTitle} 操作菜单` : '操作菜单'}
-      className="fixed z-[1300] min-w-[210px] max-w-[268px] max-h-[calc(100vh-24px)] overflow-y-auto rounded-lg border border-border frosted-popover p-1.5 text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 text-xs select-none"
+      aria-label={
+        headerMainTitle
+          ? tf('{title} 操作菜单', '{title} actions menu', { title: headerMainTitle })
+          : t('操作菜单', 'Actions menu')
+      }
+      className="fixed z-[1300] min-w-[210px] max-w-[268px] max-h-[calc(var(--app-dvh)-24px)] overflow-y-auto rounded-lg border border-border frosted-popover p-1.5 text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 text-xs select-none"
       style={{
         left: `${position?.left ?? fallbackLeft}px`,
         top: `${position?.top ?? fallbackTop}px`,
@@ -357,18 +381,26 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
           </span>
           {isPrMode ? (
             <span className="text-[10px] text-muted-foreground truncate">
-              {target.factories && target.factories.length > 0 ? `${target.factories.slice(0, 2).join('、')} · ` : ''}
-              {hasPos ? `${target.pos!.length} 张 PO` : '无PO'}
-              {target.styles && target.styles.length > 0 ? ` · ${target.styles.length} 款` : ''}
+              {target.factories && target.factories.length > 0
+                ? `${target.factories.slice(0, 2).join(locale === 'en' ? ', ' : '、')} · `
+                : ''}
+              {hasPos
+                ? tf('{count} 张 PO', '{count} POs', { count: target.pos!.length })
+                : t('无PO', 'No PO')}
+              {target.styles && target.styles.length > 0
+                ? tf(' · {count} 款', ' · {count} styles', { count: target.styles.length })
+                : ''}
             </span>
           ) : isSkuMode ? (
             <span className="text-[10px] text-muted-foreground truncate">
-              {[target.spu, target.color, target.size].filter(Boolean).join(' · ') || 'SKU 快捷操作'}
+              {[target.spu, target.color ? td(target.color) : '', target.size].filter(Boolean).join(' · ') ||
+                t('SKU 快捷操作', 'SKU Quick Actions')}
             </span>
           ) : (
             target.color ? (
               <span className="text-[10px] text-muted-foreground truncate">
-                颜色：{target.color}{target.size ? ` · ${target.size}` : ''}
+                {tf('颜色：{color}', 'Color: {color}', { color: td(target.color) })}
+                {target.size ? ` · ${target.size}` : ''}
               </span>
             ) : target.pr ? (
               <span className="text-[10px] text-muted-foreground truncate">
@@ -386,14 +418,24 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
                 ? (target.sku || '')
                 : (target.spu || target.sku || target.pr || target.factories?.[0] || '');
             const copyLabel = isPrMode
-              ? 'PR单号'
+              ? t('PR单号', 'PR No.')
               : isSkuMode
                 ? 'SKU'
-                : (target.spu ? '款号' : (target.sku ? 'SKU' : (target.pr ? 'PR单号' : '名称')));
+                : (target.spu
+                    ? t('款号', 'SPU')
+                    : (target.sku
+                        ? 'SKU'
+                        : (target.pr ? t('PR单号', 'PR No.') : t('名称', 'Name'))));
             if (copyVal) handleCopy(copyVal, copyLabel);
           }}
           className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          title={isPrMode ? '复制PR单号' : isSkuMode ? '复制SKU' : '复制款号'}
+          title={
+            isPrMode
+              ? t('复制PR单号', 'Copy PR No.')
+              : isSkuMode
+                ? t('复制SKU', 'Copy SKU')
+                : t('复制款号', 'Copy SPU')
+          }
         >
           {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
         </button>
@@ -403,7 +445,7 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
       {customActions.length > 0 && (
         <div className="mb-1 pb-1 border-b border-border/80 space-y-0.5">
           <div className="px-2 pt-0.5 pb-0.5 text-[10px] font-medium text-muted-foreground/80">
-            当前页面
+            {t('当前页面', 'Current Page')}
           </div>
           {customActions.map((action) => {
             const Icon = action.icon;
@@ -441,11 +483,11 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
                       : 'text-foreground group-hover:text-primary'
                   }`}
                 >
-                  {action.label}
+                  {td(action.label)}
                 </span>
                 {action.badge && (
                   <span className="text-[9px] px-1 rounded bg-muted text-muted-foreground font-mono shrink-0">
-                    {action.badge}
+                    {td(action.badge)}
                   </span>
                 )}
               </button>
@@ -462,12 +504,14 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
             disabled={!hasPos}
             title={
               hasPos
-                ? `换行批量复制 ${target.pos!.length} 张关联 PO 单号`
-                : '当前 PR 下暂无有效 PO 编号'
+                ? tf('换行批量复制 {count} 张关联 PO 单号', 'Copy {count} linked PO numbers (newline-separated)', {
+                    count: target.pos!.length,
+                  })
+                : t('当前 PR 下暂无有效 PO 编号', 'No valid PO number under current PR')
             }
             onClick={() => {
               if (target.pos && target.pos.length > 0) {
-                handleCopy(target.pos.join('\n'), 'PO号', target.pos.length);
+                handleCopy(target.pos.join('\n'), t('PO号', 'PO No.'), target.pos.length);
               }
             }}
             className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left transition-colors group ${
@@ -478,11 +522,11 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
           >
             <ClipboardList className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
             <span className="font-medium text-foreground text-xs leading-tight group-hover:text-primary flex-1 truncate">
-              复制所有 PO 号
+              {t('复制所有 PO 号', 'Copy All PO Numbers')}
             </span>
             {hasPos && (
               <span className="text-[9px] px-1 py-0.2 rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 font-mono font-bold shrink-0">
-                {target.pos!.length} 张
+                {tf('{count} 张', '{count}', { count: target.pos!.length })}
               </span>
             )}
           </button>
@@ -493,7 +537,7 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
       {effectiveSpu && menuItems.length > 0 && (
         <div className="space-y-0.5">
           <div className="px-2 pt-0.5 pb-0.5 text-[10px] font-medium text-muted-foreground/80">
-            前往
+            {t('前往', 'Go To')}
           </div>
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -520,21 +564,21 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
         {target.pr && (
           <button
             type="button"
-            onClick={() => handleCopy(target.pr!, 'PR单号')}
+            onClick={() => handleCopy(target.pr!, t('PR单号', 'PR No.'))}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制 PR 单号 ({target.pr})</span>
+            <span className="truncate">{tf('复制 PR 单号 ({pr})', 'Copy PR ({pr})', { pr: target.pr })}</span>
           </button>
         )}
         {hasPos && target.pos!.length === 1 && (
           <button
             type="button"
-            onClick={() => handleCopy(target.pos![0], 'PO单号')}
+            onClick={() => handleCopy(target.pos![0], t('PO单号', 'PO No.'))}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制 PO 号 ({target.pos![0]})</span>
+            <span className="truncate">{tf('复制 PO 号 ({po})', 'Copy PO ({po})', { po: target.pos![0] })}</span>
           </button>
         )}
         {target.sku && (
@@ -544,48 +588,55 @@ export const MaintenanceContextMenu: React.FC<MaintenanceContextMenuProps> = ({
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制 SKU ({target.sku})</span>
+            <span className="truncate">{tf('复制 SKU ({sku})', 'Copy SKU ({sku})', { sku: target.sku })}</span>
           </button>
         )}
         {target.spu && (
           <button
             type="button"
-            onClick={() => handleCopy(target.spu!, '款号')}
+            onClick={() => handleCopy(target.spu!, t('款号', 'SPU'))}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制款号 ({target.spu})</span>
+            <span className="truncate">{tf('复制款号 ({spu})', 'Copy SPU ({spu})', { spu: target.spu })}</span>
           </button>
         )}
         {target.color && target.spu && (
           <button
             type="button"
-            onClick={() => handleCopy(`${target.spu} ${target.color}`, '款色')}
+            onClick={() => handleCopy(`${target.spu} ${target.color}`, t('款色', 'Style-Color'))}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制款色 ({target.spu} {target.color})</span>
+            <span className="truncate">
+              {tf('复制款色 ({spu} {color})', 'Copy Style-Color ({spu} {color})', {
+                spu: target.spu,
+                color: td(target.color),
+              })}
+            </span>
           </button>
         )}
         {target.styles && target.styles.length > 1 && (
           <button
             type="button"
-            onClick={() => handleCopy(target.styles!.join('\n'), '所有款号', target.styles!.length)}
+            onClick={() => handleCopy(target.styles!.join('\n'), t('所有款号', 'All SPUs'), target.styles!.length)}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">复制所有款号 (共 {target.styles.length} 款)</span>
+            <span className="truncate">
+              {tf('复制所有款号 (共 {count} 款)', 'Copy All SPUs ({count})', { count: target.styles.length })}
+            </span>
           </button>
         )}
         {extraCopyItems.map((item) => (
           <button
             key={item.key}
             type="button"
-            onClick={() => handleCopy(item.value, item.label, item.count)}
+            onClick={() => handleCopy(item.value, td(item.label), item.count)}
             className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-left hover:bg-muted text-muted-foreground hover:text-foreground text-[11px] transition-colors"
           >
             <Copy className="w-3 h-3 shrink-0" />
-            <span className="truncate">{item.label}</span>
+            <span className="truncate">{td(item.label)}</span>
           </button>
         ))}
       </div>

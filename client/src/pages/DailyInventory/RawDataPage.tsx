@@ -39,18 +39,9 @@ import {
   RotateCcw,
   ChevronDown,
 } from 'lucide-react';
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-} from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { toast } from 'sonner';
+import { useLocale } from '@/i18n';
 import type { DecisionRowV2 } from '@shared/daily-inventory-v2';
 import {
   GenderFilterPopover,
@@ -181,61 +172,17 @@ function getStoredRawDefaultSortKey(): SpuSortKey {
   return 'trend';
 }
 
-const CHINESE_GRID_LOCALE = {
-  applyFilter: '应用',
-  clearFilter: '清除',
-  resetFilter: '重置',
-  cancelFilter: '取消',
-  textFilter: '文本筛选',
-  numberFilter: '数字筛选',
-  dateFilter: '日期筛选',
-  filterOoo: '筛选…',
-  empty: '请选择',
-  equals: '等于',
-  notEqual: '不等于',
-  lessThan: '小于',
-  greaterThan: '大于',
-  inRange: '介于',
-  lessThanOrEqual: '小于或等于',
-  greaterThanOrEqual: '大于或等于',
-  contains: '包含',
-  notContains: '不包含',
-  startsWith: '开头是',
-  endsWith: '结尾是',
-  blank: '为空',
-  notBlank: '不为空',
-  noRowsToShow: '暂无匹配数据',
-  loadingOoo: '正在载入快照…',
-  searchOoo: '搜索…',
-  selectAll: '全选',
-  blanks: '(空)',
-  columns: '列',
-  filters: '筛选',
-  sortAscending: '升序',
-  sortDescending: '降序',
-  pinColumn: '固定列',
-  autosizeThisColumn: '自动调整此列宽度',
-  autosizeAllColumns: '自动调整所有列宽度',
-  resetColumns: '重置列',
-  copy: '复制',
-  ctrlC: 'Ctrl+C',
-  paste: '粘贴',
-};
-
 const EMPTY_ROWS: GridRow[] = [];
 
 const getRawDataRowId = (params: GetRowIdParams<GridRow>) => params.data.id;
-const RawDataNoRowsOverlay = () => (
-  <span className="raw-wb-no-rows">当前筛选条件下没有匹配记录</span>
-);
-
-const statNumberFormatter = new Intl.NumberFormat('zh-CN', {
-  maximumFractionDigits: 2,
-});
-
-function formatStatNumber(value: number): string {
-  return Number.isFinite(value) ? statNumberFormatter.format(value) : '0';
-}
+const RawDataNoRowsOverlay = () => {
+  const { t } = useLocale();
+  return (
+    <span className="raw-wb-no-rows">
+      {t('当前筛选条件下没有匹配记录', 'No matching records under current filters')}
+    </span>
+  );
+};
 
 const ThumbnailCell = memo(function ThumbnailCell({
   src,
@@ -252,6 +199,7 @@ const ThumbnailCell = memo(function ThumbnailCell({
   onLeave: () => void;
   onOpen: (src: string, title: string) => void;
 }) {
+  const { t, tf } = useLocale();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -261,7 +209,7 @@ const ThumbnailCell = memo(function ThumbnailCell({
     return <span className="raw-wb-img-placeholder">IMG</span>;
   }
 
-  const title = `${skuCode || 'SKU'} 图片`;
+  const title = `${skuCode || 'SKU'} ${t('图片', 'Image')}`;
   return (
     <button
       type="button"
@@ -275,8 +223,8 @@ const ThumbnailCell = memo(function ThumbnailCell({
         event.stopPropagation();
         onOpen(src, title);
       }}
-      title="悬浮预览，点击查看大图"
-      aria-label={`预览 ${title}`}
+      title={t('悬浮预览，点击查看大图', 'Hover to preview, click to enlarge')}
+      aria-label={tf('预览 {title}', 'Preview {title}', { title })}
     >
       <SpuCardImage
         src={src}
@@ -314,6 +262,12 @@ export default function RawDataPage({
   configs: Config[];
   decisionRowsByLegacyId?: ReadonlyMap<string, DecisionRowV2>;
 }) {
+  const { locale, t, tf, td, nf, agGridLocale } = useLocale();
+  const formatStatNumber = useCallback(
+    (value: number) =>
+      Number.isFinite(value) ? nf(value, { maximumFractionDigits: 2 }) : '0',
+    [nf],
+  );
   const gridRegionId = useId();
   const gridRef = useRef<AgGridReact<GridRow>>(null);
   const gridWrapperRef = useRef<HTMLDivElement>(null);
@@ -632,8 +586,8 @@ export default function RawDataPage({
 
   // 智能初始列宽估算（依据当前样本数据与表头宽度）
   const estimatedWidths = useMemo(
-    () => estimateRawColumnWidths(availableColumns, allRows, scope),
-    [allRows, availableColumns, scope],
+    () => estimateRawColumnWidths(availableColumns, allRows, scope, locale),
+    [allRows, availableColumns, locale, scope],
   );
 
   const effectiveWidths = useMemo(() => {
@@ -647,8 +601,9 @@ export default function RawDataPage({
   }, [availableKeySet, estimatedWidths, scopePref.columnWidths]);
 
   // 排序模型：支持表头自定义列排序，否则遵循首页同款 SortFilterPopover 排序
-  const activeSortLabel =
-    SPU_SORT_OPTIONS.find((opt) => opt.key === sortBy)?.label || '变化趋势';
+  const activeSortLabel = td(
+    SPU_SORT_OPTIONS.find((opt) => opt.key === sortBy)?.label || '变化趋势',
+  );
   const resolvedSort = useMemo(() => {
     if (scopePref.customSortModel && scopePref.customSortModel.length > 0) {
       const validCustom = scopePref.customSortModel.filter((rule) =>
@@ -657,20 +612,21 @@ export default function RawDataPage({
       if (validCustom.length > 0) {
         return {
           sortModel: validCustom,
-          reason: '自定义列排序',
+          reason: t('自定义列排序', 'Custom column sort'),
           isCustom: true,
         };
       }
     }
     return {
       sortModel: [],
-      reason: `${activeSortLabel} (${sortOrder === 'desc' ? '降序' : '升序'})`,
+      reason: `${activeSortLabel} (${sortOrder === 'desc' ? t('降序', 'Desc') : t('升序', 'Asc')})`,
       isCustom: false,
     };
   }, [
     activeSortLabel,
     scopePref.customSortModel,
     sortOrder,
+    t,
     visibleKeySet,
   ]);
 
@@ -783,7 +739,7 @@ export default function RawDataPage({
   const selectionColumn = useMemo<ColDef<GridRow>>(
     () => ({
       colId: '__selection',
-      headerName: '序号',
+      headerName: t('序号', '#'),
       pinned: 'left',
       lockPinned: true,
       lockPosition: 'left',
@@ -822,14 +778,14 @@ export default function RawDataPage({
         return (
           <label
             className="raw-wb-row-selector raw-wb-row-selector--header"
-            title="全选或取消全选当前列表记录"
+            title={t('全选或取消全选当前列表记录', 'Select or deselect all visible rows')}
           >
             <input
               ref={(el) => {
                 if (el) el.indeterminate = isIndeterminate;
               }}
               type="checkbox"
-              aria-label="全选当前列表记录"
+              aria-label={t('全选当前列表记录', 'Select all visible rows')}
               checked={allSelected}
               onChange={(event) => toggleAllVisibleChecked(event.target.checked)}
             />
@@ -844,7 +800,7 @@ export default function RawDataPage({
           <label className="raw-wb-row-selector">
             <input
               type="checkbox"
-              aria-label={`选择第 ${rowNumber} 行`}
+              aria-label={tf('选择第 {n} 行', 'Select row {n}', { n: rowNumber })}
               checked={Boolean(rowId && checkedRowIdsRef.current.has(rowId))}
               onClick={(event) => event.stopPropagation()}
               onChange={() => rowId && toggleRowChecked(rowId)}
@@ -854,7 +810,7 @@ export default function RawDataPage({
         );
       },
     }),
-    [toggleAllVisibleChecked, toggleRowChecked],
+    [t, tf, toggleAllVisibleChecked, toggleRowChecked],
   );
 
   const defaultColDef = useMemo<ColDef<GridRow>>(
@@ -878,8 +834,8 @@ export default function RawDataPage({
     const buildLeafColDef = (column: Column): ColDef<GridRow> => {
       const kind = classifyRawColumn(column);
       const isNum = isNumericColumnKind(kind);
-      const displayLabel = getRawColumnDisplayLabel(column, scope);
-      const fullLabel = getRawColumnFullLabel(column);
+      const displayLabel = getRawColumnDisplayLabel(column, scope, locale);
+      const fullLabel = getRawColumnFullLabel(column, locale);
       const isPinnedLeft = pinnedLeftKeySet.has(column.key);
       const width = effectiveWidths[column.key] ?? 100;
       const hasTextStyle = kind === 'coverage' || RAW_BADGE_COLUMN_KINDS.has(kind);
@@ -902,9 +858,17 @@ export default function RawDataPage({
               : 'agTextColumnFilter',
         type: isNum ? 'numericColumn' : undefined,
         valueGetter: (params) => params.data?.cells?.[column.key],
-        valueFormatter: (params) => formatRawCellValue(column, params.value),
+        valueFormatter: (params) => formatRawCellValue(column, params.value, locale),
+        getQuickFilterText:
+          locale === 'en' && !isNum && column.key !== 'image'
+            ? (params) => {
+                const raw = params.value == null ? '' : String(params.value);
+                const formatted = formatRawCellValue(column, params.value, locale);
+                return formatted && formatted !== raw ? `${raw} ${formatted}` : raw;
+              }
+            : undefined,
         comparator: (valueA, valueB, _nodeA, _nodeB, isDescending) =>
-          compareRawCellValues(column, valueA, valueB, isDescending),
+          compareRawCellValues(column, valueA, valueB, isDescending, locale),
         cellClass: (params) => {
           const meta = resolveRawCellStyleMeta(
             column,
@@ -974,7 +938,7 @@ export default function RawDataPage({
       pinnedCols.length > 0
         ? [
             {
-              headerName: '冻结列',
+              headerName: t('冻结列', 'Frozen'),
               groupId: 'frozen',
               headerClass: 'raw-col-group raw-col-group--identity',
               marryChildren: false,
@@ -988,7 +952,7 @@ export default function RawDataPage({
     const centerGroups: ColGroupDef<GridRow>[] = [];
     let previousGroupId: string | undefined;
     for (const column of centerCols) {
-      const group = resolveRawColumnGroup(column);
+      const group = resolveRawColumnGroup(column, locale);
       const leaf = buildLeafColDef(column);
       const existing = hasSavedOrder
         ? (previousGroupId === group.id ? centerGroups.at(-1) : undefined)
@@ -1013,6 +977,7 @@ export default function RawDataPage({
     clearImageHover,
     effectiveWidths,
     handleImageMouseMove,
+    locale,
     openImagePreview,
     pinnedLeftKeySet,
     preferences.appearance.conditionalFormatting,
@@ -1021,6 +986,7 @@ export default function RawDataPage({
     scopePref.columnOrder.length,
     selectedColumns,
     selectionColumn,
+    t,
     trackImageHover,
   ]);
 
@@ -1262,9 +1228,9 @@ export default function RawDataPage({
     const api = gridRef.current?.api;
     if (!api || api.isDestroyed()) return;
     api.autoSizeAllColumns(false);
-    setStatusMessage('已自动适配所有列宽');
-    toast.success('已自动适配并记住全部列宽');
-  }, []);
+    setStatusMessage(t('已自动适配所有列宽', 'Auto-fitted all column widths'));
+    toast.success(t('已自动适配并记住全部列宽', 'Auto-fitted and saved all column widths'));
+  }, [t]);
 
   const handleResetCurrentScopeLayout = useCallback(() => {
     updateScopePref(scope, () => getDefaultScopePreference());
@@ -1277,9 +1243,9 @@ export default function RawDataPage({
     setSortBy(getStoredRawDefaultSortKey());
     setSortOrder('desc');
     clearSelection();
-    setStatusMessage('已恢复当前视图默认列宽与排序');
-    toast.success('已恢复当前切面默认列宽与排序');
-  }, [clearSelection, scope, updateScopePref]);
+    setStatusMessage(t('已恢复当前视图默认列宽与排序', 'Restored default layout & sort for current view'));
+    toast.success(t('已恢复当前切面默认列宽与排序', 'Restored default layout & sort for current view'));
+  }, [clearSelection, scope, t, updateScopePref]);
 
   const handleResetAllPreferences = useCallback(() => {
     setPreferences(getDefaultWorkbookPreferences());
@@ -1292,9 +1258,9 @@ export default function RawDataPage({
     setSortBy('trend');
     setSortOrder('desc');
     clearSelection();
-    setStatusMessage('已重置全部工作表偏好');
-    toast.success('已清空所有记住的列宽、排序与视图设置');
-  }, [clearSelection]);
+    setStatusMessage(t('已重置全部工作表偏好', 'Reset all sheet preferences'));
+    toast.success(t('已清空所有记住的列宽、排序与视图设置', 'Cleared all saved column widths, sort, and view settings'));
+  }, [clearSelection, t]);
 
   // 收集当前表格中经排序与过滤后的行，用于导出或统计
   const collectDisplayedRows = useCallback(
@@ -1346,30 +1312,46 @@ export default function RawDataPage({
       if (exportingExcel) return;
       const rowsToExport = collectDisplayedRows(onlyChecked);
       if (rowsToExport.length === 0) {
-        toast.info(onlyChecked ? '请先勾选要导出的行' : '当前视图没有可导出数据');
+        toast.info(
+          onlyChecked
+            ? t('请先勾选要导出的行', 'Please select rows to export')
+            : t('当前视图没有可导出数据', 'No data to export in current view'),
+        );
         return;
       }
       const layout = collectDisplayedLayout();
       if (layout.columns.length === 0) {
-        toast.info('当前视图没有可导出的字段');
+        toast.info(t('当前视图没有可导出的字段', 'No columns available to export'));
         return;
       }
       setExportingExcel(true);
       try {
         const scopeLabel =
           RAW_DATA_SCOPES.find((item) => item.id === scope)?.label || scope;
-        const suffix = onlyChecked ? '-已勾选' : '';
+        const suffix = onlyChecked ? t('-已勾选', '-Selected') : '';
         await exportRawViewToExcel({
           rows: rowsToExport,
           ...layout,
           scope,
           scopeLabel,
-          fileName: `每日库销原始数据-${scopeLabel}${suffix}.xlsx`,
+          fileName:
+            locale === 'en'
+              ? `OpsGrid-Raw-Data-${scopeLabel}${suffix}.xlsx`
+              : `每日库销原始数据-${scopeLabel}${suffix}.xlsx`,
+          locale,
         });
-        setStatusMessage(`已导出 ${rowsToExport.length} 条记录到 Excel`);
-        toast.success(`已导出 ${num(rowsToExport.length)} 条记录 (.xlsx)`);
+        setStatusMessage(
+          tf('已导出 {count} 条记录到 Excel', 'Exported {count} rows to Excel', {
+            count: rowsToExport.length,
+          }),
+        );
+        toast.success(
+          tf('已导出 {count} 条记录 (.xlsx)', 'Exported {count} rows (.xlsx)', {
+            count: num(rowsToExport.length),
+          }),
+        );
       } catch {
-        toast.error('Excel 导出失败，请尝试导出 CSV');
+        toast.error(t('Excel 导出失败，请尝试导出 CSV', 'Excel export failed, please try CSV'));
       } finally {
         setExportingExcel(false);
       }
@@ -1378,19 +1360,22 @@ export default function RawDataPage({
       collectDisplayedLayout,
       collectDisplayedRows,
       exportingExcel,
+      locale,
       scope,
+      t,
+      tf,
     ],
   );
 
   const handleExportCsv = useCallback(() => {
     const rowsToExport = collectDisplayedRows(false);
     if (rowsToExport.length === 0) {
-      toast.info('当前视图没有可导出数据');
+      toast.info(t('当前视图没有可导出数据', 'No data to export in current view'));
       return;
     }
     const { columns } = collectDisplayedLayout();
     if (columns.length === 0) {
-      toast.info('当前视图没有可导出的字段');
+      toast.info(t('当前视图没有可导出的字段', 'No columns available to export'));
       return;
     }
     const scopeLabel =
@@ -1399,11 +1384,23 @@ export default function RawDataPage({
       rows: rowsToExport,
       columns,
       scope,
-      fileName: `每日库销原始数据-${scopeLabel}.csv`,
+      fileName:
+        locale === 'en'
+          ? `OpsGrid-Raw-Data-${scopeLabel}.csv`
+          : `每日库销原始数据-${scopeLabel}.csv`,
+      locale,
     });
-    setStatusMessage(`已导出 ${rowsToExport.length} 条记录到 CSV`);
-    toast.success(`已导出 ${num(rowsToExport.length)} 条记录 (.csv)`);
-  }, [collectDisplayedLayout, collectDisplayedRows, scope]);
+    setStatusMessage(
+      tf('已导出 {count} 条记录到 CSV', 'Exported {count} rows to CSV', {
+        count: rowsToExport.length,
+      }),
+    );
+    toast.success(
+      tf('已导出 {count} 条记录 (.csv)', 'Exported {count} rows (.csv)', {
+        count: num(rowsToExport.length),
+      }),
+    );
+  }, [collectDisplayedLayout, collectDisplayedRows, locale, scope, t, tf]);
 
   const copySelectionToClipboard = useCallback(
     async (includeHeaders = false) => {
@@ -1417,7 +1414,7 @@ export default function RawDataPage({
         columnsByKey,
         (colId) => {
           const col = columnsByKey.get(colId);
-          return col ? getRawColumnStandaloneLabel(col, scope) : colId;
+          return col ? getRawColumnStandaloneLabel(col, scope, locale) : colId;
         },
         includeHeaders,
       );
@@ -1430,16 +1427,19 @@ export default function RawDataPage({
           (index) => api.getDisplayedRowAtIndex(index)?.data,
         );
         const desc = stats
-          ? `已复制 ${stats.rowCount} 行 × ${stats.colCount} 列`
-          : '已复制选区';
+          ? tf('已复制 {rows} 行 × {cols} 列', 'Copied {rows} rows × {cols} cols', {
+              rows: stats.rowCount,
+              cols: stats.colCount,
+            })
+          : t('已复制选区', 'Copied selection');
         setStatusMessage(desc);
         toast.success(desc);
       } else {
-        toast.error('浏览器未授予剪贴板写入权限');
+        toast.error(t('浏览器未授予剪贴板写入权限', 'Clipboard write permission denied'));
       }
       return ok;
     },
-    [columnsByKey, scope, selectionRef],
+    [columnsByKey, locale, scope, selectionRef, t, tf],
   );
 
   // 实时选区统计（Excel 状态栏）
@@ -1552,7 +1552,7 @@ export default function RawDataPage({
           y: event.clientY,
           colId,
           column: col,
-          displayLabel: col ? getRawColumnDisplayLabel(col, scope) : colId,
+          displayLabel: col ? getRawColumnDisplayLabel(col, scope, locale) : colId,
         });
         return;
       }
@@ -1596,7 +1596,7 @@ export default function RawDataPage({
       const col = columnsByKey.get(colId);
       const rawValue = row.cells?.[colId];
       const displayText = col
-        ? formatRawCellValue(col, rawValue)
+        ? formatRawCellValue(col, rawValue, locale)
         : rawValue == null
           ? '—'
           : String(rawValue);
@@ -1613,7 +1613,7 @@ export default function RawDataPage({
         rawValue,
       });
     },
-    [columnsByKey, scope, selectRange, selectionSnapshot],
+    [columnsByKey, locale, scope, selectRange, selectionSnapshot],
   );
 
   const onRowDoubleClicked = useCallback(
@@ -1632,8 +1632,17 @@ export default function RawDataPage({
     if (api && !api.isDestroyed()) {
       api.setFilterModel(null);
     }
-    setStatusMessage('已清除全部筛选条件');
-  }, []);
+    setStatusMessage(t('已清除全部筛选条件', 'Cleared all filters'));
+  }, [t]);
+
+  const gridLocaleText = useMemo(
+    () => ({
+      ...agGridLocale,
+      noRowsToShow: t('暂无匹配数据', 'No matching rows to display'),
+      loadingOoo: t('正在载入快照…', 'Loading snapshot…'),
+    }),
+    [agGridLocale, t],
+  );
 
   const hasAnyFilter =
     Boolean(query.trim()) ||
@@ -1652,18 +1661,18 @@ export default function RawDataPage({
         <header
           className="raw-wb-toolbar"
           role="toolbar"
-          aria-label="原始数据工作表操作栏"
+          aria-label={t('原始数据工作表操作栏', 'Raw data sheet toolbar')}
           aria-controls={gridRegionId}
         >
-          <div className="raw-wb-toolbar-left" role="group" aria-label="检索与聚焦">
+          <div className="raw-wb-toolbar-left" role="group" aria-label={t('检索与聚焦', 'Search & filters')}>
             <div className="raw-search raw-wb-search">
               <Search size={14} className="shrink-0" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜 SKU / 款号 / 颜色 / 状态（按 / 聚焦）"
-                aria-label="搜索全部字段"
+                placeholder={t('搜 SKU / 款号 / 颜色 / 状态（按 / 聚焦）', 'Search SKU / Style / Color / Status (press /)')}
+                aria-label={t('搜索全部字段', 'Search all fields')}
               />
               {query && (
                 <button
@@ -1673,8 +1682,8 @@ export default function RawDataPage({
                     event.stopPropagation();
                   }}
                   onClick={() => setQuery('')}
-                  aria-label="清空搜索"
-                  title="清空搜索"
+                  aria-label={t('清空搜索', 'Clear search')}
+                  title={t('清空搜索', 'Clear search')}
                 >
                   <X size={12} aria-hidden="true" />
                 </button>
@@ -1761,15 +1770,15 @@ export default function RawDataPage({
                 type="button"
                 className="spu-v2-reset-filters-btn font-mono"
                 onClick={clearAllFilters}
-                title="清空搜索与全部筛选条件"
+                title={t('清空搜索与全部筛选条件', 'Clear search and all filters')}
               >
                 <RotateCcw size={12} />
-                <span>重置</span>
+                <span>{t('重置', 'Reset')}</span>
               </button>
             )}
           </div>
 
-          <div className="raw-wb-toolbar-right" role="group" aria-label="字段、样式与导出">
+          <div className="raw-wb-toolbar-right" role="group" aria-label={t('字段、样式与导出', 'Columns, style & export')}>
             <RawColumnManagerPopover
               scope={scope}
               availableColumns={availableColumns}
@@ -1800,18 +1809,21 @@ export default function RawDataPage({
                 className="raw-wb-export-main"
                 onClick={() => void handleExportExcel(false)}
                 disabled={exportingExcel}
-                title="按当前视图列序、列宽与筛选排序导出带样式的 Excel (.xlsx)"
+                title={t(
+                  '按当前视图列序、列宽与筛选排序导出带样式的 Excel (.xlsx)',
+                  'Export styled Excel (.xlsx) using current columns, widths, filters & sort',
+                )}
               >
                 <FileSpreadsheet size={14} aria-hidden="true" />
-                <span>{exportingExcel ? '导出中…' : '导出 Excel'}</span>
+                <span>{exportingExcel ? t('导出中…', 'Exporting…') : t('导出 Excel', 'Export Excel')}</span>
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
                     className="raw-wb-export-more"
-                    aria-label="更多导出选项"
-                    title="更多导出格式"
+                    aria-label={t('更多导出选项', 'More export options')}
+                    title={t('更多导出格式', 'More export formats')}
                   >
                     <ChevronDown size={13} aria-hidden="true" />
                   </button>
@@ -1819,19 +1831,19 @@ export default function RawDataPage({
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => void handleExportExcel(false)}>
                     <FileSpreadsheet size={14} aria-hidden="true" />
-                    <span>导出当前视图 (.xlsx)</span>
+                    <span>{t('导出当前视图 (.xlsx)', 'Export Current View (.xlsx)')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={checkedRowIds.size === 0}
                     onClick={() => void handleExportExcel(true)}
                   >
                     <FileSpreadsheet size={14} aria-hidden="true" />
-                    <span>仅导出已勾选行 ({checkedRowIds.size} 行)</span>
+                    <span>{tf('仅导出已勾选行 ({count} 行)', 'Export Selected Rows ({count})', { count: checkedRowIds.size })}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleExportCsv}>
                     <Download size={14} aria-hidden="true" />
-                    <span>导出 CSV (UTF-8 BOM)</span>
+                    <span>{t('导出 CSV (UTF-8 BOM)', 'Export CSV (UTF-8 BOM)')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1845,7 +1857,7 @@ export default function RawDataPage({
             ref={scopeTabListRef}
             className="raw-wb-scope-tabs"
             role="tablist"
-            aria-label="数据视图切面"
+            aria-label={t('数据视图切面', 'Data view scopes')}
           >
             {RAW_DATA_SCOPES.map((item) => (
               <button
@@ -1867,7 +1879,7 @@ export default function RawDataPage({
           <div className="raw-wb-scope-meta">
             <span
               className="raw-wb-sort-badge"
-              title="当前生效排序规则（点击列头可随时切换自定义排序）"
+              title={t('当前生效排序规则（点击列头可随时切换自定义排序）', 'Active sort rule (click any column header to sort)')}
             >
               {resolvedSort.reason}
             </span>
@@ -1876,10 +1888,10 @@ export default function RawDataPage({
                 type="button"
                 className="raw-wb-reset-pill"
                 onClick={handleResetCurrentScopeLayout}
-                title="已记住本切面的列宽/排序/字段设置，点击恢复默认"
+                title={t('已记住本切面的列宽/排序/字段设置，点击恢复默认', 'Custom widths/sort/columns saved for this view; click to reset')}
               >
                 <RotateCcw size={11} aria-hidden="true" />
-                <span>重置本页布局</span>
+                <span>{t('重置本页布局', 'Reset View')}</span>
               </button>
             )}
           </div>
@@ -1891,7 +1903,7 @@ export default function RawDataPage({
           ref={gridWrapperRef}
           className={`raw-wb-grid-wrap ${preferences.appearance.gridLines === 'both' ? 'is-full-grid' : 'is-horizontal-grid'}`}
           role="region"
-          aria-label={`${activeScopeMeta?.label || '原始'}数据工作表`}
+          aria-label={tf('{scope}数据工作表', '{scope} data sheet', { scope: activeScopeMeta?.label || t('原始', 'Raw') })}
           onPointerDownCapture={onPointerDownCapture}
           onClickCapture={onClickCapture}
           onKeyDownCapture={handleGridKeyDown}
@@ -1906,13 +1918,14 @@ export default function RawDataPage({
           }}
         >
           <AgGridReact<GridRow>
+            key={locale}
             ref={gridRef}
             theme={gridTheme}
             rowData={quickFilteredRows}
             columnDefs={columnDefs}
             defaultColDef={defaultColDef}
             tooltipShowDelay={240}
-            localeText={CHINESE_GRID_LOCALE}
+            localeText={gridLocaleText}
             quickFilterText={query}
             pagination={false}
             animateRows={false}
@@ -1953,16 +1966,22 @@ export default function RawDataPage({
           <div className="raw-wb-status-left">
             <span>
               {loading
-                ? '正在同步快照…'
+                ? t('正在同步快照…', 'Syncing snapshot…')
                 : displayedRowCount === allRows.length
-                  ? `共 ${num(allRows.length)} 行`
-                  : `显示 ${num(displayedRowCount)} / ${num(allRows.length)} 行`}
+                  ? tf('共 {total} 行', '{total} rows', { total: nf(allRows.length) })
+                  : tf('显示 {shown} / {total} 行', 'Showing {shown} / {total} rows', {
+                      shown: nf(displayedRowCount),
+                      total: nf(allRows.length),
+                    })}
             </span>
             <span className="raw-wb-status-dot" aria-hidden="true">
               ·
             </span>
             <span>
-              {selectedColumns.length} 列（冻结 {pinnedLeftKeys.length} 列）
+              {tf('{cols} 列（冻结 {pinned} 列）', '{cols} cols ({pinned} frozen)', {
+                cols: selectedColumns.length,
+                pinned: pinnedLeftKeys.length,
+              })}
             </span>
             {checkedRowIds.size > 0 && (
               <>
@@ -1970,14 +1989,14 @@ export default function RawDataPage({
                   ·
                 </span>
                 <span className="raw-wb-status-highlight">
-                  已勾选 {num(checkedRowIds.size)} 行
+                  {tf('已勾选 {count} 行', '{count} selected', { count: nf(checkedRowIds.size) })}
                 </span>
                 <button
                   type="button"
                   className="raw-wb-status-link"
                   onClick={() => setCheckedRowIds(new Set())}
                 >
-                  清空勾选
+                  {t('清空勾选', 'Clear Selection')}
                 </button>
               </>
             )}
@@ -1985,9 +2004,9 @@ export default function RawDataPage({
 
           <div className="raw-wb-status-right">
             {selectionStats ? (
-              <div className="raw-wb-calc-strip" aria-label="框选区域实时汇总">
+              <div className="raw-wb-calc-strip" aria-label={t('框选区域实时汇总', 'Live selection summary')}>
                 <span>
-                  选区{' '}
+                  {t('选区', 'Sel')}{' '}
                   <strong>
                     {selectionStats.rowCount}×{selectionStats.colCount}
                   </strong>
@@ -1995,42 +2014,47 @@ export default function RawDataPage({
                 {selectionStats.numericCount > 0 && (
                   <>
                     <span>
-                      计数 <strong>{num(selectionStats.numericCount)}</strong>
+                      {t('计数', 'Count')} <strong>{nf(selectionStats.numericCount)}</strong>
                     </span>
                     <button
                       type="button"
                       className="raw-wb-calc-copy"
-                      title="点击复制求和结果"
+                      title={t('点击复制求和结果', 'Click to copy sum')}
                       onClick={() => {
                         void writeTextToClipboard(
                           String(selectionStats.sum),
                         ).then((ok) => {
                           if (ok) {
                             toast.success(
-                              `已复制求和值：${formatStatNumber(selectionStats.sum)}`,
+                              tf('已复制求和值：{val}', 'Copied sum: {val}', {
+                                val: formatStatNumber(selectionStats.sum),
+                              }),
                             );
                           }
                         });
                       }}
                     >
-                      求和{' '}
+                      {t('求和', 'Sum')}{' '}
                       <strong>{formatStatNumber(selectionStats.sum)}</strong>
                     </button>
                     <span>
-                      均值 <strong>{formatStatNumber(selectionStats.avg)}</strong>
+                      {t('均值', 'Avg')} <strong>{formatStatNumber(selectionStats.avg)}</strong>
                     </span>
                     <span>
-                      最小 <strong>{formatStatNumber(selectionStats.min)}</strong>
+                      {t('最小', 'Min')} <strong>{formatStatNumber(selectionStats.min)}</strong>
                     </span>
                     <span>
-                      最大 <strong>{formatStatNumber(selectionStats.max)}</strong>
+                      {t('最大', 'Max')} <strong>{formatStatNumber(selectionStats.max)}</strong>
                     </span>
                   </>
                 )}
               </div>
             ) : (
               <span className="raw-wb-status-hint">
-                左键拖选可实时统计并 Ctrl+C 复制 · 右键查看更多操作 · 双击行打开决策详情
+                {t(
+                  '左键拖选可实时统计并 Ctrl+C 复制 · 右键查看更多操作 · 双击行打开决策详情',
+                  'Drag to select & Ctrl+C copy · Right-click for actions · Double-click row for details',
+                )}
               </span>
             )}
           </div>
@@ -2113,7 +2137,7 @@ export default function RawDataPage({
       {drawerOpen && selectedItem && (
         <aside
           className="raw-detail-layer"
-          aria-label={`${show(selectedItem.cells.skuCode)} SKU 决策分析坞`}
+          aria-label={tf('{sku} SKU 决策分析坞', '{sku} SKU Decision Dock', { sku: show(selectedItem.cells.skuCode) })}
         >
           <div
             ref={drawerRef}

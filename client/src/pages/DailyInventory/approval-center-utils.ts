@@ -1,3 +1,10 @@
+import {
+  getActiveLocale,
+  tdStatic,
+  translateCountryScope,
+  tStatic,
+  type AppLocale,
+} from '@/i18n';
 import type {
   InventoryApprovalRequest,
 } from '@shared/api.interface';
@@ -7,6 +14,7 @@ export interface CountryPositionDiff {
   before: string;
   after: string;
   isChanged: boolean;
+  tierKind?: 'weed-out' | 'keep' | 'other';
 }
 
 export interface ConfigUpdateParsedDiff {
@@ -48,15 +56,18 @@ export function filterApprovalRequests(
   });
 }
 
-function formatApprovalSize(size: any): string {
+function formatApprovalSize(size: unknown, locale: AppLocale = getActiveLocale()): string {
   if (!size) return '';
   const str = String(size).trim();
   if (!str) return '';
   const clean = str.replace(/[\s]*码$/, '');
-  return `${clean} 码`;
+  return locale === 'en' ? `Size ${clean}` : `${clean} 码`;
 }
 
-export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
+export function parseConfigUpdateItem(
+  update: Record<string, any>,
+  locale: AppLocale = getActiveLocale(),
+): ConfigUpdateParsedDiff {
   const spu = String(update?.spu || update?.styleId || update?.skuCode || '-');
   const isSku = update?.type === 'sku' || Boolean(update?.sku);
   const isSpu = update?.type === 'spu';
@@ -64,8 +75,9 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
   let color = '-';
   if (isSku) {
     const skuCode = String(update?.sku || update?.skuCode || '');
-    const colorName = String(update?.color || update?.colorName || '');
-    const sizeName = formatApprovalSize(update?.size);
+    const rawColorName = String(update?.color || update?.colorName || '');
+    const colorName = rawColorName ? tdStatic(rawColorName, locale) : '';
+    const sizeName = formatApprovalSize(update?.size, locale);
     if (colorName && skuCode) {
       color = `${colorName} / ${skuCode}${sizeName ? ` (${sizeName})` : ''}`;
     } else if (skuCode) {
@@ -74,25 +86,24 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
       color = colorName || sizeName || '-';
     }
   } else if (isSpu) {
-    color = '款式定位 (全款)';
+    color = tStatic('款式定位 (全款)', 'Style-wide Positioning', locale);
   } else {
-    color = String(
-      update?.color ||
-        update?.colorName ||
-        (formatApprovalSize(update?.size) || '-'),
-    );
+    const rawColor = update?.color || update?.colorName;
+    color = rawColor
+      ? tdStatic(String(rawColor), locale)
+      : (formatApprovalSize(update?.size, locale) || '-');
   }
   const oldPositions = update?.oldPositions || {};
+  const unassignedLabel = tStatic('未定位', 'Unassigned', locale);
 
   // 1. 多国定位对比
   const positionDiffs: CountryPositionDiff[] = APPROVAL_COUNTRIES.map((c) => {
     const afterVal = isSpu
       ? (update?.[c.spuKey] ?? update?.[c.key])
       : (update?.[c.skuKey] ?? update?.[c.key] ?? update?.[c.spuKey]);
-    const beforeVal =
-      (isSpu
-        ? (oldPositions[c.spuKey] ?? oldPositions[c.key])
-        : (oldPositions[c.skuKey] ?? oldPositions[c.key] ?? oldPositions[c.spuKey])) || '未定位';
+    const beforeRaw = isSpu
+      ? (oldPositions[c.spuKey] ?? oldPositions[c.key])
+      : (oldPositions[c.skuKey] ?? oldPositions[c.key] ?? oldPositions[c.spuKey]);
     const hasAfter = afterVal !== undefined && afterVal !== null && afterVal !== '';
     const hasBefore = isSpu
       ? Boolean(oldPositions[c.spuKey] || oldPositions[c.key])
@@ -100,19 +111,24 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
     if (!hasAfter && !hasBefore) {
       return null;
     }
+    const rawBefore = beforeRaw ? String(beforeRaw) : '';
+    const rawAfter = hasAfter ? String(afterVal) : '';
+    const tierKind: CountryPositionDiff['tierKind'] =
+      rawAfter === '淘汰' ? 'weed-out' : rawAfter === '保留' ? 'keep' : 'other';
     return {
-      label: c.label,
-      before: String(beforeVal || '未定位'),
-      after: String(afterVal || '未定位'),
-      isChanged: beforeVal !== (afterVal || '未定位'),
+      label: translateCountryScope(c.label, locale),
+      before: rawBefore ? tdStatic(rawBefore, locale) : unassignedLabel,
+      after: rawAfter ? tdStatic(rawAfter, locale) : unassignedLabel,
+      isChanged: rawBefore !== rawAfter,
+      tierKind,
     };
   }).filter(Boolean) as CountryPositionDiff[];
 
   // 2. 商品状态对比（在售 / 淘汰等）
   const statusDiff = update?.productStatus
     ? {
-        before: String(update.oldProductStatus || '在售'),
-        after: String(update.productStatus),
+        before: tdStatic(String(update.oldProductStatus || '在售'), locale),
+        after: tdStatic(String(update.productStatus), locale),
       }
     : null;
 
@@ -122,7 +138,7 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
       ? {
           before: update.oldTargetSales ?? '-',
           after: update.targetSales ?? '-',
-          unit: '件',
+          unit: tStatic('件', 'pcs', locale),
         }
       : null;
 
@@ -136,7 +152,7 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
           before:
             beforeRatio != null
               ? `${(Number(beforeRatio) * 100).toFixed(isColorRatio ? 2 : 0)}%`
-              : isColorRatio ? '未确认' : '-',
+              : isColorRatio ? tStatic('未确认', 'Unconfirmed', locale) : '-',
           after:
             afterRatio != null
               ? `${(Number(afterRatio) * 100).toFixed(isColorRatio ? 2 : 0)}%`
@@ -191,37 +207,39 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
   }
 
   // 6. 确定变更维度标签
-  let dimensionLabel = '配置参数';
+  let dimensionLabel = tStatic('配置参数', 'Config Parameters', locale);
   if (isSku) {
     if (positionDiffs.length > 0 && statusDiff) {
-      dimensionLabel = 'SKU定位与状态';
+      dimensionLabel = tStatic('SKU定位与状态', 'SKU Positioning & Status', locale);
     } else if (positionDiffs.length > 0) {
-      dimensionLabel = '单SKU定位';
+      dimensionLabel = tStatic('单SKU定位', 'Single SKU Positioning', locale);
     } else if (statusDiff) {
-      dimensionLabel = 'SKU商品状态';
+      dimensionLabel = tStatic('SKU商品状态', 'SKU Product Status', locale);
     } else {
-      dimensionLabel = 'SKU参数';
+      dimensionLabel = tStatic('SKU参数', 'SKU Parameters', locale);
     }
   } else if (isSpu) {
     if (positionDiffs.length > 0 && statusDiff) {
-      dimensionLabel = 'SPU定位与状态';
+      dimensionLabel = tStatic('SPU定位与状态', 'SPU Positioning & Status', locale);
     } else if (positionDiffs.length > 0) {
-      dimensionLabel = 'SPU款式定位';
+      dimensionLabel = tStatic('SPU款式定位', 'SPU Positioning', locale);
     } else if (statusDiff) {
-      dimensionLabel = 'SPU商品状态';
+      dimensionLabel = tStatic('SPU商品状态', 'SPU Product Status', locale);
     } else {
-      dimensionLabel = '款式参数';
+      dimensionLabel = tStatic('款式参数', 'Style Parameters', locale);
     }
   } else if (positionDiffs.length > 0 && statusDiff) {
-    dimensionLabel = '定位与状态';
+    dimensionLabel = tStatic('定位与状态', 'Positioning & Status', locale);
   } else if (positionDiffs.length > 0) {
-    dimensionLabel = '产品定位';
+    dimensionLabel = tStatic('产品定位', 'Product Positioning', locale);
   } else if (statusDiff) {
-    dimensionLabel = '商品状态';
+    dimensionLabel = tStatic('商品状态', 'Product Status', locale);
   } else if (targetDiff) {
-    dimensionLabel = '月度目标';
+    dimensionLabel = tStatic('月度目标', 'Monthly Target', locale);
   } else if (ratioDiff) {
-    dimensionLabel = isColorRatio ? '款色确认比例' : '返单比例';
+    dimensionLabel = isColorRatio
+      ? tStatic('款色确认比例', 'Confirmed Color Ratio', locale)
+      : tStatic('返单比例', 'Allocation Ratio', locale);
   }
 
   return {
@@ -236,20 +254,26 @@ export function parseConfigUpdateItem(update: any): ConfigUpdateParsedDiff {
   };
 }
 
-export function formatApprovalDateTime(value: string | null | undefined): string {
+export function formatApprovalDateTime(
+  value: string | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? '—'
-    : date.toLocaleString('zh-CN', { hour12: false });
+    : date.toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN', { hour12: false });
 }
 
-export function getApprovalStatusText(status: InventoryApprovalRequest['status']): string {
+export function getApprovalStatusText(
+  status: InventoryApprovalRequest['status'],
+  locale: AppLocale = getActiveLocale(),
+): string {
   const map: Record<InventoryApprovalRequest['status'], string> = {
-    pending: '待审批',
-    approved: '已通过',
-    rejected: '已驳回',
-    withdrawn: '已撤回',
+    pending: tStatic('待审批', 'Pending', locale),
+    approved: tStatic('已通过', 'Approved', locale),
+    rejected: tStatic('已驳回', 'Rejected', locale),
+    withdrawn: tStatic('已撤回', 'Withdrawn', locale),
   };
   return map[status] || status;
 }

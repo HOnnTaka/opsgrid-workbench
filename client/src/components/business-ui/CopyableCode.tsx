@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useState, useCallback, useRef, memo } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLocale } from '@/i18n';
 
 /**
  * 复制文本到剪贴板（优先原生 navigator.clipboard，回退至 textarea 模拟）
@@ -81,7 +82,7 @@ export interface CopyableCodeProps {
  */
 export const CopyableCode = memo(function CopyableCode({
   code,
-  label = '代码',
+  label,
   className = '',
   textClassName = '',
   iconSize = 11,
@@ -92,6 +93,8 @@ export const CopyableCode = memo(function CopyableCode({
   selectOnClick = true,
   onCopied,
 }: CopyableCodeProps) {
+  const { t, tf, td } = useLocale();
+  const displayLabel = label ? td(label) : t('代码', 'Code');
   const [copied, setCopied] = useState(false);
   const textRef = useRef<HTMLSpanElement>(null);
 
@@ -107,22 +110,27 @@ export const CopyableCode = memo(function CopyableCode({
       const ok = await copyToClipboard(code);
       if (ok) {
         setCopied(true);
-        toast.success(`已复制${label}: ${code}`);
+        toast.success(tf('已复制{label}: {code}', 'Copied {label}: {code}', { label: displayLabel, code }));
         setTimeout(() => setCopied(false), 1500);
         onCopied?.(code);
       } else {
-        toast.error('复制失败，请手动选择复制');
+        toast.error(t('复制失败，请手动选择复制', 'Copy failed, please copy manually'));
       }
     },
-    [code, label, selectOnClick, onCopied],
+    [code, displayLabel, selectOnClick, onCopied, t, tf],
   );
 
   const commonProps = {
     className: `copyable-code-wrapper whitespace-nowrap ${inline ? 'is-inline' : ''} ${copied ? 'is-copied' : ''} ${className}`,
     onClick: handleCopy,
     onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
-    title: title || `单击选中并复制${label}: ${code}`,
-    'aria-label': `复制${label} ${code}`,
+    title:
+      title ||
+      tf('单击选中并复制{label}: {code}', 'Click to select & copy {label}: {code}', {
+        label: displayLabel,
+        code,
+      }),
+    'aria-label': tf('复制{label} {code}', 'Copy {label} {code}', { label: displayLabel, code }),
   };
 
   const content = (

@@ -1,4 +1,5 @@
 import { getDataloom } from '@/platform-kit/dataloom';
+import { getActiveLocale, nfStatic, tdStatic, tfStatic, tStatic, type AppLocale } from '@/i18n';
 import { logger } from '@/platform-kit/logger';
 import { getDefaultBucketId } from '@/platform-kit/tools/storage';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
@@ -81,6 +82,51 @@ export const WORKFLOW_STAGES: readonly WorkflowStageDef[] = [
   },
 ] as const;
 
+const WORKFLOW_STAGES_EN: readonly WorkflowStageDef[] = [
+  {
+    stage: 1,
+    shortTitle: 'Decision Sheet',
+    title: '1. Decision Sheet',
+    subtitle: 'V10 order suggestions & cloud sheet publish',
+  },
+  {
+    stage: 2,
+    shortTitle: 'Pull & Validate',
+    title: '2. Pull & Validate',
+    subtitle: 'Direct cloud sync, 6-rule check & remark parsing',
+  },
+  {
+    stage: 3,
+    shortTitle: 'Molding Solver',
+    title: '3. Molding Solver',
+    subtitle: 'Mold rule matching, grouping & make-up rerun',
+  },
+  {
+    stage: 4,
+    shortTitle: 'Round-2 & Summary',
+    title: '4. Round-2 & SKU Summary',
+    subtitle: 'Manual adjustments, AO backfill & sheet sync',
+  },
+  {
+    stage: 5,
+    shortTitle: 'Executive Review',
+    title: '5. Executive Review',
+    subtitle: 'New styles, budget scenarios & sign-off',
+  },
+  {
+    stage: 6,
+    shortTitle: 'Final Archive',
+    title: '6. Final Archive',
+    subtitle: 'Lock cloud sheets, archive Excels & cold storage',
+  },
+] as const;
+
+export function getWorkflowStages(
+  locale: AppLocale = getActiveLocale(),
+): readonly WorkflowStageDef[] {
+  return locale === 'en' ? WORKFLOW_STAGES_EN : WORKFLOW_STAGES;
+}
+
 export const BATCH_STATUS_LABELS: Readonly<
   Record<ReplenishmentBatchStatus, string>
 > = {
@@ -92,6 +138,26 @@ export const BATCH_STATUS_LABELS: Readonly<
   leader_ready: '审核版已生成',
   archived: '已定稿归档',
 };
+
+const BATCH_STATUS_LABELS_EN: Readonly<
+  Record<ReplenishmentBatchStatus, string>
+> = {
+  draft: 'Draft (Pending Export)',
+  round1_exported: 'R1 Exported',
+  round1_uploaded: 'R1 Synced',
+  molding_done: 'Molding Done',
+  round2_confirmed: 'R2 Confirmed',
+  leader_ready: 'Review Ready',
+  archived: 'Archived',
+};
+
+export function getBatchStatusLabel(
+  status: ReplenishmentBatchStatus,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const map = locale === 'en' ? BATCH_STATUS_LABELS_EN : BATCH_STATUS_LABELS;
+  return map[status] || status;
+}
 
 export const ARTIFACT_STAGE_LABELS: Readonly<
   Record<WorkflowArtifactStage, string>
@@ -108,12 +174,249 @@ export const ARTIFACT_STAGE_LABELS: Readonly<
   archive_bundle: '⑥ 定稿归档索引',
 };
 
+const ARTIFACT_STAGE_LABELS_EN: Readonly<
+  Record<WorkflowArtifactStage, string>
+> = {
+  decision_v1: '1. R1 Decision Sheet (Initial)',
+  decision_upload_r1: '2. R1 Uploaded File',
+  molding_v1: '3. Molding Workbook (7 Sheets)',
+  decision_ao: '4. AO Decision Sheet (41 Cols)',
+  decision_upload_r2: '4. R2 Uploaded File',
+  molding_adjustments_upload: '4. R2 Adjustment File',
+  sku_summary: '4. SKU Summary (25 Cols)',
+  new_products_upload: '5. New Products File',
+  leader_review: '5. Executive Review (6 Sheets)',
+  archive_bundle: '6. Archive Index',
+};
+
+export function getArtifactStageLabel(
+  stage: WorkflowArtifactStage,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const map = locale === 'en' ? ARTIFACT_STAGE_LABELS_EN : ARTIFACT_STAGE_LABELS;
+  return map[stage] || stage;
+}
+
 export const ORDER_ROUND_MODE_LABELS: Readonly<Record<OrderRoundMode, string>> =
   {
     first_active_round: '首轮有效单（默认）',
     current_round_only: '仅当前轮次',
     all_rounds_sum: '全轮次累计',
   };
+
+const ORDER_ROUND_MODE_LABELS_EN: Readonly<Record<OrderRoundMode, string>> = {
+  first_active_round: 'First Active Round (Default)',
+  current_round_only: 'Current Round Only',
+  all_rounds_sum: 'All Rounds Cumulative',
+};
+
+export function getOrderRoundModeLabel(
+  mode: OrderRoundMode,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const map =
+    locale === 'en' ? ORDER_ROUND_MODE_LABELS_EN : ORDER_ROUND_MODE_LABELS;
+  return map[mode] || mode;
+}
+
+export function getOrderRoundModeOptions(
+  locale: AppLocale = getActiveLocale(),
+): Array<{ value: OrderRoundMode; label: string }> {
+  const map =
+    locale === 'en' ? ORDER_ROUND_MODE_LABELS_EN : ORDER_ROUND_MODE_LABELS;
+  return (Object.entries(map) as Array<[OrderRoundMode, string]>).map(
+    ([value, label]) => ({ value, label }),
+  );
+}
+
+const WORKFLOW_EXACT_EN: Record<string, string> = {
+  配码范围: 'Molding Scope',
+  模具基数与成组门槛: 'Mold Base & Group Threshold',
+  并组红线: 'Merge Group Guardrail',
+  拉码汇总: 'Size-Pull Summary',
+  超产调剂: 'Overproduction Rebalance',
+  配码汇总规模: 'Molding Scale Summary',
+  历史拍板特例: 'Historical Overrides',
+  原冷粘需求按20向上取整: 'Cemented demand rounded up to 20s',
+  '原冷粘需求按 20 向上取整': 'Cemented demand rounded up to 20s',
+  Excel手工二轮上传: 'Round-2 Excel Manual Upload',
+  表格导入新品: 'Imported New Product Sheet',
+  回填AO决策表: 'AO Decision Sheet',
+  注塑配码清单: 'Injection Molding Workbook',
+  'SKU汇总': 'SKU Summary',
+  精简调整表: 'Compact Adjustment Sheet',
+  二轮人工微调: 'Round-2 manual adjustment',
+  '方案 A：仅 P0 断货保底': 'Plan A: P0 Stockout Protection Only',
+  '方案 B：P0 + 新加色': 'Plan B: P0 + New Colors',
+  '方案 C：P0 + 全部新品': 'Plan C: P0 + All New Styles',
+  等待服务端预算核算结果: 'Waiting for server budget calculation',
+  目标期: 'Target Period',
+  '仅工艺为「注塑」的 SKU 参与配码；冷粘与待补 SKU 直接按决策量向上取整 20 下单。':
+    'Only Injection Molding SKUs enter the solver; Cemented and Pending Craft SKUs are rounded up directly to multiples of 20.',
+  '1 个模位 × 1 轮 = 110 双；每组 10~12 个模位且至少 4 个尺码，按偏差 1.5×Σ欠产 + 1.0×Σ超产 确定性择优（同分优先模位多）。':
+    '1 mold slot x 1 round = 110 prs; each group uses 10-12 slots across >= 4 sizes, minimizing 1.5*under + 1.0*over (tie-breaker: more slots).',
+  '严格先并组后拉码，仅配比规则明确声明「可通用配比」或跨款拉通的颜色可并组，组名全写所有参与颜色。':
+    'Group first, then pull sizes. Only colors explicitly marked as shared ratio or cross-style mergeable may form a group.',
+  '本次所有注塑组均已满足 ≥4 码且 ≥10 模门槛，无需额外拉码。':
+    'All molding groups already meet >= 4 sizes and >= 10 molds; no extra size-pull required.',
+  '本次无单码超产 >200 双需调剂记录。':
+    'No single size exceeded > 200 prs overproduction requiring rebalance.',
+  'AST-115 强制按注塑配码；AST-116 按规则表规格(40-45码)与工艺正常判定；AST-117-06 补登 2 个模位；AST-118 灰蓝锁定 10 模多轮。':
+    'AST-115 forced to Injection Molding; AST-116 follows rule spec (40-45) & craft; AST-117-06 +2 slots; AST-118 Slate Blue locked to 10 molds/round.',
+  '已同步云端工作表与制品': 'Synced cloud sheets & artifacts',
+  '拉取多维表数据': 'Pull cloud sheet data',
+  '计算二轮调整与AO列': 'Recalculate R2 adjustments & AO column',
+  '同步生成并上传Excel制品': 'Generate & upload Excel artifacts',
+};
+
+export function translateWorkflowDynamicText(
+  text: string | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  if (!text) return '';
+  const raw = String(text);
+  if (locale === 'zh-CN') return raw;
+  const trimmed = raw.trim();
+  if (!trimmed) return raw;
+  if (WORKFLOW_EXACT_EN[trimmed]) return WORKFLOW_EXACT_EN[trimmed];
+  let out = tdStatic(trimmed, locale);
+  if (!/[\u4e00-\u9fff]/.test(out)) return out;
+  if (WORKFLOW_EXACT_EN[out]) return WORKFLOW_EXACT_EN[out];
+
+  // Dynamic patterns from workflow-engine / injection-molding / validators
+  const fourSiteTitle = out.match(/^(\d{4}-\d{2}-\d{2})\s*四国补货下单$/);
+  if (fourSiteTitle) {
+    return `${fourSiteTitle[1]} 4-Site Replenishment`;
+  }
+
+  const coldPull = out.match(
+    /^冷粘同色仅\s*(\d+)\s*码\s*\(<(\d+)码\)，按尺码曲线从同 SKC 补齐 20 双步进\s*(\d+)\s*双$/,
+  );
+  if (coldPull) {
+    return `Cemented color has only ${coldPull[1]} size(s) (<${coldPull[2]}); added ${coldPull[3]} prs (step 20) from sibling sizes via size curve.`;
+  }
+
+  const pullSummary = out.match(
+    /^共拉起\s*(\d+)\s*个未下单码，合计\s*\+(\d+)\s*双（每码基数 110 双，达 ≥4 码且 ≥10 模立即停止）。$/,
+  );
+  if (pullSummary) {
+    return `Pulled ${pullSummary[1]} un-ordered size(s), +${pullSummary[2]} prs total (110 prs/slot; stops once >=4 sizes & >=10 molds reached).`;
+  }
+
+  const rebalanceSummary = out.match(
+    /^共触发\s*(\d+)\s*次组内超产 >200 双调剂/,
+  );
+  if (rebalanceSummary) {
+    return `Triggered ${rebalanceSummary[1]} intra-group rebalance(s) for >200 prs overproduction (prioritizing adjacent un-ordered -> existing sizes -> reducing mold slots).`;
+  }
+
+  const scaleSummary = out.match(
+    /^原始注塑需求\s*(\d+)\s*双（拉码后\s*(\d+)\s*双），共排\s*(\d+)\s*组，配码产量\s*(\d+)\s*双，取整 20 后最终下单\s*(\d+)\s*双；未配码\s*(\d+)\s*个 SKU。$/,
+  );
+  if (scaleSummary) {
+    return `Orig molding demand ${scaleSummary[1]} prs (${scaleSummary[2]} prs post-pull), ${scaleSummary[3]} group(s), output ${scaleSummary[4]} prs, final rounded-20 order ${scaleSummary[5]} prs; ${scaleSummary[6]} unmatched SKU(s).`;
+  }
+
+  const pullLog = out.match(
+    /^原组仅\s*(\d+)\s*码\s*\/\s*(\d+)\s*模位（(.+?)厂需 ≥(\d+)\s*码且 ≥(\d+)\s*模），拉起邻近码（.+?厂配比\s*(\d+)）→\s*现\s*(\d+)\s*码\s*\/\s*(\d+)\s*模$/,
+  );
+  if (pullLog) {
+    return `Orig group had ${pullLog[1]} sizes / ${pullLog[2]} slots (${pullLog[3]} requires >=${pullLog[4]} sizes & >=${pullLog[5]} molds); pulled adjacent size (cap ${pullLog[6]}) -> now ${pullLog[7]} sizes / ${pullLog[8]} molds.`;
+  }
+
+  const unmatchedGroup = out.match(
+    /^该组当前有需求\s*(\d+)\s*码，经拉码与多厂求解仍无法满足 ≥(\d+)\s*码且\s*(\d+)~(\d+)\s*模整组约束$/,
+  );
+  if (unmatchedGroup) {
+    return `Group has ${unmatchedGroup[1]} active size(s); still cannot meet >=${unmatchedGroup[2]} sizes & ${unmatchedGroup[3]}-${unmatchedGroup[4]} molds across factories after pull.`;
+  }
+
+  const reb1 = out.match(
+    /^([A-Z0-9-]+)\s*超产\s*(\d+)\s*双\s*\(>200\)，转 1 模给同组原未下单相邻码\s*([A-Z0-9-]+)/,
+  );
+  if (reb1) {
+    return `${reb1[1]} overproduced by ${reb1[2]} prs (>200); shifted 1 slot to adjacent un-ordered ${reb1[3]} (group output unchanged).`;
+  }
+
+  const reb2 = out.match(
+    /^([A-Z0-9-]+)\s*超产\s*(\d+)\s*双\s*\(>200\)，转 1 模给同组已有码\s*([A-Z0-9-]+)/,
+  );
+  if (reb2) {
+    return `${reb2[1]} overproduced by ${reb2[2]} prs (>200); shifted 1 slot to existing ${reb2[3]} (post-transfer <=200 over, lower variance).`;
+  }
+
+  const reb3 = out.match(
+    /^([A-Z0-9-]+)\s*超产\s*(\d+)\s*双\s*\(>200\)\s*且无合适接收方，组总模\s*(\d+)\s*>\s*10，减 1 模位降低偏差$/,
+  );
+  if (reb3) {
+    return `${reb3[1]} overproduced by ${reb3[2]} prs (>200) with no receiver; reduced 1 slot (group molds ${reb3[3]} > 10).`;
+  }
+
+  // Validation messages
+  const valMissing = out.match(
+    /^(\S+)（([^）]+)）建议下单\s*(\d+)\s*双但尚未填写「确认」列$/,
+  );
+  if (valMissing) {
+    return `${valMissing[1]} (${valMissing[2]}): suggested ${valMissing[3]} prs, missing Confirm (AK) action`;
+  }
+  const valInvalidAction = out.match(
+    /^(\S+)（([^）]+)）「确认」列值「([^」]+)」无效，请选用标准下拉选项$/,
+  );
+  if (valInvalidAction) {
+    return `${valInvalidAction[1]} (${valInvalidAction[2]}): invalid Confirm value "${valInvalidAction[3]}"`;
+  }
+  const valInvalidQty = out.match(
+    /^(\S+)（([^）]+)）选择「⭐自填」但自填数量无效或 ≤ 0$/,
+  );
+  if (valInvalidQty) {
+    return `${valInvalidQty[1]} (${valInvalidQty[2]}): Custom Qty selected but qty is invalid or <= 0`;
+  }
+  const valUnexpQty = out.match(
+    /^(\S+)（([^）]+)）确认为「([^」]+)」却填写了自填数量\s*(.+)$/,
+  );
+  if (valUnexpQty) {
+    const act = valUnexpQty[3] === '空' ? 'Empty' : tdStatic(valUnexpQty[3], locale);
+    return `${valUnexpQty[1]} (${valUnexpQty[2]}): Confirm is "${act}" but Custom Qty ${valUnexpQty[4]} is filled`;
+  }
+  const valRemark = out.match(
+    /^(\S+)（([^）]+)）备注包含\s*(\d+)\s*条补码指令尚未应用$/,
+  );
+  if (valRemark) {
+    return `${valRemark[1]} (${valRemark[2]}): ${valRemark[3]} unapplied size-supplement instruction(s) in Remark`;
+  }
+  const valMult20 = out.match(
+    /^(\S+)（([^）]+)）最终下单量\s*(\d+)\s*不是 20 的倍数$/,
+  );
+  if (valMult20) {
+    return `${valMult20[1]} (${valMult20[2]}): final qty ${valMult20[3]} is not a multiple of 20`;
+  }
+  const valMixed = out.match(
+    /^(\S+)\s*跨国家存在不同确认决策（([^）]+)）$/,
+  );
+  if (valMixed) {
+    const mappedCountries = valMixed[2]
+      .split(/[、,]/)
+      .map((pair) => {
+        const [cc, act] = pair.split(':');
+        return `${cc}:${tdStatic(act, locale)}`;
+      })
+      .join(', ');
+    return `${valMixed[1]} has mixed decisions across sites (${mappedCountries})`;
+  }
+
+  // Country list / phrase fallback
+  out = out
+    .replace(/泰国/g, 'Thailand')
+    .replace(/菲律宾/g, 'Philippines')
+    .replace(/印度尼西亚/g, 'Indonesia')
+    .replace(/印尼/g, 'Indonesia')
+    .replace(/马来西亚/g, 'Malaysia')
+    .replace(/马来/g, 'Malaysia')
+    .replace(/(\d{2,3}(?:\.\d+)?W?)码\*/g, '$1*')
+    .replace(/、/g, ', ');
+
+  return out;
+}
 
 export type ReplenishmentBatchViewDto = ReplenishmentBatchDto & {
   title?: string | null;
@@ -294,23 +597,31 @@ export function formatOrderDateCompact(dateStr?: string | null): string {
   return formatWorkflowOrderDateCompact(dateStr);
 }
 
-export function formatWorkflowInt(value: number | null | undefined): string {
+export function formatWorkflowInt(
+  value: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return '0';
   }
-  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(
-    Math.round(value),
-  );
+  return nfStatic(Math.round(value), { maximumFractionDigits: 0 }, locale);
 }
 
-export function formatWorkflowYuan(value: number | null | undefined): string {
+export function formatWorkflowYuan(
+  value: number | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return '—';
   }
-  return `¥${new Intl.NumberFormat('zh-CN', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value)}`;
+  return `¥${nfStatic(
+    value,
+    {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    },
+    locale,
+  )}`;
 }
 
 export function formatDateTimeShort(iso?: string | null): string {
@@ -347,19 +658,19 @@ export function extractWorkflowErrorMessage(
     };
     const respMsg = errObj.response?.data?.message;
     if (Array.isArray(respMsg)) {
-      const joined = respMsg.filter(Boolean).join('；');
+      const joined = respMsg.filter(Boolean).map((m) => tdStatic(String(m))).join('；');
       if (joined) return joined;
     } else if (typeof respMsg === 'string' && respMsg.trim()) {
-      return respMsg.trim();
+      return tdStatic(respMsg.trim());
     }
     if (
       typeof errObj.response?.data?.error === 'string' &&
       errObj.response.data.error.trim()
     ) {
-      return errObj.response.data.error.trim();
+      return tdStatic(errObj.response.data.error.trim());
     }
     if (typeof errObj.message === 'string' && errObj.message.trim()) {
-      return errObj.message.trim();
+      return tdStatic(errObj.message.trim());
     }
   }
   return fallback;
@@ -432,14 +743,26 @@ function readFileAsBase64(file: File): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => {
-      reject(new Error(`读取文件 ${file.name} 失败，请重试。`));
+      reject(
+        new Error(
+          tfStatic('读取文件 {name} 失败，请重试。', 'Failed to read file {name}; please retry.', {
+            name: file.name,
+          }),
+        ),
+      );
     };
     reader.onload = () => {
       const raw = typeof reader.result === 'string' ? reader.result : '';
       const commaIdx = raw.indexOf(',');
       const base64 = commaIdx >= 0 ? raw.slice(commaIdx + 1) : raw;
       if (!base64) {
-        reject(new Error(`文件 ${file.name} 内容为空。`));
+        reject(
+          new Error(
+            tfStatic('文件 {name} 内容为空。', 'File {name} is empty.', {
+              name: file.name,
+            }),
+          ),
+        );
         return;
       }
       resolve(base64);
@@ -453,7 +776,9 @@ async function prepareWorkflowExcelUploadPayload(
   scope: string,
 ): Promise<ExcelUploadJsonPayload> {
   if (!file || file.size <= 0) {
-    throw new Error('所选 Excel 文件为空，请重新选择有效文件。');
+    throw new Error(
+      tStatic('所选 Excel 文件为空，请重新选择有效文件。', 'Selected Excel file is empty. Please choose a valid file.'),
+    );
   }
 
   try {
@@ -494,7 +819,11 @@ async function prepareWorkflowExcelUploadPayload(
 
   if (file.size > MAX_BASE64_FALLBACK_FILE_BYTES) {
     throw new Error(
-      `对象存储上传失败且当前文件过大（${(file.size / 1024 / 1024).toFixed(1)} MB），请重试上传，或在阶段①切换为「链接图」导出后再上传。`,
+      tfStatic(
+        '对象存储上传失败且当前文件过大（{mb} MB），请重试上传，或在阶段①切换为「链接图」导出后再上传。',
+        'Object storage upload failed and file is too large ({mb} MB). Please retry or export with "Image Formula" mode in Stage 1.',
+        { mb: (file.size / 1024 / 1024).toFixed(1) },
+      ),
     );
   }
 

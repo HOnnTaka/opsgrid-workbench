@@ -1,4 +1,5 @@
 import { isLegacyHiddenInventoryField } from '@shared/daily-inventory-fields';
+import { getActiveLocale, tStatic, type AppLocale } from '@/i18n';
 import type { Column, Item } from '../types';
 import {
   classifyRawColumn,
@@ -61,6 +62,7 @@ export interface ExportRawExcelOptions {
   scope: FieldScope;
   scopeLabel: string;
   fileName: string;
+  locale?: AppLocale;
 }
 
 export async function exportRawViewToExcel({
@@ -71,6 +73,7 @@ export async function exportRawViewToExcel({
   scope,
   scopeLabel,
   fileName,
+  locale = getActiveLocale(),
 }: ExportRawExcelOptions): Promise<void> {
   const exportColumns = columns.filter(
     (col) => !isLegacyHiddenInventoryField(col.key) && col.key !== 'image',
@@ -79,10 +82,10 @@ export async function exportRawViewToExcel({
 
   const ExcelJS = await getExcelJs();
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = '每日库销看板';
+  workbook.creator = tStatic('每日库销看板', 'OpsGrid Daily Inventory', locale);
   workbook.created = new Date();
 
-  const sheetName = `${scopeLabel}`.slice(0, 31) || '原始数据';
+  const sheetName = `${scopeLabel}`.slice(0, 31) || tStatic('原始数据', 'Raw Data', locale);
   const worksheet = workbook.addWorksheet(sheetName, {
     views: [
       {
@@ -100,7 +103,7 @@ export async function exportRawViewToExcel({
     const px = columnWidths[col.key] ?? 108;
     const widthChars = Math.max(9, Math.min(46, Math.round(px / 7.2)));
     return {
-      header: getRawColumnStandaloneLabel(col, scope),
+      header: getRawColumnStandaloneLabel(col, scope, locale),
       key: col.key,
       width: widthChars,
     };
@@ -137,7 +140,7 @@ export async function exportRawViewToExcel({
         const numeric = parseFiniteNumber(raw);
         rowValues[col.key] = numeric !== null ? numeric : String(raw);
       } else {
-        rowValues[col.key] = formatRawCellValue(col, raw);
+        rowValues[col.key] = formatRawCellValue(col, raw, locale);
       }
     }
 
@@ -160,16 +163,16 @@ export async function exportRawViewToExcel({
         right: { style: 'thin', color: { argb: 'FFF1F5F9' } },
       };
 
-      const textVal = String(cell.value ?? '');
+      const rawText = String(item.cells?.[col.key] ?? '');
       if (
         (kind === 'warning' || kind === 'status') &&
-        (textVal.includes('紧急') || textVal.includes('断货'))
+        (rawText.includes('紧急') || rawText.includes('断货'))
       ) {
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
           fgColor: {
-            argb: textVal.includes('预警') && !textVal.includes('紧急')
+            argb: rawText.includes('预警') && !rawText.includes('紧急')
               ? 'FFFEF3C7'
               : 'FFFEE2E2',
           },
@@ -203,18 +206,19 @@ export function buildRawViewCsvContent(
   rows: readonly Item[],
   columns: readonly Column[],
   scope: FieldScope,
+  locale: AppLocale = getActiveLocale(),
 ): string {
   const exportColumns = columns.filter(
     (col) => !isLegacyHiddenInventoryField(col.key) && col.key !== 'image',
   );
   const headerLine = exportColumns
-    .map((col) => escapeCsvCell(getRawColumnStandaloneLabel(col, scope)))
+    .map((col) => escapeCsvCell(getRawColumnStandaloneLabel(col, scope, locale)))
     .join(',');
 
   const bodyLines = rows.map((row) =>
     exportColumns
       .map((col) => {
-        const formatted = formatRawCellValue(col, row.cells?.[col.key]);
+        const formatted = formatRawCellValue(col, row.cells?.[col.key], locale);
         return escapeCsvCell(formatted === '—' ? '' : formatted);
       })
       .join(','),
@@ -228,13 +232,15 @@ export function exportRawViewToCsv({
   columns,
   scope,
   fileName,
+  locale = getActiveLocale(),
 }: {
   rows: readonly Item[];
   columns: readonly Column[];
   scope: FieldScope;
   fileName: string;
+  locale?: AppLocale;
 }): void {
-  const csvContent = buildRawViewCsvContent(rows, columns, scope);
+  const csvContent = buildRawViewCsvContent(rows, columns, scope, locale);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   triggerBrowserDownload(blob, fileName);
 }

@@ -14,6 +14,7 @@ import {
   type ComboboxSize,
 } from '@client/src/components/business-ui/entity-combobox/size-variants';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useLocale } from '@/i18n';
 
 export const ChatSelectTag = ({
   chatValue,
@@ -36,6 +37,7 @@ export const ChatSelectTag = ({
   isLoading?: boolean;
 }) => {
   const chat = chatValue.raw;
+  const { tf } = useLocale();
 
   const handleClose = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -49,7 +51,7 @@ export const ChatSelectTag = ({
       onClick={handleClose}
     >
       <X className={tagCloseIconVariants({ size })} />
-      <span className="sr-only">移除 {chatValue.name}</span>
+      <span className="sr-only">{tf('移除 {name}', 'Remove {name}', { name: chatValue.name })}</span>
     </button>
   ) : null;
 

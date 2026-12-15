@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { tfStatic } from '@/i18n';
 
 import {
   createTableCellRange,
@@ -114,7 +115,11 @@ export function initNativeTableSelection() {
       serializeSelectedTableCells(selected),
     );
     toast.success(
-      `成功复制选定区域 (${selected.length}个单元格)，已整理为表格格式。`,
+      tfStatic(
+        '成功复制选定区域 ({count}个单元格)，已整理为表格格式。',
+        'Copied selected range ({count} cells) in table format.',
+        { count: selected.length },
+      ),
     );
   };
 

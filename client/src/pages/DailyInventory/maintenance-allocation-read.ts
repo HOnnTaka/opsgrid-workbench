@@ -1,4 +1,5 @@
 import { colorAllocationKey, deriveSkuAllocations, indexColorAllocations } from '@shared/color-size-allocation';
+import { tStatic, tdStatic } from '@/i18n';
 import type { CountrySizeCurvePreset, DecisionRowV2 } from '@shared/daily-inventory-v2';
 import type { Item } from './types';
 import { ALLOCATION_COUNTRIES, buildSpuAllocationGroups, fetchColorRatios, type MaintainedColorRatio } from './allocation-config-service';
@@ -23,8 +24,11 @@ export function buildMaintenanceAllocationOverrides(items: Item[], curves: Count
         const template = match(country, group.category, null, sizes);
         const preview = deriveSkuAllocations(skus, record?.confirmedRatio, template);
         for (const sku of preview) {
-          const remark = record?.confirmedRatio == null ? '维护值未确认；此处仅为编辑预览'
-            : sku.reviewReason || '数据库最新维护值的编辑预览，正式结果仍使用当前快照';
+          const remark = record?.confirmedRatio == null
+            ? tStatic('维护值未确认；此处仅为编辑预览', 'Maintained ratio unconfirmed; edit preview only')
+            : (sku.reviewReason
+              ? tdStatic(sku.reviewReason)
+              : tStatic('数据库最新维护值的编辑预览，正式结果仍使用当前快照', 'Edit preview from latest DB ratio; active snapshot remains unchanged'));
           overrides[`${sku.sku}|${country}`] = { ratio: sku.skuRatio, remark };
         }
       }

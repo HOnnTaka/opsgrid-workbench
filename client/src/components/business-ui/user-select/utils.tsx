@@ -7,8 +7,12 @@ import type {
 } from '@client/src/components/business-ui/user-select/types';
 import { getI18nText } from '@client/src/components/business-ui/utils/user';
 import type { User } from '@client/src/components/business-ui/types/user';
+import { getActiveLocale, tStatic } from '@/i18n';
 
 export function getUserDisplayName(name: UserInfo['name']): string {
+  if (getActiveLocale() === 'en') {
+    return name.en_us || name.zh_cn || '';
+  }
   return name.zh_cn || name.en_us || '';
 }
 
@@ -34,7 +38,7 @@ export function isUnregisteredExternalContact(user: UserSelectItemValue): boolea
 export function createUnknownUser(id: string): UserSelectItemValue {
   return {
     id,
-    name: '未知用户',
+    name: tStatic('未知用户', 'Unknown User'),
     avatar: undefined,
     raw: undefined,
   };

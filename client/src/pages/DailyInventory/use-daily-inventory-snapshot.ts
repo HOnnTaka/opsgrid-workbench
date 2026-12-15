@@ -13,6 +13,7 @@ import { SNAPSHOT_REFRESH_EVENT, SNAPSHOT_REFRESH_STORAGE_KEY, type SnapshotRefr
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { logger } from '@/platform-kit/logger';
+import { tStatic, tdStatic, tfStatic } from '@/i18n';
 
 import { idb } from './idb';
 import {
@@ -28,10 +29,10 @@ export function extractDashboardLoadErrorMessage(requestError: unknown): string 
   const responseMessage = getInventoryErrorMessage(
     getInventoryHttpErrorResponse(requestError)?.data,
   );
-  if (responseMessage) return responseMessage;
+  if (responseMessage) return tdStatic(responseMessage);
   return requestError instanceof Error
-    ? requestError.message
-    : '无法读取每日库销汇总数据。';
+    ? tdStatic(requestError.message)
+    : tStatic('无法读取每日库销汇总数据。', 'Unable to load daily inventory summary.');
 }
 import {
   resolveActiveSnapshotManifest,
@@ -196,7 +197,7 @@ export function useDailyInventorySnapshot({
   const [error, setError] = useState<string>();
   const [progress, setProgress] = useState<SnapshotProgress>({
     value: 0,
-    label: '准备本地快照…',
+    label: tStatic('准备本地快照…', 'Preparing local snapshot…'),
     active: true,
   });
   const [updateNotice, setUpdateNotice] = useState<SnapshotUpdateNotice>();
@@ -349,9 +350,16 @@ export function useDailyInventorySnapshot({
     const status = await requestBrowserNotificationPermission();
     setNotificationPermission(status);
     if (status === 'granted') {
-      toast.success('已开启桌面通知，有数据更新时会自动提醒。');
+      toast.success(
+        tStatic('已开启桌面通知，有数据更新时会自动提醒。', 'Desktop notifications enabled for automatic data updates.'),
+      );
     } else if (status === 'denied') {
-      toast.error('桌面通知权限已被拒绝，请在浏览器设置中手动开启。');
+      toast.error(
+        tStatic(
+          '桌面通知权限已被拒绝，请在浏览器设置中手动开启。',
+          'Desktop notification permission denied. Enable it in browser settings.',
+        ),
+      );
     }
     return status;
   }, []);
@@ -359,12 +367,17 @@ export function useDailyInventorySnapshot({
   const toggleNotificationPermission = useCallback(async () => {
     const status = getNotificationPermissionStatus();
     if (status === 'unsupported') {
-      toast.error('当前浏览器不支持桌面通知。');
+      toast.error(tStatic('当前浏览器不支持桌面通知。', 'Desktop notifications are not supported in this browser.'));
       return status;
     }
 
     if (status === 'denied') {
-      toast.error('桌面通知权限已被浏览器拒绝，请在浏览器设置中手动开启。');
+      toast.error(
+        tStatic(
+          '桌面通知权限已被浏览器拒绝，请在浏览器设置中手动开启。',
+          'Desktop notification permission was denied. Enable it in browser settings.',
+        ),
+      );
       setNotificationPermission('denied');
       return status;
     }
@@ -378,9 +391,9 @@ export function useDailyInventorySnapshot({
         // ignore storage error
       }
       if (nextMuted) {
-        toast.info('已静音桌面通知提醒。');
+        toast.info(tStatic('已静音桌面通知提醒。', 'Desktop notification alerts muted.'));
       } else {
-        toast.success('已解除桌面通知静音。');
+        toast.success(tStatic('已解除桌面通知静音。', 'Desktop notification alerts unmuted.'));
       }
       return status;
     }
@@ -394,9 +407,16 @@ export function useDailyInventorySnapshot({
       } catch {
         // ignore storage error
       }
-      toast.success('已开启桌面通知，有数据更新时会自动提醒。');
+      toast.success(
+        tStatic('已开启桌面通知，有数据更新时会自动提醒。', 'Desktop notifications enabled for automatic data updates.'),
+      );
     } else if (newStatus === 'denied') {
-      toast.error('桌面通知权限已被拒绝，请在浏览器设置中手动开启。');
+      toast.error(
+        tStatic(
+          '桌面通知权限已被拒绝，请在浏览器设置中手动开启。',
+          'Desktop notification permission denied. Enable it in browser settings.',
+        ),
+      );
     }
     return newStatus;
   }, [applyNotificationMute]);
@@ -590,7 +610,9 @@ export function useDailyInventorySnapshot({
         setError(undefined);
         setProgress({
           value: 100,
-          label: `已切换到 ${snapshot.manifest.snapshotDate} 快照`,
+          label: tfStatic('已切换到 {date} 快照', 'Switched to {date} snapshot', {
+            date: snapshot.manifest.snapshotDate,
+          }),
           active: false,
         });
       } finally {
@@ -677,8 +699,8 @@ export function useDailyInventorySnapshot({
       if (!isSilent) {
         setProgress({
           value: 10,
-          label: `正在下载 ${manifest.snapshotDate} 数据…`,
-          detail: '准备连接…',
+          label: tfStatic('正在下载 {date} 数据…', 'Downloading {date} data…', { date: manifest.snapshotDate }),
+          detail: tStatic('准备连接…', 'Connecting…'),
           active: true,
         });
       }
@@ -697,15 +719,15 @@ export function useDailyInventorySnapshot({
           );
           setProgress({
             value: mappedProgress,
-            label: `正在下载 ${manifest.snapshotDate} 数据…`,
+            label: tfStatic('正在下载 {date} 数据…', 'Downloading {date} data…', { date: manifest.snapshotDate }),
             detail: `${loadedMB} MB / ${totalMB} MB (${percent}%)`,
             active: true,
           });
         } else {
           setProgress({
             value: 50,
-            label: `正在下载 ${manifest.snapshotDate} 数据…`,
-            detail: `已下载 ${loadedMB} MB`,
+            label: tfStatic('正在下载 {date} 数据…', 'Downloading {date} data…', { date: manifest.snapshotDate }),
+            detail: tfStatic('已下载 {mb} MB', 'Downloaded {mb} MB', { mb: loadedMB }),
             active: true,
           });
         }
@@ -731,9 +753,14 @@ export function useDailyInventorySnapshot({
         download.listeners.delete(onProgress);
       }
       if (disposedRef.current || requestId !== requestIdRef.current || options?.shouldAbort?.()) return false;
-      if (!snapshot.manifest.ready) throw new Error('服务端返回的快照尚未就绪。');
-      if (snapshot.manifest.version !== manifest.version)
-        throw new Error('服务端返回的快照版本与请求版本不一致。');
+      if (!snapshot.manifest.ready) {
+        throw new Error(tStatic('服务端返回的快照尚未就绪。', 'Server snapshot is not ready yet.'));
+      }
+      if (snapshot.manifest.version !== manifest.version) {
+        throw new Error(
+          tStatic('服务端返回的快照版本与请求版本不一致。', 'Returned snapshot version does not match the requested version.'),
+        );
+      }
       // 首屏渲染提速：先挂载渲染到 React 状态树，使用户立即可交互，同时后台落盘 IndexedDB
       const snapshotWithFreshness = withPointerFreshness(snapshot, effectivePointerManifest);
       if (options?.persistBeforeSwitch) {
@@ -752,8 +779,8 @@ export function useDailyInventorySnapshot({
       if (!isSilent) {
         setProgress({
           value: 90,
-          label: '正在写入本地缓存…',
-          detail: '即将完成',
+          label: tStatic('正在写入本地缓存…', 'Writing local cache…'),
+          detail: tStatic('即将完成', 'Almost done'),
           active: true,
         });
       }
@@ -848,7 +875,7 @@ export function useDailyInventorySnapshot({
           if (silentSucceeded && versionRef.current === targetManifest.version) {
             setProgress({
               value: 100,
-              label: '数据已更新',
+              label: tStatic('数据已更新', 'Data updated'),
               detail: '',
               active: false,
             });
@@ -875,7 +902,7 @@ export function useDailyInventorySnapshot({
                 );
               }, 4000);
             }
-            toast.success('数据已更新。');
+            toast.success(tStatic('数据已更新。', 'Data updated.'));
             return true;
           }
           if (activeRefreshRef.current || refreshRequestIdRef.current !== undefined) {
@@ -939,7 +966,7 @@ export function useDailyInventorySnapshot({
             if (!isSilent) {
               setProgress({
                 value: 100,
-                label: '数据已更新',
+                label: tStatic('数据已更新', 'Data updated'),
                 detail: '',
                 active: false,
               });
@@ -969,8 +996,11 @@ export function useDailyInventorySnapshot({
             }
             const notifyClock = formatSnapshotClock(targetManifest.sourceSnapshotAt || targetManifest.generatedAt);
             const updatedText = isSilent
-              ? `数据已自动更新至 ${targetManifest.snapshotDate}${notifyClock ? ` ${notifyClock}` : ''}`
-              : '数据已更新。';
+              ? tfStatic('数据已自动更新至 {date}{clock}', 'Data auto-updated to {date}{clock}', {
+                  date: targetManifest.snapshotDate,
+                  clock: notifyClock ? ` ${notifyClock}` : '',
+                })
+              : tStatic('数据已更新。', 'Data updated.');
             toast.success(updatedText);
             if (
               shouldNotifySilent &&
@@ -979,8 +1009,11 @@ export function useDailyInventorySnapshot({
               typeof sendBrowserNotification === 'function'
             ) {
               sendBrowserNotification({
-                title: '库销看板数据已更新',
-                body: `${targetManifest.snapshotDate}${notifyClock ? ` ${notifyClock}` : ''} 最新快照已自动加载`,
+                title: tStatic('库销看板数据已更新', 'Inventory Board Data Updated'),
+                body: tfStatic('{date}{clock} 最新快照已自动加载', '{date}{clock} latest snapshot loaded', {
+                  date: targetManifest.snapshotDate,
+                  clock: notifyClock ? ` ${notifyClock}` : '',
+                }),
                 tag: 'daily-inventory-snapshot-update',
               });
             }
@@ -1006,7 +1039,9 @@ export function useDailyInventorySnapshot({
           if (!accessError) logger.error('Snapshot refresh failed', requestError);
           if (isSilent && accessError && accessError.kind !== 'forbidden') return false;
           let retryManifest = targetManifest;
-          let message = accessError?.message ?? '数据加载失败，已保留原数据，请重试。';
+          let message = accessError?.message
+            ? tdStatic(accessError.message)
+            : tStatic('数据加载失败，已保留原数据，请重试。', 'Data load failed. Previous data kept; please retry.');
           const status = getInventoryHttpErrorResponse(requestError)?.status;
           if (status === 409 || status === 404) {
             const failedVersion = targetManifest.version;
@@ -1047,7 +1082,7 @@ export function useDailyInventorySnapshot({
                 });
                 setProgress({
                   value: 100,
-                  label: '数据同步中，请稍候',
+                  label: tStatic('数据同步中，请稍候', 'Data syncing, please wait'),
                   active: false,
                 });
                 return false;
@@ -1058,7 +1093,7 @@ export function useDailyInventorySnapshot({
               ) {
                 retryManifest = latestManifest;
               }
-              message = '数据版本已更新，请重试加载。';
+              message = tStatic('数据版本已更新，请重试加载。', 'Snapshot version has updated. Please retry.');
             } catch (manifestError: unknown) {
               logger.warn(
                 'Snapshot manifest refresh after conflict failed',
@@ -1070,7 +1105,7 @@ export function useDailyInventorySnapshot({
             return false;
           }
           setUpdateNotice({ state: 'failed', manifest: retryManifest, message });
-          setProgress({ value: 100, label: '加载失败，请重试', active: false });
+          setProgress({ value: 100, label: tStatic('加载失败，请重试', 'Load failed, please retry'), active: false });
           toast.error(message);
           return false;
         } finally {
@@ -1134,7 +1169,7 @@ export function useDailyInventorySnapshot({
       const nextNotice = resolveSnapshotUpdateNotice(versionRef.current, targetManifest);
       if (nextNotice?.state === 'syncing') {
         setUpdateNotice(nextNotice);
-        toast.info('后台正在同步生成新快照，完成后会自动更新。');
+        toast.info(tStatic('后台正在同步生成新快照，完成后会自动更新。', 'Generating a new snapshot in the background; it will update automatically when ready.'));
         return;
       }
       // 失效版本会被替换为当前可用快照。只有服务端原始清单也确认该版本时，才能提示最新。
@@ -1142,18 +1177,22 @@ export function useDailyInventorySnapshot({
         isStaleVersionExcluded(targetManifest.version) ||
         (!nextNotice && (!canAdopt || !serverLatest.ready || serverLatest.version !== targetManifest.version))
       ) {
-        toast.info('最新快照暂不可用，已保留当前数据，请稍后重试。');
+        toast.info(tStatic('最新快照暂不可用，已保留当前数据，请稍后重试。', 'Latest snapshot is temporarily unavailable. Current data is kept; please retry later.'));
         return;
       }
       if (nextNotice?.state === 'available') {
         await executeRefresh(targetManifest, false, { clearManualSnapshotOnSuccess: true });
         return;
       }
-      toast.info('当前已是最新快照数据。');
+      toast.info(tStatic('当前已是最新快照数据。', 'Already using the latest snapshot.'));
     } catch (checkError: unknown) {
       const accessError = checkError instanceof InventoryReadAccessError ? checkError : undefined;
       if (!accessError) logger.warn('Manual snapshot update check failed', checkError);
-      toast.error(accessError?.message || '检查更新失败，请稍后重试。');
+      toast.error(
+        accessError?.message
+          ? tdStatic(accessError.message)
+          : tStatic('检查更新失败，请稍后重试。', 'Failed to check for updates. Please retry later.'),
+      );
     } finally {
       checkingUpdateRef.current = false;
       if (!disposedRef.current) {
@@ -1173,7 +1212,12 @@ export function useDailyInventorySnapshot({
       // 清单可能先于 IndexedDB 返回，提前接住拒绝，稍后由加载流程统一处理。
       void manifestPromise.catch(() => undefined);
 
-      setProgress({ value: 12, label: '读取本地缓存…', detail: '检查本地数据', active: true });
+      setProgress({
+        value: 12,
+        label: tStatic('读取本地缓存…', 'Reading local cache…'),
+        detail: tStatic('检查本地数据', 'Checking cached data'),
+        active: true,
+      });
       const [activeVersion, preferredSnapshot] = await Promise.all([
         stableAdapters.readActiveVersion(),
         stableAdapters.readPreferredSnapshot(),
@@ -1190,7 +1234,12 @@ export function useDailyInventorySnapshot({
             applyCurrentSnapshot(cachedSnapshot, true);
         }
       }
-      setProgress({ value: 25, label: '检查数据版本…', detail: '比对服务端版本', active: true });
+      setProgress({
+        value: 25,
+        label: tStatic('检查数据版本…', 'Checking data version…'),
+        detail: tStatic('比对服务端版本', 'Comparing server version'),
+        active: true,
+      });
       const { serverManifest, isLatestResponse } = await manifestPromise;
       const manifest = resolveObservedManifest(serverManifest);
       if (requestId !== requestIdRef.current) return false;
@@ -1238,8 +1287,8 @@ export function useDailyInventorySnapshot({
           value: 100,
           label:
             nextNotice?.state === 'syncing'
-              ? '已加载本地数据，后台同步中'
-              : '本地数据已就绪',
+              ? tStatic('已加载本地数据，后台同步中', 'Cached data loaded; syncing in background')
+              : tStatic('本地数据已就绪', 'Local data ready'),
           active: false,
         });
         void stableAdapters.pruneSnapshots?.(cachedSnapshot.manifest.version)?.catch(() => undefined);
@@ -1266,8 +1315,8 @@ export function useDailyInventorySnapshot({
           value: 100,
           label:
             nextNotice?.state === 'syncing'
-              ? '数据已就绪，后台同步中'
-              : '数据已就绪',
+              ? tStatic('数据已就绪，后台同步中', 'Data ready; syncing in background')
+              : tStatic('数据已就绪', 'Data ready'),
           active: false,
         });
         void stableAdapters.pruneSnapshots?.(cachedSnapshot.manifest.version)?.catch(() => undefined);
@@ -1286,7 +1335,7 @@ export function useDailyInventorySnapshot({
         );
         setProgress({
           value: 100,
-          label: '数据同步中，请稍候',
+          label: tStatic('数据同步中，请稍候', 'Data syncing, please wait'),
           active: false,
         });
         return false;
@@ -1374,18 +1423,20 @@ export function useDailyInventorySnapshot({
         value: 100,
         label:
           nextNotice?.state === 'syncing'
-            ? '数据已加载，后台同步中'
-            : '数据已就绪',
+            ? tStatic('数据已加载，后台同步中', 'Data loaded; syncing in background')
+            : tStatic('数据已就绪', 'Data ready'),
         active: false,
       });
       return true;
     } catch (requestError: unknown) {
-      const message = extractDashboardLoadErrorMessage(requestError);
+      const message = tdStatic(extractDashboardLoadErrorMessage(requestError));
       logger.error('Dashboard API load failed', message);
       setError(message);
       setProgress({
         value: 100,
-        label: cachedSnapshot ? '已使用本地缓存' : '数据加载失败',
+        label: cachedSnapshot
+          ? tStatic('已使用本地缓存', 'Using local cache')
+          : tStatic('数据加载失败', 'Data load failed'),
         active: false,
       });
       return false;

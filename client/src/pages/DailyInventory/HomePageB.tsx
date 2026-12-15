@@ -10,7 +10,6 @@ import { Filter, Check } from 'lucide-react';
 import ReactECharts from '@client/src/components/ui/DashboardECharts';
 import type { EChartsOption } from 'echarts';
 import type { CountryScope, CountryStats, DataFreshness, Item, RiskSku, Summary } from './types';
-import { num } from './types';
 import { SnapshotFreshness } from './SnapshotFreshness';
 import { useSkuFocus } from './SkuFocusContext';
 import HudStatusBadge from '@client/src/components/ui/HudStatusBadge';
@@ -27,6 +26,7 @@ import {
 } from './spu-card-thumbnail';
 import { useDashboardChartTheme, useDashboardPalette, CHART_FONT_SANS, CHART_FONT_MONO, type DashboardChartPalette } from '../../hooks/use-dashboard-chart-theme';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { useLocale } from '@/i18n';
 
 function buildScrollablePieLegend(
   palette: DashboardChartPalette,
@@ -180,7 +180,7 @@ const belongsToMarket = (item: Item, market: Market) => [
  */
 function AnimatedNumber({
   value: targetVal,
-  formatter = num,
+  formatter,
   decimals = 0,
   prefix = '',
   suffix = '',
@@ -191,6 +191,8 @@ function AnimatedNumber({
   prefix?: string;
   suffix?: string;
 }) {
+  const { nf } = useLocale();
+  const formatInt = formatter ?? nf;
   const [displayValue, setDisplayValue] = useState(targetVal);
   const animRef = useRef<{ startVal: number; endVal: number; startTime: number; duration: number } | null>(null);
 
@@ -233,7 +235,7 @@ function AnimatedNumber({
 
   const formatted = decimals > 0
     ? displayValue.toFixed(decimals)
-    : formatter(Math.round(displayValue));
+    : formatInt(Math.round(displayValue));
 
   return <>{prefix}{formatted}{suffix}</>;
 }
@@ -261,6 +263,7 @@ function MiniSparkline({
   invertSentiment = false,
   loading = false,
 }: MiniSparklineProps) {
+  const { t, tf } = useLocale();
   const gradientId = useMemo(
     () => `sparkline-grad-${id || Math.random().toString(36).slice(2, 8)}`,
     [id],
@@ -272,17 +275,17 @@ function MiniSparkline({
     if (!data || data.length === 0) {
       return {
         type: 'neutral',
-        text: '无对比',
+        text: t('无对比', 'No Prior'),
         symbol: '—',
-        title: '历史趋势积累中，暂无前期对比',
+        title: t('历史趋势积累中，暂无前期对比', 'Building trend history; no prior snapshot yet'),
       };
     }
     if (data.length === 1) {
       return {
         type: 'neutral',
-        text: '首期',
+        text: t('首期', '1st Snap'),
         symbol: '·',
-        title: '当前为首期快照，尚无前期对比',
+        title: t('当前为首期快照，尚无前期对比', 'Initial snapshot; no prior comparison'),
       };
     }
 
@@ -295,7 +298,7 @@ function MiniSparkline({
         type: 'flat',
         text: '0.0%',
         symbol: '—',
-        title: '较上期持平',
+        title: t('较上期持平', 'Flat vs prior'),
       };
     }
 
@@ -308,17 +311,17 @@ function MiniSparkline({
         type: invertSentiment ? 'down' : 'up',
         text: `+${formattedPct}`,
         symbol: '↑',
-        title: `较上期上升 +${formattedPct}`,
+        title: tf('较上期上升 +{pct}', 'Up +{pct} vs prior', { pct: formattedPct }),
       };
     } else {
       return {
         type: invertSentiment ? 'up' : 'down',
         text: `-${formattedPct}`,
         symbol: '↓',
-        title: `较上期下降 -${formattedPct}`,
+        title: tf('较上期下降 -{pct}', 'Down -{pct} vs prior', { pct: formattedPct }),
       };
     }
-  }, [data, showBadge, invertSentiment]);
+  }, [data, showBadge, invertSentiment, t, tf]);
 
   const { pathD, areaD, lastPoint, isSinglePoint, isEmpty } = useMemo(() => {
     if (!data || data.length === 0) {
@@ -370,7 +373,10 @@ function MiniSparkline({
   // 1. 加载中骨架屏占位
   if (loading) {
     return (
-      <div className={`kpi-sparkline-wrapper kpi-sparkline-wrapper--loading ${className}`} aria-label="趋势加载中">
+      <div
+        className={`kpi-sparkline-wrapper kpi-sparkline-wrapper--loading ${className}`}
+        aria-label={t('趋势加载中', 'Loading trend')}
+      >
         {showBadge && (
           <div className="kpi-sparkline-badge-skeleton" aria-hidden="true" />
         )}
@@ -527,8 +533,33 @@ export default function HomePageB({
   openRankings: () => void;
   isActive?: boolean;
 }) {
+  const { locale, isEn, t, tf, td, tc, nf } = useLocale();
   const palette = useDashboardPalette();
   const { openSpuHierarchy } = useSkuFocus();
+
+  const formatBilingualV9Tooltip = useCallback(
+    (v9: V9CellDecision): string => {
+      const raw = formatV9SkuStatusTooltip(v9);
+      if (!isEn) return raw;
+      return raw
+        .split(' | ')
+        .map((part) => {
+          if (part.startsWith('预警：')) {
+            return `Alerts: ${part.slice(3).split('、').map((item) => td(item)).join(', ')}`;
+          }
+          if (part.startsWith('预警:')) {
+            return `Alerts: ${part.slice(3).trim().split('、').map((item) => td(item)).join(', ')}`;
+          }
+          if (part.startsWith('定性：')) return `Status: ${td(part.slice(3))}`;
+          if (part.startsWith('定性:')) return `Status: ${td(part.slice(3).trim())}`;
+          if (part.startsWith('首个下单日：')) return `First Order: ${part.slice(6)}`;
+          if (part.startsWith('首个下单日:')) return `First Order: ${part.slice(6).trim()}`;
+          return td(part);
+        })
+        .join(' | ');
+    },
+    [isEn, td],
+  );
   const selectedMarket = MARKETS.find((market) => market.scope === countryScope);
   const [matrixLevel, setMatrixLevel] = useState<'spu' | 'sku'>('sku');
   // 帕累托分析维度：'spu'（按款）| 'skc'（按款色/颜色维度，默认）| 'sku'（按SKU）
@@ -1010,12 +1041,13 @@ export default function HomePageB({
 
         const tiedValue = avail * avgCostPerUnit;
         const catFull = String(row.cells.category || '');
-        const categoryName = catFull ? (catFull.split('/').pop() || catFull) : '鞋类';
+        const rawCat = catFull.split('/').pop() || catFull;
+        const categoryName = rawCat ? td(rawCat) : t('鞋类', 'Footwear');
         return { row, avail, sales, tiedValue, categoryName };
       })
       .sort((a, b) => b.tiedValue - a.tiedValue)
       .slice(0, 6);
-  }, [scopedRows, selectedMarket, avgCostPerUnit]);
+  }, [scopedRows, selectedMarket, avgCostPerUnit, t, td]);
 
   // 鞋类子品类销量提取（兼容多 Key）
   const shoeCategoryChartData = useMemo(() => {
@@ -1060,11 +1092,13 @@ export default function HomePageB({
 
   // ECharts 图表：鞋类细分品类动销排行榜
   const shoeBarChartOption = useMemo<EChartsOption>(() => {
-    const categories = shoeCategoryChartData.map(d => d.name).reverse();
-    const salesData = shoeCategoryChartData.map(d => d.sales).reverse();
+    const categories = shoeCategoryChartData
+      .map((d) => (d.name === '鞋类' ? t('鞋类', 'Footwear') : td(d.name)))
+      .reverse();
+    const salesData = shoeCategoryChartData.map((d) => d.sales).reverse();
 
     return {
-      grid: { top: 15, right: 45, bottom: 15, left: 75, containLabel: false },
+      grid: { top: 15, right: 45, bottom: 15, left: isEn ? 92 : 75, containLabel: false },
       legend: { show: false },
       tooltip: {
         trigger: 'axis',
@@ -1079,12 +1113,15 @@ export default function HomePageB({
           if (!Array.isArray(params) || params.length === 0) return '';
           const idx = params[0].dataIndex;
           const originalItem = shoeCategoryChartData[shoeCategoryChartData.length - 1 - idx];
+          const catLabel = originalItem?.name
+            ? (originalItem.name === '鞋类' ? t('鞋类', 'Footwear') : td(originalItem.name))
+            : '';
           return `
             <div style="font-family:${CHART_FONT_SANS};">
-              <strong style="color:inherit">${originalItem?.name || ''}</strong><br/>
-              30d销量: <strong>${num(originalItem?.sales || 0)} 件</strong><br/>
-              可用存货: ${num(originalItem?.stock || 0)} 件<br/>
-              覆盖SKU: ${originalItem?.count || 0} 款
+              <strong style="color:inherit">${catLabel}</strong><br/>
+              ${t('30d销量', '30d Sales')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(originalItem?.sales || 0) })}</strong><br/>
+              ${t('可用存货', 'Available')}: ${tf('{count} 件', '{count} pcs', { count: nf(originalItem?.stock || 0) })}<br/>
+              ${t('覆盖SKU', 'SKUs')}: ${tf('{count} 款', '{count} SKUs', { count: originalItem?.count || 0 })}
             </div>
           `;
         }
@@ -1101,7 +1138,7 @@ export default function HomePageB({
       },
       series: [
         {
-          name: '30d销量',
+          name: t('30d销量', '30d Sales'),
           type: 'bar',
           barWidth: 16,
           data: salesData,
@@ -1116,12 +1153,12 @@ export default function HomePageB({
             fontWeight: 'bold',
             color: palette.textColor,
             fontFamily: CHART_FONT_MONO,
-            formatter: (p: any) => `${num(Number(p.value))}`
+            formatter: (p: any) => `${nf(Number(p.value))}`
           }
         }
       ]
     };
-  }, [shoeCategoryChartData, palette]);
+  }, [shoeCategoryChartData, palette, isEn, t, tf, td, nf]);
 
   // 重点修正：四国汇总与单国下滞销 SKU 与动销健康占比计算
   const scopedCostAndHealth = useMemo(() => {
@@ -1193,7 +1230,7 @@ export default function HomePageB({
   }, [scopedRows, selectedMarket, summary]);
 
   const coverageRatio = totals.sales30d > 0 ? totals.available / totals.sales30d : 0;
-  const scopeName = selectedMarket?.label || '多国汇总';
+  const scopeName = selectedMarket ? tc(selectedMarket.label) : t('多国汇总', 'Multi-Site Summary');
 
   const kpiTrends = useMemo(() => {
     if (!historyTrends || historyTrends.length === 0) {
@@ -1258,7 +1295,7 @@ export default function HomePageB({
     const pieData = [
       {
         value: totals.available,
-        name: '可用库存',
+        name: t('可用库存', 'Available'),
         itemStyle: {
           color: palette.colors.available,
           borderRadius: 6,
@@ -1268,7 +1305,7 @@ export default function HomePageB({
       },
       {
         value: totals.transit,
-        name: '海外在途',
+        name: t('海外在途', 'In Transit'),
         itemStyle: {
           color: palette.colors.transit,
           borderRadius: 6,
@@ -1278,7 +1315,7 @@ export default function HomePageB({
       },
       {
         value: totals.production,
-        name: !selectedMarket ? '采购生产' : '分到生产',
+        name: !selectedMarket ? t('采购生产', 'Procurement') : t('分到生产', 'Prod. Alloc'),
         itemStyle: {
           color: palette.colors.production,
           borderRadius: 6,
@@ -1290,8 +1327,8 @@ export default function HomePageB({
     const totalPie = pieData.reduce((sum, d) => sum + (Number(d.value) || 0), 0) || totals.totalInv || 0;
     return {
       title: {
-        text: `${num(totals.totalInv)} 件`,
-        subtext: !selectedMarket ? '全链总库存' : '站点总库存',
+        text: tf('{count} 件', '{count} pcs', { count: nf(totals.totalInv) }),
+        subtext: !selectedMarket ? t('全链总库存', 'Total Supply Chain') : t('站点总库存', 'Site Total Stock'),
         left: 'center',
         top: '34%',
         itemGap: 3,
@@ -1313,8 +1350,8 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};line-height:1.6;">
               <div>${colorDot}<strong>${params.name}</strong></div>
-              <div>库存数量: <strong>${num(val)} 件</strong></div>
-              <div>占比: <strong>${pct}%</strong></div>
+              <div>${t('库存数量', 'Quantity')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(val) })}</strong></div>
+              <div>${t('占比', 'Share')}: <strong>${pct}%</strong></div>
             </div>
           `;
         },
@@ -1324,10 +1361,10 @@ export default function HomePageB({
           if (!item) return name;
           const val = Number(item.value) || 0;
           const pct = totalPie > 0 ? ((val / totalPie) * 100).toFixed(1) : '0.0';
-          return `${name}: ${num(val)} (${pct}%)`;
+          return `${name}: ${nf(val)} (${pct}%)`;
       }),
       series: [{
-        name: '库存结构占比',
+        name: t('库存结构占比', 'Inventory Mix'),
         type: 'pie',
         radius: ['52%', '72%'],
         center: ['50%', '40%'],
@@ -1337,12 +1374,36 @@ export default function HomePageB({
         data: pieData,
       }],
     };
-  }, [totals, palette, selectedMarket]);
+  }, [totals, palette, selectedMarket, t, tf, nf]);
 
   // 环形图 2：SKU 库存健康分布（消费四国补货 v9 预警分类分布，兼容旧快照回退）
   const healthDistributionOption = useMemo<EChartsOption>(() => {
     const activeLabels =
       hasReadyV9 || isV9UnsupportedScope ? V9_HEALTH_LABELS : STATUS_LABELS;
+    const translateHealthLabel = (label: string) => {
+      switch (label) {
+        case '正常 (库存充足)':
+          return t('正常 (库存充足)', 'Healthy (In Stock)');
+        case '到仓前断·待复核':
+          return t('到仓前断·待复核', 'Pre-Arrival Out · Review');
+        case '补货·发货预警':
+          return t('补货·发货预警', 'Replenish / Ship Alert');
+        case '断货·紧急补发':
+          return t('断货·紧急补发', 'Stockout · Urgent Ship');
+        case '无销量·淘汰·特殊':
+          return t('无销量·淘汰·特殊', 'No Sales / Elim. / Hold');
+        case '库存充足':
+          return t('库存充足', 'In Stock');
+        case '低于安全库存':
+          return t('低于安全库存', 'Below Safety');
+        case '库存预警':
+          return t('库存预警', 'Stock Alert');
+        case '预警且需补单':
+          return t('预警且需补单', 'Reorder Needed');
+        default:
+          return td(label);
+      }
+    };
     const bucketColors = [
       palette.statusColors[0],
       palette.statusColors[1],
@@ -1353,7 +1414,7 @@ export default function HomePageB({
     const healthData = activeLabels
       .map((label, index) => ({
         value: statusCounts[index] ?? 0,
-        name: label,
+        name: translateHealthLabel(label),
         itemStyle: {
           color: bucketColors[index] ?? palette.textMuted,
           borderRadius: 6,
@@ -1365,8 +1426,8 @@ export default function HomePageB({
     const totalHealth = healthData.reduce((sum, d) => sum + (Number(d.value) || 0), 0) || scopedRows.length || 0;
     return {
       title: {
-        text: `${num(scopedRows.length)} 个`,
-        subtext: '覆盖 SKU',
+        text: tf('{count} 个', '{count} SKUs', { count: nf(scopedRows.length) }),
+        subtext: t('覆盖 SKU', 'Active SKUs'),
         left: 'center',
         top: '34%',
         itemGap: 3,
@@ -1388,8 +1449,8 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};line-height:1.6;">
               <div>${colorDot}<strong>${params.name}</strong></div>
-              <div>SKU 数量: <strong>${num(val)} 个</strong></div>
-              <div>占比: <strong>${pct}%</strong></div>
+              <div>${t('SKU 数量', 'SKUs')}: <strong>${tf('{count} 个', '{count} SKUs', { count: nf(val) })}</strong></div>
+              <div>${t('占比', 'Share')}: <strong>${pct}%</strong></div>
             </div>
           `;
         },
@@ -1399,10 +1460,10 @@ export default function HomePageB({
           if (!item) return name;
           const val = Number(item.value) || 0;
           const pct = totalHealth > 0 ? ((val / totalHealth) * 100).toFixed(1) : '0.0';
-          return `${name}: ${num(val)} (${pct}%)`;
+          return `${name}: ${nf(val)} (${pct}%)`;
       }),
       series: [{
-        name: '库存健康分布',
+        name: t('库存健康分布', 'Inventory Health Mix'),
         type: 'pie',
         radius: ['52%', '72%'],
         center: ['50%', '40%'],
@@ -1412,11 +1473,11 @@ export default function HomePageB({
         data: healthData,
       }],
     };
-  }, [statusCounts, scopedRows, palette, hasReadyV9, isV9UnsupportedScope]);
+  }, [statusCounts, scopedRows, palette, hasReadyV9, isV9UnsupportedScope, t, tf, td, nf]);
 
     // 动销节奏对比
   const paceOption = useMemo<EChartsOption>(() => {
-    const countries = activeMarkets.map((market) => market.label);
+    const countries = activeMarkets.map((market) => tc(market.label));
     const data30d = activeMarkets.map((market) => (Number(stats[market.sales30d] || 0) / 30).toFixed(1));
     const data7d = activeMarkets.map((market) => (Number(stats[market.sales7d] || 0) / 7).toFixed(1));
 
@@ -1433,18 +1494,21 @@ export default function HomePageB({
         borderWidth: 1,
         textStyle: { color: palette.textColor, fontFamily: CHART_FONT_SANS },
         extraCssText: `max-width: 240px; font-size: 11px; padding: 6px 10px; border-radius: 8px; font-family: ${CHART_FONT_SANS};`,
-        valueFormatter: (val) => `${Number(val).toFixed(1)} 件/日`
+        valueFormatter: (val) => tf('{val} 件/日', '{val} pcs/d', { val: Number(val).toFixed(1) })
       },
       series: [
-        { name: '30日日均', type: 'bar', barWidth: 20, data: data30d, itemStyle: { color: palette.paceColors.pace30d, borderRadius: [4, 4, 0, 0] } },
-        { name: '7日日均', type: 'bar', barWidth: 10, barGap: '-100%', data: data7d, itemStyle: { color: palette.paceColors.pace7d, borderRadius: [4, 4, 0, 0] } },
+        { name: t('30日日均', '30d Daily Avg'), type: 'bar', barWidth: 20, data: data30d, itemStyle: { color: palette.paceColors.pace30d, borderRadius: [4, 4, 0, 0] } },
+        { name: t('7日日均', '7d Daily Avg'), type: 'bar', barWidth: 10, barGap: '-100%', data: data7d, itemStyle: { color: palette.paceColors.pace7d, borderRadius: [4, 4, 0, 0] } },
       ],
     };
-  }, [activeMarkets, stats, palette]);
+  }, [activeMarkets, stats, palette, t, tf, tc]);
 
   // 四国 / 站点全链条总货值、件数与库存构成横向对比图表 (仅在四国汇总页展示)
   const waterLevelOption = useMemo<EChartsOption>(() => {
-    const marketLabels = MARKETS.map(m => m.label);
+    const marketLabels = MARKETS.map((m) => tc(m.label));
+    const moneyDivisor = isEn ? 1_000_000 : 10_000;
+    const moneyUnitShort = isEn ? 'M' : '万';
+    const moneyUnitFull = isEn ? 'M CNY' : '万元';
 
     // 1. 各站点全链条在途/可用件数与总件数
     const marketAvails = MARKETS.map(market => Number(stats?.[market.available] || 0));
@@ -1452,7 +1516,7 @@ export default function HomePageB({
     const marketProds = MARKETS.map(market => Number(stats?.[market.production] || 0));
     const marketTotalsPcs = MARKETS.map((_, idx) => marketAvails[idx] + marketTransits[idx] + marketProds[idx]);
 
-    // 2. 各站点全链条货值 (元 & 万元)
+    // 2. 各站点全链条货值 (元 & 万元/M CNY)
     const marketAvailValues: number[] = [];
     const marketTransitValues: number[] = [];
     const marketProdValues: number[] = [];
@@ -1480,10 +1544,10 @@ export default function HomePageB({
 
       const totalVal = sumAvailVal + sumTransitVal + sumProdVal;
 
-      marketAvailValues.push(Number((sumAvailVal / 10000).toFixed(2)));
-      marketTransitValues.push(Number((sumTransitVal / 10000).toFixed(2)));
-      marketProdValues.push(Number((sumProdVal / 10000).toFixed(2)));
-      marketTotalValues.push(Number((totalVal / 10000).toFixed(2)));
+      marketAvailValues.push(Number((sumAvailVal / moneyDivisor).toFixed(2)));
+      marketTransitValues.push(Number((sumTransitVal / moneyDivisor).toFixed(2)));
+      marketProdValues.push(Number((sumProdVal / moneyDivisor).toFixed(2)));
+      marketTotalValues.push(Number((totalVal / moneyDivisor).toFixed(2)));
     });
 
     // 3. 各站点可用库销比 (月数)
@@ -1498,10 +1562,9 @@ export default function HomePageB({
     const maxNormalRatio = nonOutlierRatios.length > 0 ? Math.max(...nonOutlierRatios) : 4;
     const ratioAxisMax = Math.max(6, Math.ceil(maxNormalRatio * 1.35));
 
-    const marketValueAxisMax = Math.max(
-      100,
-      Math.ceil(Math.max(...marketTotalValues, 0) * 1.35),
-    );
+    const marketValueAxisMax = isEn
+      ? Math.max(1, Math.ceil(Math.max(...marketTotalValues, 0) * 1.35))
+      : Math.max(100, Math.ceil(Math.max(...marketTotalValues, 0) * 1.35));
 
     const ratioSeriesData = marketRatios.map((ratio) => {
       const isClamped = ratio > ratioAxisMax;
@@ -1519,15 +1582,18 @@ export default function HomePageB({
           offset: [18, 0],
           shadowBlur: 4,
           shadowColor: 'rgba(0,0,0,0.18)',
-          formatter: () => (isClamped ? `> ${ratioAxisMax}月` : `${ratio}月`),
+          formatter: () =>
+            isClamped
+              ? `> ${ratioAxisMax}${isEn ? 'mo' : '月'}`
+              : `${ratio}${isEn ? 'mo' : '月'}`,
         },
       };
     });
 
-    // 4. 构建堆叠柱状图与库销比折线图 (左 Y 轴: 货值 万元, 右 Y 轴: 库销比 月)
+    // 4. 构建堆叠柱状图与库销比折线图 (左 Y 轴: 货值, 右 Y 轴: 库销比 月)
     const seriesData: EChartsOption['series'] = [
       {
-        name: '可用库存货值',
+        name: t('可用库存货值', 'Available Value'),
         type: 'bar',
         stack: 'totalValue',
         barMaxWidth: 24,
@@ -1540,7 +1606,7 @@ export default function HomePageB({
         data: marketAvailValues,
       },
       {
-        name: '海外在途货值',
+        name: t('海外在途货值', 'Transit Value'),
         type: 'bar',
         stack: 'totalValue',
         barMaxWidth: 24,
@@ -1552,7 +1618,7 @@ export default function HomePageB({
         data: marketTransitValues,
       },
       {
-        name: '分到生产货值',
+        name: t('分到生产货值', 'Prod. Alloc Value'),
         type: 'bar',
         stack: 'totalValue',
         barMaxWidth: 24,
@@ -1582,13 +1648,13 @@ export default function HomePageB({
           formatter: (p: any) => {
             const idx = p.dataIndex;
             const totalVal = marketTotalValues[idx];
-            return `¥${totalVal}万`;
+            return `¥${totalVal}${moneyUnitShort}`;
           }
         },
         labelLayout: { hideOverlap: true }
       },
       {
-        name: '可用库销比(月)',
+        name: t('可用库销比(月)', 'Stock-to-Sales (mo)'),
         type: 'line',
         yAxisIndex: 1,
         smooth: 0.35,
@@ -1626,19 +1692,29 @@ export default function HomePageB({
       yAxis: [
         {
           type: 'value',
-          name: '货值 (万元)',
+          name: t('货值 (万元)', 'Stock Value (M CNY)'),
           max: marketValueAxisMax,
           splitLine: { lineStyle: { color: palette.splitLineColor } },
-          axisLabel: { fontSize: 9, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '¥{value}万' },
+          axisLabel: {
+            fontSize: 9,
+            color: palette.textMuted,
+            fontFamily: CHART_FONT_MONO,
+            formatter: isEn ? '¥{value}M' : '¥{value}万',
+          },
           nameTextStyle: { color: palette.textMuted, fontSize: 10, fontFamily: CHART_FONT_SANS }
         },
         {
           type: 'value',
-          name: '月数',
+          name: t('月数', 'Months'),
           min: 0,
           max: ratioAxisMax,
           splitLine: { show: false },
-          axisLabel: { fontSize: 9, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '{value}月' },
+          axisLabel: {
+            fontSize: 9,
+            color: palette.textMuted,
+            fontFamily: CHART_FONT_MONO,
+            formatter: isEn ? '{value}m' : '{value}月',
+          },
           nameTextStyle: { color: palette.textMuted, fontSize: 10, fontFamily: CHART_FONT_SANS }
         }
       ],
@@ -1666,17 +1742,17 @@ export default function HomePageB({
           const prodVal = marketProdValues[idx];
 
           let html = `<div style="font-family:${CHART_FONT_SANS};line-height:1.5;">`;
-          html += `<strong style="font-size:12px;color:inherit">${marketName} 全链条资产与库存构成</strong><br/>`;
-          html += `全链条总货值: <strong>¥${totalVal} 万元</strong><br/>`;
-          html += `全链条总件数: <strong>${num(totalPcs)} 件</strong><br/>`;
-          html += `整体可用库销比: <strong>${ratioVal} 个月</strong> `;
-          if (ratioVal < 1.0) html += `<span style="color:var(--lt-color-alarm-red);font-weight:bold">(断货风险)</span><br/>`;
-          else if (ratioVal <= 2.5) html += `<span style="color:var(--lt-color-safe-green);font-weight:bold">(健康水位)</span><br/>`;
-          else html += `<span style="color:var(--lt-color-warning-orange);font-weight:bold">(偏高预警)</span><br/>`;
+          html += `<strong style="font-size:12px;color:inherit">${marketName} ${t('全链条资产与库存构成', 'Supply Chain Asset & Stock Mix')}</strong><br/>`;
+          html += `${t('全链条总货值', 'Total Chain Value')}: <strong>¥${totalVal} ${moneyUnitFull}</strong><br/>`;
+          html += `${t('全链条总件数', 'Total Chain Units')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(totalPcs) })}</strong><br/>`;
+          html += `${t('整体可用库销比', 'Overall Stock-to-Sales')}: <strong>${tf('{val} 个月', '{val} mo', { val: ratioVal })}</strong> `;
+          if (ratioVal < 1.0) html += `<span style="color:var(--lt-color-alarm-red);font-weight:bold">(${t('断货风险', 'Stockout Risk')})</span><br/>`;
+          else if (ratioVal <= 2.5) html += `<span style="color:var(--lt-color-safe-green);font-weight:bold">(${t('健康水位', 'Healthy Level')})</span><br/>`;
+          else html += `<span style="color:var(--lt-color-warning-orange);font-weight:bold">(${t('偏高预警', 'High Stock Alert')})</span><br/>`;
           html += `<hr style="margin:6px 0;border:none;border-top:1px dashed ${palette.borderColor}"/>`;
-          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.available};margin-right:5px"></span>可用库存: <strong>${num(availPcs)} 件</strong> (¥${availVal}万元)<br/>`;
-          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.transit};margin-right:5px"></span>海外在途: <strong>${num(transitPcs)} 件</strong> (¥${transitVal}万元)<br/>`;
-          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.production};margin-right:5px"></span>分到生产: <strong>${num(prodPcs)} 件</strong> (¥${prodVal}万元)<br/>`;
+          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.available};margin-right:5px"></span>${t('可用库存', 'Available')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(availPcs) })}</strong> (¥${availVal} ${moneyUnitFull})<br/>`;
+          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.transit};margin-right:5px"></span>${t('海外在途', 'In Transit')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(transitPcs) })}</strong> (¥${transitVal} ${moneyUnitFull})<br/>`;
+          html += `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${palette.colors.production};margin-right:5px"></span>${t('分到生产', 'Prod. Alloc')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(prodPcs) })}</strong> (¥${prodVal} ${moneyUnitFull})<br/>`;
           html += `</div>`;
 
           return html;
@@ -1684,7 +1760,7 @@ export default function HomePageB({
       },
       series: seriesData,
     };
-  }, [rows, stats, avgCostPerUnit, palette]);
+  }, [rows, stats, avgCostPerUnit, palette, isEn, t, tf, tc, nf]);
 
   const waterLevelChart = useDashboardChartTheme(waterLevelOption);
   const inventoryPieChart = useDashboardChartTheme(pieOption);
@@ -1704,16 +1780,16 @@ export default function HomePageB({
   const coverageDiffInfo = useMemo(() => {
     if (historyLoading) {
       return {
-        text: '加载中..',
+        text: t('加载中..', 'Loading..'),
         color: 'var(--lt-color-carbon-muted)',
-        title: '历史趋势加载中',
+        title: t('历史趋势加载中', 'Loading trend history'),
       };
     }
     if (!historyTrends || historyTrends.length < 2) {
       return {
-        text: historyTrends?.length === 1 ? '首期' : '积累中',
+        text: historyTrends?.length === 1 ? t('首期', '1st Snap') : t('积累中', 'Collecting'),
         color: 'var(--lt-color-carbon-muted)',
-        title: '历史快照积累中，暂无前期对比',
+        title: t('历史快照积累中，暂无前期对比', 'Building trend history; no prior snapshot yet'),
       };
     }
 
@@ -1732,35 +1808,43 @@ export default function HomePageB({
 
     if (prevCoverageDays <= 0) {
       return {
-        text: '首期',
+        text: t('首期', '1st Snap'),
         color: 'var(--lt-color-carbon-muted)',
-        title: '前期对比数据不足',
+        title: t('前期对比数据不足', 'Insufficient prior snapshot data'),
       };
     }
 
     const diff = overallCoverageDays - prevCoverageDays;
     if (diff === 0) {
       return {
-        text: '持平',
+        text: t('持平', 'Flat'),
         color: 'var(--lt-color-carbon-muted)',
-        title: `较上期持平（上期 ${prevCoverageDays} 天）`,
+        title: tf('较上期持平（上期 {prev} 天）', 'Flat vs prior ({prev}d)', { prev: prevCoverageDays }),
       };
     }
 
     if (diff > 0) {
       return {
-        text: `↑ ${diff} 天`,
+        text: `↑ ${diff}${isEn ? 'd' : ' 天'}`,
         color: 'var(--lt-color-warning-orange, #d97706)',
-        title: `较上期增加 ${diff} 天（上期 ${prevCoverageDays} 天 → 当期 ${overallCoverageDays} 天）`,
+        title: tf(
+          '较上期增加 {diff} 天（上期 {prev} 天 → 当期 {curr} 天）',
+          'Up +{diff}d vs prior ({prev}d -> {curr}d)',
+          { diff, prev: prevCoverageDays, curr: overallCoverageDays },
+        ),
       };
     }
 
     return {
-      text: `↓ ${Math.abs(diff)} 天`,
+      text: `↓ ${Math.abs(diff)}${isEn ? 'd' : ' 天'}`,
       color: 'var(--lt-color-safe-green, #059669)',
-      title: `较上期减少 ${Math.abs(diff)} 天（上期 ${prevCoverageDays} 天 → 当期 ${overallCoverageDays} 天）`,
+      title: tf(
+        '较上期减少 {diff} 天（上期 {prev} 天 → 当期 {curr} 天）',
+        'Down -{diff}d vs prior ({prev}d -> {curr}d)',
+        { diff: Math.abs(diff), prev: prevCoverageDays, curr: overallCoverageDays },
+      ),
     };
-  }, [historyLoading, historyTrends, selectedMarket, overallCoverageDays]);
+  }, [historyLoading, historyTrends, selectedMarket, overallCoverageDays, isEn, t, tf]);
   const coverageGaugeOption = useMemo<EChartsOption>(() => {
     const gaugeColor = overallCoverageDays < 15
       ? palette.colors.risk
@@ -1822,7 +1906,7 @@ export default function HomePageB({
             fontSize: 22,
             fontWeight: 800,
             offsetCenter: [0, '-18%'],
-            formatter: '{value}天',
+            formatter: isEn ? '{value}d' : '{value}天',
             color: gaugeColor,
             fontFamily: CHART_FONT_SANS,
           },
@@ -1830,16 +1914,16 @@ export default function HomePageB({
         },
       ],
     };
-  }, [overallCoverageDays, palette]);
+  }, [overallCoverageDays, palette, isEn]);
 
   const skuCoverageDistData = useMemo(() => {
     const buckets = [
-      { label: '0-10天', min: 0, max: 10, count: 0, desc: '断货风险' },
-      { label: '10-20天', min: 10, max: 20, count: 0, desc: '警戒偏紧' },
-      { label: '20-30天', min: 20, max: 30, count: 0, desc: '健康水位' },
-      { label: '30-45天', min: 30, max: 45, count: 0, desc: '库存充足' },
-      { label: '45-60天', min: 45, max: 60, count: 0, desc: '偏高关注' },
-      { label: '60天以上', min: 60, max: 9999, count: 0, desc: '积压滞销' },
+      { label: t('0-10天', '0-10d'), min: 0, max: 10, count: 0, desc: t('断货风险', 'Stockout Risk') },
+      { label: t('10-20天', '10-20d'), min: 10, max: 20, count: 0, desc: t('警戒偏紧', 'Tight') },
+      { label: t('20-30天', '20-30d'), min: 20, max: 30, count: 0, desc: t('健康水位', 'Healthy') },
+      { label: t('30-45天', '30-45d'), min: 30, max: 45, count: 0, desc: t('库存充足', 'Sufficient') },
+      { label: t('45-60天', '45-60d'), min: 45, max: 60, count: 0, desc: t('偏高关注', 'High Watch') },
+      { label: t('60天以上', '>60d'), min: 60, max: 9999, count: 0, desc: t('积压滞销', 'Overstock') },
     ];
 
     scopedRows.forEach((row) => {
@@ -1864,7 +1948,7 @@ export default function HomePageB({
     });
 
     return buckets;
-  }, [scopedRows, selectedMarket]);
+  }, [scopedRows, selectedMarket, t]);
 
   const skuCoverageDistOption = useMemo<EChartsOption>(() => {
     const labels = skuCoverageDistData.map((d) => d.label);
@@ -1889,7 +1973,7 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <strong>${bucket.label} (${bucket.desc})</strong><br/>
-              SKU 数量: <strong>${num(bucket.count)} 个</strong> (${pct}%)
+              ${t('SKU 数量', 'SKUs')}: <strong>${tf('{count} 个', '{count} SKUs', { count: nf(bucket.count) })}</strong> (${pct}%)
             </div>
           `;
         },
@@ -1923,22 +2007,22 @@ export default function HomePageB({
             fontWeight: 700,
             color: palette.textColor,
             fontFamily: CHART_FONT_MONO,
-            formatter: (p: any) => num(Number(p.value)),
+            formatter: (p: any) => nf(Number(p.value)),
           },
         },
       ],
     };
-  }, [skuCoverageDistData, scopedRows, palette]);
+  }, [skuCoverageDistData, scopedRows, palette, t, tf, nf]);
 
   // 2. 图3：库龄结构图
   const ageStructureData = useMemo(() => {
     const totalVal = totals.totalInvValue;
     const segments = [
-      { name: '≤30天', pct: 12, color: palette.ageColors[0], status: '安全' },
-      { name: '31-60天', pct: 18, color: palette.ageColors[1], status: '正常' },
-      { name: '61-90天', pct: 25, color: palette.ageColors[2], status: '关注' },
-      { name: '91-180天', pct: 30, color: palette.ageColors[3], status: '警惕' },
-      { name: '>180天', pct: 15, color: palette.ageColors[4], status: '危险' },
+      { name: t('≤30天', '≤30d'), pct: 12, color: palette.ageColors[0], status: t('安全', 'Safe') },
+      { name: t('31-60天', '31-60d'), pct: 18, color: palette.ageColors[1], status: t('正常', 'Normal') },
+      { name: t('61-90天', '61-90d'), pct: 25, color: palette.ageColors[2], status: t('关注', 'Watch') },
+      { name: t('91-180天', '91-180d'), pct: 30, color: palette.ageColors[3], status: t('警惕', 'Alert') },
+      { name: t('>180天', '>180d'), pct: 15, color: palette.ageColors[4], status: t('危险', 'Risky') },
     ];
 
     return segments.map(seg => {
@@ -1947,9 +2031,10 @@ export default function HomePageB({
         ...seg,
         value: val,
         amountWan: (val / 10000).toFixed(1),
+        amountDisplay: isEn ? `¥${(val / 1_000_000).toFixed(2)}M` : `¥${(val / 10000).toFixed(1)}万`,
       };
     });
-  }, [totals.totalInvValue, palette]);
+  }, [totals.totalInvValue, palette, isEn, t]);
 
   const ageStructureChartOption = useMemo<EChartsOption>(() => {
     const pieData = ageStructureData.map(d => ({
@@ -1965,8 +2050,8 @@ export default function HomePageB({
 
     return {
       title: {
-        text: `¥${(totals.totalInvValue / 10000).toFixed(0)}万`,
-        subtext: '库存总额',
+        text: isEn ? `¥${(totals.totalInvValue / 1_000_000).toFixed(2)}M` : `¥${(totals.totalInvValue / 10000).toFixed(0)}万`,
+        subtext: t('库存总额', 'Total Value'),
         left: 'center',
         top: 'center',
         itemGap: 2,
@@ -1985,8 +2070,8 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <strong>${params.name}</strong><br/>
-              货值金额: <strong>¥${num(Math.round(params.value))}</strong><br/>
-              占比: <strong>${params.percent}%</strong>
+              ${t('货值金额', 'Value')}: <strong>¥${nf(Math.round(params.value))}</strong><br/>
+              ${t('占比', 'Share')}: <strong>${params.percent}%</strong>
             </div>
           `;
         },
@@ -1994,7 +2079,7 @@ export default function HomePageB({
       legend: { show: false },
       series: [
         {
-          name: '库龄结构',
+          name: t('库龄结构', 'Inventory Age'),
           type: 'pie',
           radius: ['52%', '72%'],
           center: ['50%', '50%'],
@@ -2005,7 +2090,7 @@ export default function HomePageB({
         },
       ],
     };
-  }, [ageStructureData, totals.totalInvValue, palette]);
+  }, [ageStructureData, totals.totalInvValue, palette, isEn, t, nf]);
 
   // 3. 图4：近30天动销图
   const salesActivityData = useMemo(() => {
@@ -2032,7 +2117,7 @@ export default function HomePageB({
     const pieData = [
       {
         value: salesActivityData.activeCount,
-        name: '动销SKU',
+        name: t('动销SKU', 'Active SKUs'),
         itemStyle: {
           color: palette.colors.available || '#10B981',
           borderRadius: 4,
@@ -2042,7 +2127,7 @@ export default function HomePageB({
       },
       {
         value: salesActivityData.inactiveCount,
-        name: '无动销SKU',
+        name: t('无动销SKU', 'Inactive SKUs'),
         itemStyle: {
           color: palette.isDark ? 'rgba(255, 255, 255, 0.15)' : '#CBD5E1',
           borderRadius: 4,
@@ -2054,8 +2139,8 @@ export default function HomePageB({
 
     return {
       title: {
-        text: `${num(salesActivityData.total)}`,
-        subtext: 'SKU总数',
+        text: `${nf(salesActivityData.total)}`,
+        subtext: t('SKU总数', 'Total SKUs'),
         left: 'center',
         top: 'center',
         itemGap: 2,
@@ -2074,8 +2159,8 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <strong>${params.name}</strong><br/>
-              数量: <strong>${num(params.value)} 个</strong><br/>
-              占比: <strong>${params.percent}%</strong>
+              ${t('数量', 'Count')}: <strong>${tf('{count} 个', '{count} SKUs', { count: nf(params.value) })}</strong><br/>
+              ${t('占比', 'Share')}: <strong>${params.percent}%</strong>
             </div>
           `;
         },
@@ -2083,7 +2168,7 @@ export default function HomePageB({
       legend: { show: false },
       series: [
         {
-          name: '近30天动销',
+          name: t('近30天动销', '30d Sales Activity'),
           type: 'pie',
           radius: ['52%', '72%'],
           center: ['50%', '50%'],
@@ -2094,7 +2179,7 @@ export default function HomePageB({
         },
       ],
     };
-  }, [salesActivityData, palette]);
+  }, [salesActivityData, palette, t, tf, nf]);
 
   // 4. 图5：库存周转天数趋势
   // 4. 图5：库存周转天数趋势 (去密优化：隐藏密集粗体数字，采用最新天数endLabel与极值markPoint，增加轻量呼吸渐变)
@@ -2142,7 +2227,7 @@ export default function HomePageB({
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <strong>${item.name}</strong><br/>
-              周转天数: <strong>${item.value} 天</strong>
+              ${t('周转天数', 'Turnover Days')}: <strong>${tf('{days} 天', '{days}d', { days: item.value })}</strong>
             </div>
           `;
         },
@@ -2168,7 +2253,7 @@ export default function HomePageB({
       },
       series: [
         {
-          name: '周转天数 (天)',
+          name: t('周转天数 (天)', 'Turnover Days (d)'),
           type: 'line',
           smooth: 0.25,
           data: trendData,
@@ -2210,7 +2295,7 @@ export default function HomePageB({
           },
           endLabel: {
             show: true,
-            formatter: '{c}天',
+            formatter: isEn ? '{c}d' : '{c}天',
             fontSize: 10,
             fontWeight: 700,
             color: palette.colors.available || '#10B981',
@@ -2223,22 +2308,22 @@ export default function HomePageB({
             data: [
               {
                 type: 'max',
-                name: '最高',
+                name: t('最高', 'Max'),
                 itemStyle: { color: 'var(--lt-color-warning-orange, #f59e0b)' },
-                label: { fontSize: 8.5, fontWeight: 700, color: '#fff', formatter: '{c}天' },
+                label: { fontSize: 8.5, fontWeight: 700, color: '#fff', formatter: isEn ? '{c}d' : '{c}天' },
               },
               {
                 type: 'min',
-                name: '最优',
+                name: t('最优', 'Best'),
                 itemStyle: { color: palette.colors.available || '#10B981' },
-                label: { fontSize: 8.5, fontWeight: 700, color: '#fff', formatter: '{c}天' },
+                label: { fontSize: 8.5, fontWeight: 700, color: '#fff', formatter: isEn ? '{c}d' : '{c}天' },
               },
             ],
           },
         },
       ],
     };
-  }, [historyTrends, selectedMarket, overallCoverageDays, palette]);
+  }, [historyTrends, selectedMarket, overallCoverageDays, palette, isEn, t, tf]);
 
   // 5. 图7 & 图8：双维度决策点阵矩阵数据提取 (支持按款 SPU 与按 SKU 全量数据，轻量化数据载荷)
   const rowsById = useMemo(() => {
@@ -2609,7 +2694,7 @@ export default function HomePageB({
     if (isSpu) {
       series = [
         {
-          name: 'SPU缺货风险矩阵',
+          name: t('SPU缺货风险矩阵', 'SPU Stockout Risk Matrix'),
           type: 'scatter',
           data: list.map((item) => ({
             value: [item.riskScore, item.sales30d],
@@ -2694,7 +2779,7 @@ export default function HomePageB({
         // 1. 持续观察 (左上: 高贡献·低风险) -> 暖黄/关注
         {
           ...commonSkuSeries,
-          name: '持续观察',
+          name: t('持续观察', 'Watch'),
           data: watchItems,
           itemStyle: {
             color: palette.matrixColors.warning,
@@ -2708,7 +2793,7 @@ export default function HomePageB({
         // 2. 优先补货 (右上: 高贡献·高风险) -> 警示红/严重
         {
           ...commonSkuSeries,
-          name: '优先补货',
+          name: t('优先补货', 'Priority Reorder'),
           data: urgentItems,
           itemStyle: {
             color: palette.matrixColors.urgent,
@@ -2720,7 +2805,7 @@ export default function HomePageB({
         // 3. 谨慎补货 (左下: 低贡献·低风险) -> 安全绿/低风险
         {
           ...commonSkuSeries,
-          name: '谨慎补货',
+          name: t('谨慎补货', 'Cautious Reorder'),
           data: safeItems,
           itemStyle: {
             color: palette.matrixColors.safe,
@@ -2732,7 +2817,7 @@ export default function HomePageB({
         // 4. 重点保障 (右下: 低贡献·高风险) -> 观察蓝/次级
         {
           ...commonSkuSeries,
-          name: '重点保障',
+          name: t('重点保障', 'Key Safeguard'),
           data: infoItems,
           itemStyle: {
             color: palette.matrixColors.info,
@@ -2752,7 +2837,7 @@ export default function HomePageB({
       animationEasingUpdate: isSpu ? 'cubicInOut' : undefined,
       grid: { top: 20, right: 28, bottom: 36, left: 45 },
       xAxis: {
-        name: '缺货风险 (低 → 高)',
+        name: t('缺货风险 (低 → 高)', 'Stockout Risk (Low → High)'),
         nameLocation: 'middle',
         nameGap: 22,
         nameTextStyle: { fontSize: 10.5, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
@@ -2765,15 +2850,15 @@ export default function HomePageB({
           color: palette.textMuted,
           fontFamily: CHART_FONT_SANS,
           formatter: (val: number) => {
-            if (val === 0) return '极低';
-            if (val === 50) return '中线';
-            if (val === 100) return '极高';
+            if (val === 0) return t('极低', 'Min');
+            if (val === 50) return t('中线', 'Mid');
+            if (val === 100) return t('极高', 'Max');
             return `${val}`;
           },
         },
       },
       yAxis: {
-        name: '30日销量 (销售贡献)',
+        name: t('30日销量 (销售贡献)', '30d Sales (Contribution)'),
         nameTextStyle: { fontSize: 10.5, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: 0,
         max: yMax,
@@ -2801,39 +2886,43 @@ export default function HomePageB({
         formatter: (param: any) => {
           const item = param.data.sku || param.data;
           const thumbHtml = renderTooltipThumbHtml(item.img, tooltipRadius);
+          const catDisplay = item.cat === '鞋类' ? t('鞋类', 'Footwear') : td(item.cat);
+          const unitPcs = t('件', 'pcs');
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <div style="display:flex; gap:10px; align-items:center;">
                 ${thumbHtml}
                 <div>
                   <div style="font-weight:800; font-size:12px; color:${palette.textColor};">${item.code}</div>
-                  <div style="font-size:10.5px; color:${palette.textMuted};">${item.title} (${item.cat})${item.skuCount > 1 ? ` · 含 ${item.skuCount} 款 SKU` : ''}</div>
+                  <div style="font-size:10.5px; color:${palette.textMuted};">${item.title} (${catDisplay})${item.skuCount > 1 ? tf(' · 含 {count} 款 SKU', ' · {count} SKUs', { count: item.skuCount }) : ''}</div>
                 </div>
               </div>
               <div style="margin-top:6px; padding-top:6px; border-top:1px dashed ${palette.borderColor}; display:grid; grid-template-columns:1fr 1fr; gap:3px 8px; font-size:10.5px;">
-                <div>30d 销量: <strong>${num(item.sales30d)}</strong> 件</div>
-                <div>可用库存: <strong>${num(item.avail)}</strong> 件</div>
-                <div>覆盖天数: <strong style="color:${item.coverageDays < 15 ? 'var(--lt-color-alarm-red)' : 'var(--lt-color-safe-green)'};">${item.coverageDays} 天</strong></div>
-                <div>建议下单: <strong style="color:${item.reorder > 0 ? 'var(--lt-color-alarm-red)' : 'inherit'};">${item.reorder > 0 ? num(item.reorder) + ' 件' : '无需补'}</strong></div>
+                <div>${t('30d 销量', '30d Sales')}: <strong>${nf(item.sales30d)}</strong> ${unitPcs}</div>
+                <div>${t('可用库存', 'Available')}: <strong>${nf(item.avail)}</strong> ${unitPcs}</div>
+                <div>${t('覆盖天数', 'Coverage')}: <strong style="color:${item.coverageDays < 15 ? 'var(--lt-color-alarm-red)' : 'var(--lt-color-safe-green)'};">${tf('{days} 天', '{days}d', { days: item.coverageDays })}</strong></div>
+                <div>${t('建议下单', 'Rec. Order')}: <strong style="color:${item.reorder > 0 ? 'var(--lt-color-alarm-red)' : 'inherit'};">${item.reorder > 0 ? `${nf(item.reorder)} ${unitPcs}` : t('无需补', 'None')}</strong></div>
               </div>
-              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">滚轮缩放 · 拖拽平移 · 点击节点跳转分析</div>
+              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">${t('滚轮缩放 · 拖拽平移 · 点击节点跳转分析', 'Scroll to zoom · Drag to pan · Click node for details')}</div>
             </div>
           `;
         },
       },
       series,
     };
-  }, [matrixLevel, spuMatrixList, skuMatrixList, palette, renderTooltipThumbHtml]);
+  }, [matrixLevel, spuMatrixList, skuMatrixList, palette, renderTooltipThumbHtml, t, tf, td, nf]);
 
   // 图8：积压风险 × 库存金额矩阵点阵图
   const overstockMatrixOption = useMemo<EChartsOption>(() => {
     const list = matrixLevel === 'spu' ? spuMatrixList : skuMatrixList;
     const isSpu = matrixLevel === 'spu';
-    let maxVal = 1.0;
+    const moneyFactor = isEn ? 10 : 1;
+    let maxVal = 1.0 * moneyFactor;
     for (let i = 0; i < list.length; i++) {
-      if (list[i].tiedVal > maxVal) maxVal = list[i].tiedVal;
+      const scaled = list[i].tiedVal * moneyFactor;
+      if (scaled > maxVal) maxVal = scaled;
     }
-    const yMax = Math.max(5, Math.ceil(maxVal * 1.25));
+    const yMax = Math.max(5 * moneyFactor, Math.ceil(maxVal * 1.25));
     const halfYMax = yMax / 2;
     const tooltipRadius = palette.themeStyle === 'arc' ? '12px' : palette.themeStyle === 'modern' ? '8px' : '2px';
 
@@ -2858,10 +2947,10 @@ export default function HomePageB({
     if (isSpu) {
       series = [
         {
-          name: 'SPU积压风险矩阵',
+          name: t('SPU积压风险矩阵', 'SPU Overstock Matrix'),
           type: 'scatter',
           data: list.map((item) => ({
-            value: [item.overstockScore, item.tiedVal],
+            value: [item.overstockScore, Number((item.tiedVal * moneyFactor).toFixed(2))],
             sku: item,
             symbol: `image://${item.img}`,
             symbolSize: [28, 28],
@@ -2903,9 +2992,10 @@ export default function HomePageB({
 
       for (let i = 0; i < list.length; i++) {
         const item = list[i];
+        const yVal = Number((item.tiedVal * moneyFactor).toFixed(2));
         const isXHigh = item.overstockScore > 50;
-        const isYHigh = item.tiedVal >= halfYMax;
-        const pt = { value: [item.overstockScore, item.tiedVal], sku: item };
+        const isYHigh = yVal >= halfYMax;
+        const pt = { value: [item.overstockScore, yVal], sku: item };
 
         if (!isXHigh && isYHigh) {
           watchItems.push(pt);
@@ -2943,7 +3033,7 @@ export default function HomePageB({
         // 1. 结构调整 (左上: 高金额·低风险) -> 暖黄/关注
         {
           ...commonSkuSeries,
-          name: '结构调整',
+          name: t('结构调整', 'Rebalance'),
           data: watchItems,
           itemStyle: {
             color: palette.matrixColors.warning,
@@ -2957,7 +3047,7 @@ export default function HomePageB({
         // 2. 优先清理 (右上: 高金额·高风险) -> 警示红/严重
         {
           ...commonSkuSeries,
-          name: '优先清理',
+          name: t('优先清理', 'Priority Clearance'),
           data: urgentItems,
           itemStyle: {
             color: palette.matrixColors.urgent,
@@ -2969,7 +3059,7 @@ export default function HomePageB({
         // 3. 低风险观察 (左下: 低金额·低风险) -> 安全绿/低风险
         {
           ...commonSkuSeries,
-          name: '低风险观察',
+          name: t('低风险观察', 'Low-Risk Watch'),
           data: safeItems,
           itemStyle: {
             color: palette.matrixColors.safe,
@@ -2981,7 +3071,7 @@ export default function HomePageB({
         // 4. 资金占用高 (右下: 低金额·高风险) -> 观察蓝/次级
         {
           ...commonSkuSeries,
-          name: '资金占用高',
+          name: t('资金占用高', 'High Capital Tied'),
           data: infoItems,
           itemStyle: {
             color: palette.matrixColors.info,
@@ -3001,7 +3091,7 @@ export default function HomePageB({
       animationEasingUpdate: isSpu ? 'cubicInOut' : undefined,
       grid: { top: 20, right: 28, bottom: 36, left: 45 },
       xAxis: {
-        name: '积压风险 (低 → 高)',
+        name: t('积压风险 (低 → 高)', 'Overstock Risk (Low -> High)'),
         nameLocation: 'middle',
         nameGap: 22,
         nameTextStyle: { fontSize: 10.5, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
@@ -3014,21 +3104,26 @@ export default function HomePageB({
           color: palette.textMuted,
           fontFamily: CHART_FONT_SANS,
           formatter: (val: number) => {
-            if (val === 0) return '极低';
-            if (val === 50) return '中线';
-            if (val === 100) return '极高';
+            if (val === 0) return t('极低', 'Min');
+            if (val === 50) return t('中线', 'Mid');
+            if (val === 100) return t('极高', 'Max');
             return `${val}`;
           },
         },
       },
       yAxis: {
-        name: '库存金额 (万元)',
+        name: t('库存金额 (万元)', 'Inventory Value (K CNY)'),
         nameTextStyle: { fontSize: 10.5, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: 0,
         max: yMax,
         splitNumber: 4,
         splitLine: { lineStyle: { color: palette.splitLineColor, type: 'dashed' } },
-        axisLabel: { fontSize: 9.5, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '¥{value}万' },
+        axisLabel: {
+          fontSize: 9.5,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          formatter: isEn ? '¥{value}K' : '¥{value}万',
+        },
       },
       dataZoom: [
         {
@@ -3050,29 +3145,31 @@ export default function HomePageB({
         formatter: (param: any) => {
           const item = param.data.sku || param.data;
           const thumbHtml = renderTooltipThumbHtml(item.img, tooltipRadius);
+          const catDisplay = item.cat === '鞋类' ? t('鞋类', 'Footwear') : td(item.cat);
+          const unitPcs = t('件', 'pcs');
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <div style="display:flex; gap:10px; align-items:center;">
                 ${thumbHtml}
                 <div>
                   <div style="font-weight:800; font-size:12px; color:${palette.textColor};">${item.code}</div>
-                  <div style="font-size:10.5px; color:${palette.textMuted};">${item.title} (${item.cat})${item.skuCount > 1 ? ` · 含 ${item.skuCount} 款 SKU` : ''}</div>
+                  <div style="font-size:10.5px; color:${palette.textMuted};">${item.title} (${catDisplay})${item.skuCount > 1 ? tf(' · 含 {count} 款 SKU', ' · {count} SKUs', { count: item.skuCount }) : ''}</div>
                 </div>
               </div>
               <div style="margin-top:6px; padding-top:6px; border-top:1px dashed ${palette.borderColor}; display:grid; grid-template-columns:1fr 1fr; gap:3px 8px; font-size:10.5px;">
-                <div>可用库存: <strong>${num(item.avail)}</strong> 件</div>
-                <div>30d 销量: <strong>${num(item.sales30d)}</strong> 件</div>
-                <div>库销比: <strong style="color:${item.ratio > 3 ? 'var(--lt-color-alarm-red)' : 'var(--lt-color-safe-green)'};">${item.ratio > 8 ? '>8.0' : item.ratio.toFixed(1)} 月</strong></div>
-                <div>积压资金: <strong style="color:var(--lt-color-warning-orange);">¥${num(Math.round(item.tiedVal * 10000))}</strong></div>
+                <div>${t('可用库存', 'Available')}: <strong>${nf(item.avail)}</strong> ${unitPcs}</div>
+                <div>${t('30d 销量', '30d Sales')}: <strong>${nf(item.sales30d)}</strong> ${unitPcs}</div>
+                <div>${t('库销比', 'Stock/Sales')}: <strong style="color:${item.ratio > 3 ? 'var(--lt-color-alarm-red)' : 'var(--lt-color-safe-green)'};">${item.ratio > 8 ? '>8.0' : item.ratio.toFixed(1)} ${t('月', 'mo')}</strong></div>
+                <div>${t('积压资金', 'Tied Capital')}: <strong style="color:var(--lt-color-warning-orange);">¥${nf(Math.round(item.tiedVal * 10000))}</strong></div>
               </div>
-              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">滚轮缩放 · 拖拽平移 · 点击节点跳转分析</div>
+              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">${t('滚轮缩放 · 拖拽平移 · 点击节点跳转分析', 'Scroll to zoom · Drag to pan · Click node for details')}</div>
             </div>
           `;
         },
       },
       series,
     };
-  }, [matrixLevel, spuMatrixList, skuMatrixList, palette, renderTooltipThumbHtml]);
+  }, [matrixLevel, spuMatrixList, skuMatrixList, palette, renderTooltipThumbHtml, isEn, t, tf, td, nf]);
 
   // ==========================================
   // 帕累托最优前沿图（Pareto Frontier / Pareto Efficiency）
@@ -3282,24 +3379,28 @@ export default function HomePageB({
     return map;
   }, [paretoPoints, palette]);
 
-  // 图表 1（方案1）：资金动销帕累托前沿 (X: 占用资金 万元, Y: 30d销量 件)
+  // 图表 1（方案1）：资金动销帕累托前沿 (X: 占用资金 万元/K CNY, Y: 30d销量 件)
   const paretoChartOption1 = useMemo<EChartsOption>(() => {
     const { frontier, items } = paretoFrontier1;
     const isSpu = paretoLevel === 'spu';
+    const moneyFactor = isEn ? 10 : 1;
     const tooltipRadius = palette.themeStyle === 'arc' ? '12px' : palette.themeStyle === 'modern' ? '8px' : '2px';
-    let maxX = 5;
+    let maxX = 5 * moneyFactor;
     let maxY = 100;
     items.forEach((p) => {
-      if (p.x1 > maxX) maxX = p.x1;
+      const xVal = p.x1 * moneyFactor;
+      if (xVal > maxX) maxX = xVal;
       if (p.y1 > maxY) maxY = p.y1;
     });
-    const xMaxAxis = Math.ceil(maxX * 1.15) || 5;
+    const xMaxAxis = Math.ceil(maxX * 1.15) || 5 * moneyFactor;
     const yMaxAxis = Math.ceil((maxY * 1.15) / 50) * 50 || 100;
 
     // 自适应分位数计算黄金效能区
-    const x1Vals = items.map((p) => p.x1);
+    const x1Vals = items.map((p) => Number((p.x1 * moneyFactor).toFixed(2)));
     const y1Vals = items.map((p) => p.y1);
-    const xSweetThreshold = Number(Math.min(xMaxAxis * 0.45, Math.max(2.5, calculateQuantile(x1Vals, 0.65))).toFixed(1));
+    const xSweetThreshold = Number(
+      Math.min(xMaxAxis * 0.45, Math.max(2.5 * moneyFactor, calculateQuantile(x1Vals, 0.65))).toFixed(isEn ? 0 : 1),
+    );
     const ySweetThreshold = Number(Math.min(yMaxAxis * 0.45, Math.max(150, calculateQuantile(y1Vals, 0.70))).toFixed(0));
 
     // 按品类分组构建 Scatter 系列
@@ -3328,9 +3429,10 @@ export default function HomePageB({
     const scatterSeries: any[] = [];
     catGroups.forEach((groupItems, catName) => {
       const catColor = categoryColorMap.get(catName) || palette.colors.available;
+      const catDisplay = catName === '鞋类' ? t('鞋类', 'Footwear') : td(catName);
       scatterSeries.push({
         ...commonScatterConfig,
-        name: catName,
+        name: catDisplay,
         itemStyle: {
           color: catColor,
           borderColor: palette.isDark ? 'rgba(255,255,255,0.25)' : '#ffffff',
@@ -3339,7 +3441,7 @@ export default function HomePageB({
         },
         data: groupItems.map((p) => ({
           name: p.code,
-          value: [p.x1, p.y1],
+          value: [Number((p.x1 * moneyFactor).toFixed(2)), p.y1],
           raw: {
             code: p.code,
             title: p.title,
@@ -3362,7 +3464,7 @@ export default function HomePageB({
 
     // 帕累托最优前沿折线系列 (Pareto Line)
     const frontierLineSeries: any = {
-      name: '帕累托最优前沿 (Pareto line)',
+      name: t('帕累托最优前沿 (Pareto line)', 'Pareto Optimal Frontier'),
       type: 'line',
       smooth: 0.2,
       symbol: 'circle',
@@ -3370,7 +3472,7 @@ export default function HomePageB({
       z: 20,
       data: frontier.map((p) => ({
         name: p.code,
-        value: [p.x1, p.y1],
+        value: [Number((p.x1 * moneyFactor).toFixed(2)), p.y1],
         raw: {
           code: p.code,
           title: p.title,
@@ -3420,7 +3522,7 @@ export default function HomePageB({
         data: [
           [
             {
-              name: '黄金效能区 (Most Attractive)',
+              name: t('黄金效能区 (Most Attractive)', 'Golden Efficiency Zone'),
               xAxis: 0,
               yAxis: ySweetThreshold,
               itemStyle: { color: palette.matrixColors.bgSafe },
@@ -3472,6 +3574,10 @@ export default function HomePageB({
           if (!raw) return '';
           const isF = raw.isFrontier;
           const thumbHtml = renderTooltipThumbHtml(raw.img, tooltipRadius);
+          const catLabel = raw.cat === '鞋类' ? t('鞋类', 'Footwear') : td(raw.cat);
+          const tiedCapitalText = isEn
+            ? `¥${Number((raw.x1 * 10).toFixed(1))}K CNY`
+            : `¥${raw.x1} 万元`;
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
@@ -3479,35 +3585,40 @@ export default function HomePageB({
                 <div style="flex:1; min-width:0;">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:2px;">
                     <strong style="font-size:12px; color:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${raw.code}</strong>
-                    <span style="font-size:10px; padding:1px 6px; border-radius:3px; background:${categoryColorMap.get(raw.cat) || palette.colors.available}; color:var(--lt-color-white, #FFFFFF); flex-shrink:0;">${raw.cat}</span>
+                    <span style="font-size:10px; padding:1px 6px; border-radius:3px; background:${categoryColorMap.get(raw.cat) || palette.colors.available}; color:var(--lt-color-white, #FFFFFF); flex-shrink:0;">${catLabel}</span>
                   </div>
                   <div style="font-size:11px; opacity:0.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${raw.title}</div>
                 </div>
               </div>
               <div style="font-size:11px; display:grid; grid-template-columns:1fr; gap:2px; border-top:1px dashed ${palette.borderColor}; padding-top:6px;">
-                <div>占用资金: <strong>¥${raw.x1} 万元</strong></div>
-                <div>30d 销量: <strong>${num(raw.y1)} 件</strong></div>
-                ${isF ? `<div style="margin-top:4px; color:${palette.matrixColors.safe}; font-weight:700;">帕累托标杆款 (最高资金效能)</div>` : ''}
+                <div>${t('占用资金', 'Tied Capital')}: <strong>${tiedCapitalText}</strong></div>
+                <div>${t('30d 销量', '30d Sales')}: <strong>${tf('{count} 件', '{count} pcs', { count: nf(raw.y1) })}</strong></div>
+                ${isF ? `<div style="margin-top:4px; color:${palette.matrixColors.safe}; font-weight:700;">${t('帕累托标杆款 (最高资金效能)', 'Pareto Benchmark (Peak Capital Efficiency)')}</div>` : ''}
               </div>
-              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">滚轮缩放 · 拖拽平移 · 点击跳转分析</div>
+              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">${t('滚轮缩放 · 拖拽平移 · 点击跳转分析', 'Scroll to zoom · Drag to pan · Click node for details')}</div>
             </div>
           `;
         },
       },
       xAxis: {
         type: 'value',
-        name: '占用资金 (万元 · 越低越好)',
+        name: t('占用资金 (万元 · 越低越好)', 'Tied Capital (K CNY · Lower is Better)'),
         nameLocation: 'middle',
         nameGap: 24,
         nameTextStyle: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: 0,
         max: xMaxAxis,
         splitLine: { lineStyle: { color: palette.splitLineColor, type: 'dashed' } },
-        axisLabel: { fontSize: 9.5, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '¥{value}万' },
+        axisLabel: {
+          fontSize: 9.5,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          formatter: isEn ? '¥{value}K' : '¥{value}万',
+        },
       },
       yAxis: {
         type: 'value',
-        name: '30日销量 (件 · 越高越好)',
+        name: t('30日销量 (件 · 越高越好)', '30d Sales (pcs · Higher is Better)'),
         nameTextStyle: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: 0,
         max: yMaxAxis,
@@ -3516,27 +3627,32 @@ export default function HomePageB({
       },
       series: [frontierLineSeries, ...scatterSeries],
     };
-  }, [paretoFrontier1, paretoLevel, categoryColorMap, palette, calculateQuantile, paretoLineColor1, renderTooltipThumbHtml]);
+  }, [paretoFrontier1, paretoLevel, categoryColorMap, palette, calculateQuantile, paretoLineColor1, renderTooltipThumbHtml, isEn, t, tf, td, nf]);
 
   // 图表 2（方案3）：全新重构成本收益帕累托前沿
   const paretoChartOption3 = useMemo<EChartsOption>(() => {
     const isRoiMode = paretoBenefitMode === 'roi';
+    const moneyFactor = isEn ? 10 : 1;
     const { frontier, items, minX, maxX, maxY } = paretoFrontier3;
     const isSpu = paretoLevel === 'spu';
     const tooltipRadius = palette.themeStyle === 'arc' ? '12px' : palette.themeStyle === 'modern' ? '8px' : '2px';
 
     // 坐标轴极值
-    const xMaxAxis = isRoiMode ? Math.ceil(maxX * 1.15) || 5 : Math.ceil(maxX * 1.08) || 55;
+    const xMaxAxis = isRoiMode
+      ? Math.ceil(maxX * moneyFactor * 1.15) || 5 * moneyFactor
+      : Math.ceil(maxX * 1.08) || 55;
     const minXAxis = isRoiMode ? 0 : Math.max(0, Math.floor((minX - 2) / 5) * 5);
-    const yMaxAxis = Math.ceil(maxY * 1.18) || 10;
+    const yMaxAxis = Math.ceil(maxY * moneyFactor * 1.18) || 10 * moneyFactor;
 
     // 自适应分位数计算黄金回报区
-    const xVals = items.map((p) => isRoiMode ? p.xCostWan : p.unitCost);
-    const yVals = items.map((p) => p.yGmvWan);
+    const xVals = items.map((p) => (isRoiMode ? Number((p.xCostWan * moneyFactor).toFixed(2)) : p.unitCost));
+    const yVals = items.map((p) => Number((p.yGmvWan * moneyFactor).toFixed(2)));
     const xSweetThreshold = isRoiMode
-      ? Number(Math.min(xMaxAxis * 0.5, Math.max(1.0, calculateQuantile(xVals, 0.65))).toFixed(1))
+      ? Number(Math.min(xMaxAxis * 0.5, Math.max(1.0 * moneyFactor, calculateQuantile(xVals, 0.65))).toFixed(isEn ? 0 : 1))
       : Number(Math.min(xMaxAxis * 0.55, Math.max(minXAxis + 5, calculateQuantile(xVals, 0.55))).toFixed(0));
-    const ySweetThreshold = Number(Math.min(yMaxAxis * 0.45, Math.max(2, calculateQuantile(yVals, 0.70))).toFixed(1));
+    const ySweetThreshold = Number(
+      Math.min(yMaxAxis * 0.45, Math.max(2 * moneyFactor, calculateQuantile(yVals, 0.70))).toFixed(isEn ? 0 : 1),
+    );
 
     // 按品类分组构建 Scatter 系列
     const catGroups = new Map<string, typeof items>();
@@ -3563,9 +3679,10 @@ export default function HomePageB({
     const scatterSeries: any[] = [];
     catGroups.forEach((groupItems, catName) => {
       const catColor = categoryColorMap.get(catName) || palette.colors.sales;
+      const catDisplay = catName === '鞋类' ? t('鞋类', 'Footwear') : td(catName);
       scatterSeries.push({
         ...commonScatterConfig,
-        name: catName,
+        name: catDisplay,
         itemStyle: {
           color: catColor,
           borderColor: palette.isDark ? 'rgba(255,255,255,0.25)' : '#ffffff',
@@ -3574,7 +3691,9 @@ export default function HomePageB({
         },
         data: groupItems.map((p) => ({
           name: p.code,
-          value: isRoiMode ? [p.xCostWan, p.yGmvWan] : [p.unitCostJitter, p.yGmvWan],
+          value: isRoiMode
+            ? [Number((p.xCostWan * moneyFactor).toFixed(2)), Number((p.yGmvWan * moneyFactor).toFixed(2))]
+            : [p.unitCostJitter, Number((p.yGmvWan * moneyFactor).toFixed(2))],
           raw: {
             code: p.code,
             title: p.title,
@@ -3597,7 +3716,7 @@ export default function HomePageB({
 
     // 帕累托最优前沿折线系列
     const frontierLineSeries: any = {
-      name: isRoiMode ? '投产帕累托最优前沿' : '各价格带最优包络线',
+      name: isRoiMode ? t('投产帕累托最优前沿', 'ROI Pareto Frontier') : t('各价格带最优包络线', 'Price-Band Envelope'),
       type: 'line',
       smooth: 0.25,
       symbol: 'circle',
@@ -3605,7 +3724,9 @@ export default function HomePageB({
       z: 20,
       data: frontier.map((p) => ({
         name: p.code,
-        value: isRoiMode ? [p.xCostWan, p.yGmvWan] : [p.unitCost, p.yGmvWan],
+        value: isRoiMode
+          ? [Number((p.xCostWan * moneyFactor).toFixed(2)), Number((p.yGmvWan * moneyFactor).toFixed(2))]
+          : [p.unitCost, Number((p.yGmvWan * moneyFactor).toFixed(2))],
         raw: {
           code: p.code,
           title: p.title,
@@ -3655,7 +3776,9 @@ export default function HomePageB({
         data: [
           [
             {
-              name: isRoiMode ? '黄金高回报区 (ROI ≥ 2.0x)' : '价格带黄金优势区',
+              name: isRoiMode
+                ? t('黄金高回报区 (ROI ≥ 2.0x)', 'High ROI Zone (ROI ≥ 2.0x)')
+                : t('价格带黄金优势区', 'Price-Band Sweet Spot'),
               xAxis: isRoiMode ? 0 : minXAxis,
               yAxis: ySweetThreshold,
               itemStyle: { color: palette.matrixColors.bgSafe },
@@ -3707,6 +3830,10 @@ export default function HomePageB({
           if (!raw) return '';
           const isF = raw.isFrontier;
           const thumbHtml = renderTooltipThumbHtml(raw.img, tooltipRadius);
+          const catLabel = raw.cat === '鞋类' ? t('鞋类', 'Footwear') : td(raw.cat);
+          const cogsText = isEn ? `¥${Number((raw.xCostWan * 10).toFixed(1))}K CNY` : `¥${raw.xCostWan} 万元`;
+          const gmvText = isEn ? `¥${Number((raw.yGmvWan * 10).toFixed(1))}K CNY` : `¥${raw.yGmvWan} 万元`;
+          const unitCostText = isEn ? `¥${raw.unitCost} CNY` : `¥${raw.unitCost} 元`;
           return `
             <div style="font-family:${CHART_FONT_SANS};">
               <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
@@ -3714,46 +3841,58 @@ export default function HomePageB({
                 <div style="flex:1; min-width:0;">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:2px;">
                     <strong style="font-size:12px; color:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${raw.code}</strong>
-                    <span style="font-size:10px; padding:1px 6px; border-radius:3px; background:${categoryColorMap.get(raw.cat) || palette.colors.sales}; color:var(--lt-color-white, #FFFFFF); flex-shrink:0;">${raw.cat}</span>
+                    <span style="font-size:10px; padding:1px 6px; border-radius:3px; background:${categoryColorMap.get(raw.cat) || palette.colors.sales}; color:var(--lt-color-white, #FFFFFF); flex-shrink:0;">${catLabel}</span>
                   </div>
                   <div style="font-size:11px; opacity:0.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${raw.title}</div>
                 </div>
               </div>
               <div style="font-size:11px; display:grid; grid-template-columns:1fr; gap:2px; border-top:1px dashed ${palette.borderColor}; padding-top:6px;">
-                <div>30d 售出货品成本: <strong>¥${raw.xCostWan} 万元</strong></div>
-                <div>30d 动销销售流水: <strong>¥${raw.yGmvWan} 万元</strong> (${num(raw.y1)} 件)</div>
-                <div>投入产出比 (ROI): <strong style="color:${raw.roi >= 2.0 ? 'var(--lt-color-safe-green)' : 'inherit'};">${raw.roi}x</strong></div>
-                <div>单件采购成本: <strong>¥${raw.unitCost} 元</strong></div>
-                ${isF ? `<div style="margin-top:4px; color:${palette.matrixColors.safe}; font-weight:700;">${isRoiMode ? '高效益标杆款 (低货本高回报)' : '价格带标杆款 (该档位产销冠军)'}</div>` : ''}
+                <div>${t('30d 售出货品成本', '30d COGS')}: <strong>${cogsText}</strong></div>
+                <div>${t('30d 动销销售流水', '30d GMV')}: <strong>${gmvText}</strong> (${tf('{count} 件', '{count} pcs', { count: nf(raw.y1) })})</div>
+                <div>${t('投入产出比 (ROI)', 'ROI Multiple')}: <strong style="color:${raw.roi >= 2.0 ? 'var(--lt-color-safe-green)' : 'inherit'};">${raw.roi}x</strong></div>
+                <div>${t('单件采购成本', 'Unit Cost')}: <strong>${unitCostText}</strong></div>
+                ${isF ? `<div style="margin-top:4px; color:${palette.matrixColors.safe}; font-weight:700;">${isRoiMode ? t('高效益标杆款 (低货本高回报)', 'High-Efficiency Benchmark (Low Cost, High Return)') : t('价格带标杆款 (该档位产销冠军)', 'Price-Band Benchmark (Top Output in Tier)')}</div>` : ''}
               </div>
-              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">滚轮缩放 · 拖拽平移 · 点击跳转分析</div>
+              <div style="margin-top:5px; padding-top:3px; border-top:1px dashed ${palette.borderColor}; font-size:10px; color:var(--lt-color-carbon-muted); text-align:center;">${t('滚轮缩放 · 拖拽平移 · 点击跳转分析', 'Scroll to zoom · Drag to pan · Click node for details')}</div>
             </div>
           `;
         },
       },
       xAxis: {
         type: 'value',
-        name: isRoiMode ? '30日售出成本投入 (万元 · 越低越好)' : '单件成本 (元 · 各价格带标杆)',
+        name: isRoiMode
+          ? t('30日售出成本投入 (万元 · 越低越好)', '30d COGS Cost (K CNY · Lower is Better)')
+          : t('单件成本 (元 · 各价格带标杆)', 'Unit Cost (CNY · Price Band Benchmark)'),
         nameLocation: 'middle',
         nameGap: 24,
         nameTextStyle: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: minXAxis,
         max: xMaxAxis,
         splitLine: { lineStyle: { color: palette.splitLineColor, type: 'dashed' } },
-        axisLabel: { fontSize: 9.5, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: isRoiMode ? '¥{value}万' : '¥{value}' },
+        axisLabel: {
+          fontSize: 9.5,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          formatter: isRoiMode ? (isEn ? '¥{value}K' : '¥{value}万') : '¥{value}',
+        },
       },
       yAxis: {
         type: 'value',
-        name: '30日动销销售流水 (万元 · 越高越好)',
+        name: t('30日动销销售流水 (万元 · 越高越好)', '30d GMV (K CNY · Higher is Better)'),
         nameTextStyle: { fontSize: 10, color: palette.textMuted, fontFamily: CHART_FONT_SANS, fontWeight: 600 },
         min: 0,
         max: yMaxAxis,
         splitLine: { lineStyle: { color: palette.splitLineColor, type: 'dashed' } },
-        axisLabel: { fontSize: 9.5, color: palette.textMuted, fontFamily: CHART_FONT_MONO, formatter: '¥{value}万' },
+        axisLabel: {
+          fontSize: 9.5,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          formatter: isEn ? '¥{value}K' : '¥{value}万',
+        },
       },
       series: [frontierLineSeries, ...scatterSeries],
     };
-  }, [paretoFrontier3, paretoBenefitMode, paretoLevel, categoryColorMap, palette, calculateQuantile, paretoLineColor3, renderTooltipThumbHtml]);
+  }, [paretoFrontier3, paretoBenefitMode, paretoLevel, categoryColorMap, palette, calculateQuantile, paretoLineColor3, renderTooltipThumbHtml, isEn, t, tf, td, nf]);
 
   const paretoChart1 = useDashboardChartTheme(paretoChartOption1);
   const paretoChart3 = useDashboardChartTheme(paretoChartOption3);
@@ -3813,6 +3952,15 @@ export default function HomePageB({
   }, [openSpuHierarchy, rowsById]);
 
   const baseRow = selectedMarket ? 7 : 8;
+  const formatMacroMoney = (rmb: number) => {
+    if (!isEn) return { val: rmb / 10000, dec: 2, unit: ' 万元' };
+    if (rmb > 0 && rmb < 100000) return { val: rmb / 1000, dec: 1, unit: 'K CNY' };
+    return { val: rmb / 1000000, dec: 2, unit: 'M CNY' };
+  };
+  const totalInvMoney = formatMacroMoney(totals.totalInvValue);
+  const availMoney = formatMacroMoney(totals.availableValue);
+  const budgetTotalMoney = formatMacroMoney(budgetTotalNeeded);
+  const budgetUrgentMoney = formatMacroMoney(budgetUrgent);
 
   return (
     <div
@@ -3830,19 +3978,27 @@ export default function HomePageB({
           onClick={openSheet}
           style={getStaggerStyle(0, 0)}
         >
-          <div className="kpi-label"><span>{!selectedMarket ? '全链条总库存' : '站点总库存'} ({scopeName})</span><i aria-hidden="true" /></div>
+          <div className="kpi-label">
+            <span>
+              {!selectedMarket ? t('全链条总库存', 'Total Chain Stock') : t('站点总库存', 'Site Total Stock')} ({scopeName})
+            </span>
+            <i aria-hidden="true" />
+          </div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.totalInv} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.totalInv} color={palette.colors.available} id="kpi-tot-inv" loading={historyLoading} />
             </div>
           </div>
           <div className="kpi-meta">
-            <span>总货值估算 ¥<AnimatedNumber value={totals.totalInvValue / 10000} decimals={2} /> 万元</span>
-            <span>查看宽表 →</span>
+            <span>
+              {t('总货值估算', 'Est. Total Value')} ¥<AnimatedNumber value={totalInvMoney.val} decimals={totalInvMoney.dec} />
+              {totalInvMoney.unit}
+            </span>
+            <span>{t('查看宽表 →', 'View Grid →')}</span>
           </div>
         </div>
 
@@ -3850,18 +4006,21 @@ export default function HomePageB({
           className="kpi-card kpi-card--asset"
           style={getStaggerStyle(0, 1)}
         >
-          <div className="kpi-label"><span>可用库存 ({scopeName})</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('可用库存', 'Available Stock')} ({scopeName})</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.available} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.available} color={palette.colors.available} id="kpi-avail" loading={historyLoading} />
             </div>
           </div>
           <div className="kpi-meta">
-            <span>折算采购货值 ¥<AnimatedNumber value={totals.availableValue / 10000} decimals={2} /> 万元</span>
+            <span>
+              {t('折算采购货值', 'Est. Cost Value')} ¥<AnimatedNumber value={availMoney.val} decimals={availMoney.dec} />
+              {availMoney.unit}
+            </span>
           </div>
         </div>
 
@@ -3869,11 +4028,11 @@ export default function HomePageB({
           className="kpi-card kpi-card--ratio"
           style={getStaggerStyle(0, 2)}
         >
-          <div className="kpi-label"><span>可用库销比 (月数)</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('可用库销比 (月数)', 'Stock-to-Sales (mo)')}</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={coverageRatio} decimals={2} />
-              <small>个月</small>
+              <small>{t('个月', 'mo')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline
@@ -3886,7 +4045,11 @@ export default function HomePageB({
           </div>
           <div className="kpi-meta">
             <span style={{ color: coverageRatio < 1.0 ? 'var(--lt-color-alarm-red)' : coverageRatio < 1.5 ? 'var(--lt-color-warning-orange)' : 'var(--lt-color-safe-green)', fontWeight: 600 }}>
-              {coverageRatio < 1.0 ? '● 水位偏低 (断货风险)' : coverageRatio < 1.5 ? '● 水位紧绷' : '● 水位健康 (1.0~2.5月)'}
+              {coverageRatio < 1.0
+                ? t('● 水位偏低 (断货风险)', '● Low Level (Stockout Risk)')
+                : coverageRatio < 1.5
+                  ? t('● 水位紧绷', '● Tight Level')
+                  : t('● 水位健康 (1.0~2.5月)', '● Healthy (1.0-2.5 mo)')}
             </span>
           </div>
         </div>
@@ -3895,11 +4058,20 @@ export default function HomePageB({
           className="kpi-card kpi-card--transit"
           style={getStaggerStyle(0, 3)}
         >
-          <div className="kpi-label"><span>{!selectedMarket ? '全链条在途库存总量' : selectedMarket.scope === 'vietnam' ? '站点在途库存总量（仅海外在途）' : '站点在途库存总量'}</span><i aria-hidden="true" /></div>
+          <div className="kpi-label">
+            <span>
+              {!selectedMarket
+                ? t('全链条在途库存总量', 'Total Chain In-Transit')
+                : selectedMarket.scope === 'vietnam'
+                  ? t('站点在途库存总量（仅海外在途）', 'Site In-Transit (Overseas Only)')
+                  : t('站点在途库存总量', 'Site Total In-Transit')}
+            </span>
+            <i aria-hidden="true" />
+          </div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.transit + totals.production} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.transit} color={palette.colors.transit} id="kpi-transit" loading={historyLoading} />
@@ -3907,13 +4079,13 @@ export default function HomePageB({
           </div>
           <div className="kpi-meta">
             <span>
-              海外在途 <AnimatedNumber value={totals.transit} /> 件 ·{' '}
+              {t('海外在途', 'Transit')} <AnimatedNumber value={totals.transit} /> {t('件', 'pcs')} ·{' '}
               {!selectedMarket ? (
-                <>采购生产 <AnimatedNumber value={totals.production} /> 件</>
+                <>{t('采购生产', 'Procurement')} <AnimatedNumber value={totals.production} /> {t('件', 'pcs')}</>
               ) : selectedMarket.scope === 'vietnam' ? (
-                <>分到生产 —</>
+                <>{t('分到生产', 'Prod. Alloc')} —</>
               ) : (
-                <>分到生产 <AnimatedNumber value={totals.production} /> 件</>
+                <>{t('分到生产', 'Prod. Alloc')} <AnimatedNumber value={totals.production} /> {t('件', 'pcs')}</>
               )}
             </span>
           </div>
@@ -3924,18 +4096,20 @@ export default function HomePageB({
           className="kpi-card kpi-card--ratio"
           style={getStaggerStyle(1, 0)}
         >
-          <div className="kpi-label"><span>近 30 日总销量 ({scopeName})</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('近 30 日总销量', '30d Total Sales')} ({scopeName})</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.sales30d} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.sales30d} color={palette.colors.sales} id="kpi-sales30" loading={historyLoading} />
             </div>
           </div>
           <div className="kpi-meta">
-            <span>日均销量 <AnimatedNumber value={totals.sales30d / 30} decimals={1} /> 件/日</span>
+            <span>
+              {t('日均销量', 'Daily Avg')} <AnimatedNumber value={totals.sales30d / 30} decimals={1} /> {t('件/日', 'pcs/d')}
+            </span>
           </div>
         </div>
 
@@ -3943,18 +4117,20 @@ export default function HomePageB({
           className="kpi-card kpi-card--ratio"
           style={getStaggerStyle(1, 1)}
         >
-          <div className="kpi-label"><span>近 7 日总销量 ({scopeName})</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('近 7 日总销量', '7d Total Sales')} ({scopeName})</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.sales7d} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.sales7d} color={palette.colors.sales} id="kpi-sales7" loading={historyLoading} />
             </div>
           </div>
           <div className="kpi-meta">
-            <span>日均销量 <AnimatedNumber value={totals.sales7d / 7} decimals={1} /> 件/日 (动销节奏)</span>
+            <span>
+              {t('日均销量', 'Daily Avg')} <AnimatedNumber value={totals.sales7d / 7} decimals={1} /> {t('件/日 (动销节奏)', 'pcs/d (Pace)')}
+            </span>
           </div>
         </div>
 
@@ -3962,11 +4138,11 @@ export default function HomePageB({
           className="kpi-card kpi-card--ratio"
           style={getStaggerStyle(1, 2)}
         >
-          <div className="kpi-label"><span>昨日销量 ({scopeName})</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('昨日销量', 'Yesterday Sales')} ({scopeName})</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totals.salesYesterday} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.salesYesterday} color={palette.colors.sales} id="kpi-sales-yesterday" loading={historyLoading} />
@@ -3974,7 +4150,7 @@ export default function HomePageB({
           </div>
           <div className="kpi-meta">
             <span>
-              占近7日销量 <AnimatedNumber value={totals.sales7d > 0 ? (totals.salesYesterday / totals.sales7d) * 100 : 0} decimals={1} />% · 7日均 <AnimatedNumber value={totals.sales7d / 7} decimals={1} /> 件/日
+              {t('占近7日销量', '7d Share')} <AnimatedNumber value={totals.sales7d > 0 ? (totals.salesYesterday / totals.sales7d) * 100 : 0} decimals={1} />% · {t('7日均', '7d Avg')} <AnimatedNumber value={totals.sales7d / 7} decimals={1} /> {t('件/日', 'pcs/d')}
             </span>
           </div>
         </div>
@@ -3983,18 +4159,21 @@ export default function HomePageB({
           className="kpi-card kpi-card--action"
           style={getStaggerStyle(1, 3)}
         >
-          <div className="kpi-label"><span>建议补货总量 (件)</span><i aria-hidden="true" /></div>
+          <div className="kpi-label"><span>{t('建议补货总量 (件)', 'Rec. Reorder Qty (pcs)')}</span><i aria-hidden="true" /></div>
           <div className="kpi-main-content">
             <div className="kpi-value">
               <AnimatedNumber value={totalOrderAmount} />
-              <small>件</small>
+              <small>{t('件', 'pcs')}</small>
             </div>
             <div className="kpi-sparkline-container">
               <MiniSparkline data={kpiTrends.totalOrderAmount} color={palette.colors.risk} id="kpi-orderamt" loading={historyLoading} />
             </div>
           </div>
           <div className="kpi-meta">
-            <span>预计采购预算 ¥<AnimatedNumber value={budgetTotalNeeded / 10000} decimals={2} /> 万元</span>
+            <span>
+              {t('预计采购预算', 'Est. Order Budget')} ¥<AnimatedNumber value={budgetTotalMoney.val} decimals={budgetTotalMoney.dec} />
+              {budgetTotalMoney.unit}
+            </span>
           </div>
         </div>
       </div>
@@ -4004,11 +4183,11 @@ export default function HomePageB({
         {!selectedMarket ? (
           <div className="lt-hud-card chart-panel home-core-chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(2, 0) }}>
             <div className="chart-title">
-              <span>各站点全链条总货值件数与库存构成对比</span>
+              <span>{t('各站点全链条总货值件数与库存构成对比', 'Cross-Site Supply Chain Value, Units & Mix')}</span>
             </div>
             <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-              key={`water-level-${waterLevelChart.themeKey}`}
+              key={`water-level-${waterLevelChart.themeKey}-${locale}`}
               option={waterLevelChart.option}
                             lazyUpdate={true}
               style={{ flex: 1, height: '100%', minHeight: '220px', width: '100%' }}
@@ -4017,16 +4196,20 @@ export default function HomePageB({
         ) : (
           <div className="lt-hud-card chart-panel home-core-chart-panel home-core-chart-panel--coverage" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(2, 0) }}>
             <div className="chart-title">
-              <span>{scopeName} 库存覆盖天数与按 SKU 梯度分布</span>
-              <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>整体覆盖与 SKU 分布</span>
+              <span>{scopeName} {t('库存覆盖天数与按 SKU 梯度分布', 'Coverage Days & SKU Tier Distribution')}</span>
+              <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                {t('整体覆盖与 SKU 分布', 'Overall Coverage & SKU Buckets')}
+              </span>
             </div>
             <div className="coverage-gauge-box" style={{ flex: 1, minHeight: '180px' }}>
               {/* 左半区：仪表盘 */}
               <div className="coverage-gauge-left">
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '-4px' }}>当前整体覆盖天数</div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '-4px' }}>
+                  {t('当前整体覆盖天数', 'Overall Coverage Days')}
+                </div>
                 <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                  key={`coverage-gauge-core-${coverageGaugeChart.themeKey}`}
+                  key={`coverage-gauge-core-${coverageGaugeChart.themeKey}-${locale}`}
                   option={coverageGaugeChart.option}
                                     lazyUpdate={true}
                   style={{ height: '140px', width: '100%', maxWidth: '230px' }}
@@ -4043,15 +4226,17 @@ export default function HomePageB({
                   }}
                   title={coverageDiffInfo.title}
                 >
-                  <span>较上期</span> <span style={{ fontFamily: 'var(--font-mono)' }}>{coverageDiffInfo.text}</span>
+                  <span>{t('较上期', 'vs Prior')}</span> <span style={{ fontFamily: 'var(--font-mono)' }}>{coverageDiffInfo.text}</span>
                 </div>
               </div>
               {/* 右半区：直方图 */}
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: '180px' }}>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '2px', paddingLeft: '4px' }}>按 SKU 的覆盖天数分布</div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '2px', paddingLeft: '4px' }}>
+                  {t('按 SKU 的覆盖天数分布', 'Coverage Days by SKU')}
+                </div>
                 <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                  key={`sku-coverage-core-${skuCoverageDistChart.themeKey}`}
+                  key={`sku-coverage-core-${skuCoverageDistChart.themeKey}-${locale}`}
                   option={skuCoverageDistChart.option}
                                     lazyUpdate={true}
                   style={{ flex: 1, height: '100%', minHeight: '145px', width: '100%' }}
@@ -4063,11 +4248,11 @@ export default function HomePageB({
 
         <div className="lt-hud-card chart-panel home-core-chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(2, 1) }}>
           <div className="chart-title">
-            <span>{scopeName} 库存结构占比</span>
+            <span>{scopeName} {t('库存结构占比', 'Inventory Mix')}</span>
           </div>
           <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-            key={`inventory-pie-${inventoryPieChart.themeKey}`}
+            key={`inventory-pie-${inventoryPieChart.themeKey}-${locale}`}
             option={inventoryPieChart.option}
                         lazyUpdate={true}
             style={{ flex: 1, height: '100%', minHeight: '220px', width: '100%' }}
@@ -4076,11 +4261,11 @@ export default function HomePageB({
 
         <div className="lt-hud-card chart-panel home-core-chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(2, 2) }}>
           <div className="chart-title">
-            <span>{scopeName} 库存健康分布</span>
+            <span>{scopeName} {t('库存健康分布', 'Inventory Health Mix')}</span>
           </div>
           <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-            key={`health-dist-${healthDistributionChart.themeKey}`}
+            key={`health-dist-${healthDistributionChart.themeKey}-${locale}`}
             option={healthDistributionChart.option}
                         lazyUpdate={true}
             style={{ flex: 1, height: '100%', minHeight: '220px', width: '100%' }}
@@ -4096,21 +4281,21 @@ export default function HomePageB({
         {/* 缺货风险 × 销售贡献矩阵 */}
         <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', minHeight: '380px', ...getStaggerStyle(3, 0) }}>
           <div className="chart-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>{scopeName} 缺货风险 × 销售贡献矩阵</span>
+            <span>{scopeName} {t('缺货风险 × 销售贡献矩阵', 'Stockout Risk × Sales Matrix')}</span>
             <div className="matrix-level-toggle">
               <button
                 type="button"
                 className={`matrix-level-toggle-btn ${matrixLevel === 'spu' ? 'is-active' : ''}`}
                 onClick={() => startTransition(() => setMatrixLevel('spu'))}
               >
-                按款 (款图 · {spuMatrixList.length}款)
+                {tf('按款 (款图 · {count}款)', 'By Style ({count})', { count: spuMatrixList.length })}
               </button>
               <button
                 type="button"
                 className={`matrix-level-toggle-btn ${matrixLevel === 'sku' ? 'is-active' : ''}`}
                 onClick={() => startTransition(() => setMatrixLevel('sku'))}
               >
-                按 SKU (点阵 · {skuMatrixList.length}个)
+                {tf('按 SKU (点阵 · {count}个)', 'By SKU ({count})', { count: skuMatrixList.length })}
               </button>
             </div>
           </div>
@@ -4118,26 +4303,26 @@ export default function HomePageB({
           {/* 四象限决策说明 */}
           <div className="matrix-quadrant-tags-bar">
             <div className="matrix-quadrant-pill pill--warning">
-              <strong>持续观察</strong>
-              <span>高贡献·低风险</span>
+              <strong>{t('持续观察', 'Watch')}</strong>
+              <span>{t('高贡献·低风险', 'High Sales · Low Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--danger">
-              <strong>优先补货</strong>
-              <span>高贡献·高风险</span>
+              <strong>{t('优先补货', 'Priority Reorder')}</strong>
+              <span>{t('高贡献·高风险', 'High Sales · High Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--safe">
-              <strong>谨慎补货</strong>
-              <span>低贡献·低风险</span>
+              <strong>{t('谨慎补货', 'Cautious Reorder')}</strong>
+              <span>{t('低贡献·低风险', 'Low Sales · Low Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--info">
-              <strong>重点保障</strong>
-              <span>低贡献·高风险</span>
+              <strong>{t('重点保障', 'Key Safeguard')}</strong>
+              <span>{t('低贡献·高风险', 'Low Sales · High Risk')}</span>
             </div>
           </div>
 
           <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-            key={`stockout-matrix-${stockoutMatrixChart.themeKey}-${matrixLevel}`}
+            key={`stockout-matrix-${stockoutMatrixChart.themeKey}-${matrixLevel}-${locale}`}
             option={stockoutMatrixChart.option}
             notMerge={false}
             lazyUpdate={true}
@@ -4149,21 +4334,21 @@ export default function HomePageB({
         {/* 积压风险 × 库存金额矩阵 */}
         <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', minHeight: '380px', ...getStaggerStyle(3, 1) }}>
           <div className="chart-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>{scopeName} 积压风险 × 库资金额矩阵</span>
+            <span>{scopeName} {t('积压风险 × 库资金额矩阵', 'Overstock Risk × Capital Matrix')}</span>
             <div className="matrix-level-toggle">
               <button
                 type="button"
                 className={`matrix-level-toggle-btn ${matrixLevel === 'spu' ? 'is-active' : ''}`}
                 onClick={() => startTransition(() => setMatrixLevel('spu'))}
               >
-                按款 (款图 · {spuMatrixList.length}款)
+                {tf('按款 (款图 · {count}款)', 'By Style ({count})', { count: spuMatrixList.length })}
               </button>
               <button
                 type="button"
                 className={`matrix-level-toggle-btn ${matrixLevel === 'sku' ? 'is-active' : ''}`}
                 onClick={() => startTransition(() => setMatrixLevel('sku'))}
               >
-                按 SKU (点阵 · {skuMatrixList.length}个)
+                {tf('按 SKU (点阵 · {count}个)', 'By SKU ({count})', { count: skuMatrixList.length })}
               </button>
             </div>
           </div>
@@ -4171,26 +4356,26 @@ export default function HomePageB({
           {/* 四象限决策说明 */}
           <div className="matrix-quadrant-tags-bar">
             <div className="matrix-quadrant-pill pill--warning">
-              <strong>结构调整</strong>
-              <span>高金额·低风险</span>
+              <strong>{t('结构调整', 'Rebalance')}</strong>
+              <span>{t('高金额·低风险', 'High Value · Low Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--danger">
-              <strong>优先清理</strong>
-              <span>高金额·高风险</span>
+              <strong>{t('优先清理', 'Priority Clearance')}</strong>
+              <span>{t('高金额·高风险', 'High Value · High Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--safe">
-              <strong>低风险观察</strong>
-              <span>低金额·低风险</span>
+              <strong>{t('低风险观察', 'Low-Risk Watch')}</strong>
+              <span>{t('低金额·低风险', 'Low Value · Low Risk')}</span>
             </div>
             <div className="matrix-quadrant-pill pill--info">
-              <strong>资金占用高</strong>
-              <span>低金额·高风险</span>
+              <strong>{t('资金占用高', 'High Capital Tied')}</strong>
+              <span>{t('低金额·高风险', 'Low Value · High Risk')}</span>
             </div>
           </div>
 
           <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-            key={`overstock-matrix-${overstockMatrixChart.themeKey}-${matrixLevel}`}
+            key={`overstock-matrix-${overstockMatrixChart.themeKey}-${matrixLevel}-${locale}`}
             option={overstockMatrixChart.option}
             notMerge={false}
             lazyUpdate={true}
@@ -4208,7 +4393,12 @@ export default function HomePageB({
         {/* 方案1：资金动销帕累托前沿 */}
         <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(3, 2) }}>
           <div className="chart-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>{scopeName} 资金动销帕累托前沿 <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>压资 vs 销量 · 找资金利用率最高款</span></span>
+            <span>
+              {scopeName} {t('资金动销帕累托前沿', 'Capital Efficiency Pareto Frontier')}{' '}
+              <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                {t('压资 vs 销量 · 找资金利用率最高款', 'Tied Capital vs. Sales · Top Capital ROI')}
+              </span>
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <div className="matrix-level-toggle">
                 <button
@@ -4216,21 +4406,21 @@ export default function HomePageB({
                   className={`matrix-level-toggle-btn ${paretoLevel === 'spu' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('spu'))}
                 >
-                  按款 ({spuMatrixList.length}款)
+                  {tf('按款 ({count}款)', 'Style ({count})', { count: spuMatrixList.length })}
                 </button>
                 <button
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoLevel === 'skc' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('skc'))}
                 >
-                  按款色 ({skcMatrixList.length}色)
+                  {tf('按款色 ({count}色)', 'Color ({count})', { count: skcMatrixList.length })}
                 </button>
                 <button
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoLevel === 'sku' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('sku'))}
                 >
-                  按 SKU ({skuMatrixList.length}个)
+                  {tf('按 SKU ({count}个)', 'SKU ({count})', { count: skuMatrixList.length })}
                 </button>
               </div>
             </div>
@@ -4240,20 +4430,28 @@ export default function HomePageB({
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', padding: '4px 2px 2px', fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '9px', height: '9px', backgroundColor: palette.matrixColors.bgSafe, border: `1px solid ${palette.matrixColors.safe}`, borderRadius: 'var(--radius-xs, 4px)' }} />
-              <span>黄金效能区 (Most Attractive)</span>
+              <span>{t('黄金效能区 (Most Attractive)', 'Golden Efficiency Zone')}</span>
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '14px', height: '0px', borderTop: `2px dashed ${paretoLineColor1}` }} />
-              <span>帕累托最优线 (Pareto line)</span>
+              <span>{t('帕累托最优线 (Pareto line)', 'Pareto Optimal Line')}</span>
             </span>
-            <span>标杆款: <strong className="font-mono" style={{ color: palette.matrixColors.safe }}>{paretoFrontier1.frontier.length}</strong> {paretoLevel === 'spu' ? '款' : paretoLevel === 'skc' ? '色' : '个'}</span>
-            <span>纳入分析: <strong className="font-mono" style={{ color: 'var(--lt-color-carbon-black)' }}>{paretoFrontier1.items.length}</strong> {paretoLevel === 'spu' ? '款' : paretoLevel === 'skc' ? '色' : '个'}</span>
+            <span>
+              {t('标杆款', 'Benchmarks')}:{' '}
+              <strong className="font-mono" style={{ color: palette.matrixColors.safe }}>{paretoFrontier1.frontier.length}</strong>{' '}
+              {paretoLevel === 'spu' ? t('款', 'styles') : paretoLevel === 'skc' ? t('色', 'colors') : t('个', 'SKUs')}
+            </span>
+            <span>
+              {t('纳入分析', 'Analyzed')}:{' '}
+              <strong className="font-mono" style={{ color: 'var(--lt-color-carbon-black)' }}>{paretoFrontier1.items.length}</strong>{' '}
+              {paretoLevel === 'spu' ? t('款', 'styles') : paretoLevel === 'skc' ? t('色', 'colors') : t('个', 'SKUs')}
+            </span>
           </div>
 
           {paretoFrontier1.items.length > 0 ? (
             <ReactECharts
               shouldSetOption={shouldUpdateChartOption}
-              key={`pareto1-${paretoChart1.themeKey}-${paretoLevel}`}
+              key={`pareto1-${paretoChart1.themeKey}-${paretoLevel}-${locale}`}
               option={paretoChart1.option}
               notMerge={false}
               lazyUpdate={true}
@@ -4262,7 +4460,7 @@ export default function HomePageB({
             />
           ) : (
             <div style={{ flex: 1, minHeight: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
-              <span>当前筛选条件下暂无动销数据</span>
+              <span>{t('当前筛选条件下暂无动销数据', 'No active sales data for current filters')}</span>
             </div>
           )}
         </div>
@@ -4270,7 +4468,14 @@ export default function HomePageB({
         {/* 方案3：全新重构成本收益帕累托前沿 */}
         <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(3, 3) }}>
           <div className="chart-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>{scopeName} 成本收益帕累托前沿 <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>{paretoBenefitMode === 'roi' ? '售出成本 vs 销售流水 · 找投产ROI最高款' : '单件成本 vs 动销金额 · 找各价格带标杆'}</span></span>
+            <span>
+              {scopeName} {t('成本收益帕累托前沿', 'Cost-Return Pareto Frontier')}{' '}
+              <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                {paretoBenefitMode === 'roi'
+                  ? t('售出成本 vs 销售流水 · 找投产ROI最高款', 'COGS vs. GMV · Top ROI Performers')
+                  : t('单件成本 vs 动销金额 · 找各价格带标杆', 'Unit Cost vs. GMV · Price Band Leaders')}
+              </span>
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               {/* 视角切换器 */}
               <div className="matrix-level-toggle" style={{ background: palette.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}>
@@ -4278,17 +4483,17 @@ export default function HomePageB({
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoBenefitMode === 'roi' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoBenefitMode('roi'))}
-                  title="投入产出比前沿：30日售出成本投入 vs 动销销售流水"
+                  title={t('投入产出比前沿：30日售出成本投入 vs 动销销售流水', 'ROI Frontier: 30d COGS vs. 30d GMV')}
                 >
-                  投产效能 (ROI)
+                  {t('投产效能 (ROI)', 'ROI Frontier')}
                 </button>
                 <button
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoBenefitMode === 'priceBand' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoBenefitMode('priceBand'))}
-                  title="价格带标杆包络：单件采购成本 vs 动销金额"
+                  title={t('价格带标杆包络：单件采购成本 vs 动销金额', 'Price-Band Envelope: Unit Cost vs. 30d GMV')}
                 >
-                  价格带标杆
+                  {t('价格带标杆', 'Price Bands')}
                 </button>
               </div>
 
@@ -4299,21 +4504,21 @@ export default function HomePageB({
                   className={`matrix-level-toggle-btn ${paretoLevel === 'spu' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('spu'))}
                 >
-                  按款 ({spuMatrixList.length}款)
+                  {tf('按款 ({count}款)', 'Style ({count})', { count: spuMatrixList.length })}
                 </button>
                 <button
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoLevel === 'skc' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('skc'))}
                 >
-                  按款色 ({skcMatrixList.length}色)
+                  {tf('按款色 ({count}色)', 'Color ({count})', { count: skcMatrixList.length })}
                 </button>
                 <button
                   type="button"
                   className={`matrix-level-toggle-btn ${paretoLevel === 'sku' ? 'is-active' : ''}`}
                   onClick={() => startTransition(() => setParetoLevel('sku'))}
                 >
-                  按 SKU ({skuMatrixList.length}个)
+                  {tf('按 SKU ({count}个)', 'SKU ({count})', { count: skuMatrixList.length })}
                 </button>
               </div>
             </div>
@@ -4323,20 +4528,36 @@ export default function HomePageB({
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', padding: '4px 2px 2px', fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '9px', height: '9px', backgroundColor: palette.matrixColors.bgSafe, border: `1px solid ${palette.matrixColors.safe}`, borderRadius: 'var(--radius-xs, 4px)' }} />
-              <span>{paretoBenefitMode === 'roi' ? '黄金高回报区 (ROI ≥ 2.0x)' : '价格带黄金优势区'}</span>
+              <span>
+                {paretoBenefitMode === 'roi'
+                  ? t('黄金高回报区 (ROI ≥ 2.0x)', 'High ROI Zone (ROI ≥ 2.0x)')
+                  : t('价格带黄金优势区', 'Price-Band Sweet Spot')}
+              </span>
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '14px', height: '0px', borderTop: `2px dashed ${paretoLineColor3}` }} />
-              <span>{paretoBenefitMode === 'roi' ? '投产帕累托最优线 (Pareto line)' : '各价格带最优包络线'}</span>
+              <span>
+                {paretoBenefitMode === 'roi'
+                  ? t('投产帕累托最优线 (Pareto line)', 'ROI Pareto Line')
+                  : t('各价格带最优包络线', 'Price-Band Envelope')}
+              </span>
             </span>
-            <span>标杆款: <strong className="font-mono" style={{ color: palette.matrixColors.safe }}>{paretoFrontier3.frontier.length}</strong> {paretoLevel === 'spu' ? '款' : paretoLevel === 'skc' ? '色' : '个'}</span>
-            <span>纳入分析: <strong className="font-mono" style={{ color: 'var(--lt-color-carbon-black)' }}>{paretoFrontier3.items.length}</strong> {paretoLevel === 'spu' ? '款' : paretoLevel === 'skc' ? '色' : '个'}</span>
+            <span>
+              {t('标杆款', 'Benchmarks')}:{' '}
+              <strong className="font-mono" style={{ color: palette.matrixColors.safe }}>{paretoFrontier3.frontier.length}</strong>{' '}
+              {paretoLevel === 'spu' ? t('款', 'styles') : paretoLevel === 'skc' ? t('色', 'colors') : t('个', 'SKUs')}
+            </span>
+            <span>
+              {t('纳入分析', 'Analyzed')}:{' '}
+              <strong className="font-mono" style={{ color: 'var(--lt-color-carbon-black)' }}>{paretoFrontier3.items.length}</strong>{' '}
+              {paretoLevel === 'spu' ? t('款', 'styles') : paretoLevel === 'skc' ? t('色', 'colors') : t('个', 'SKUs')}
+            </span>
           </div>
 
           {paretoFrontier3.items.length > 0 ? (
             <ReactECharts
               shouldSetOption={shouldUpdateChartOption}
-              key={`pareto3-${paretoChart3.themeKey}-${paretoLevel}-${paretoBenefitMode}`}
+              key={`pareto3-${paretoChart3.themeKey}-${paretoLevel}-${paretoBenefitMode}-${locale}`}
               option={paretoChart3.option}
               notMerge={false}
               lazyUpdate={true}
@@ -4345,7 +4566,7 @@ export default function HomePageB({
             />
           ) : (
             <div style={{ flex: 1, minHeight: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
-              <span>当前筛选条件下暂无动销数据</span>
+              <span>{t('当前筛选条件下暂无动销数据', 'No active sales data for current filters')}</span>
             </div>
           )}
         </div>
@@ -4359,16 +4580,20 @@ export default function HomePageB({
           <div className="lt-secondary-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 'var(--lt-spacing-md)', alignItems: 'stretch' }}>
             <div className="lt-hud-card home-core-chart-panel--coverage" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(4, 0) }}>
               <div className="chart-title">
-                <span>{scopeName} 库存覆盖天数与按 SKU 梯度分布</span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>整体覆盖与 SKU 分布</span>
+                <span>{scopeName} {t('库存覆盖天数与按 SKU 梯度分布', 'Coverage Days & SKU Tier Distribution')}</span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                  {t('整体覆盖与 SKU 分布', 'Overall Coverage & SKU Buckets')}
+                </span>
               </div>
               <div className="coverage-gauge-box" style={{ flex: 1, minHeight: '180px' }}>
                 {/* 左半区：仪表盘 */}
                 <div className="coverage-gauge-left">
-                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '-4px' }}>当前整体覆盖天数</div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '-4px' }}>
+                    {t('当前整体覆盖天数', 'Overall Coverage Days')}
+                  </div>
                   <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                    key={`coverage-gauge-summary-${coverageGaugeChart.themeKey}`}
+                    key={`coverage-gauge-summary-${coverageGaugeChart.themeKey}-${locale}`}
                     option={coverageGaugeChart.option}
                                         lazyUpdate={true}
                     style={{ height: '140px', width: '100%', maxWidth: '230px' }}
@@ -4385,15 +4610,17 @@ export default function HomePageB({
                     }}
                     title={coverageDiffInfo.title}
                   >
-                    <span>较上期</span> <span style={{ fontFamily: 'var(--font-mono)' }}>{coverageDiffInfo.text}</span>
+                    <span>{t('较上期', 'vs Prior')}</span> <span style={{ fontFamily: 'var(--font-mono)' }}>{coverageDiffInfo.text}</span>
                   </div>
                 </div>
                 {/* 右半区：直方图 */}
                 <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: '180px' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '2px', paddingLeft: '4px' }}>按 SKU 的覆盖天数分布</div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--lt-color-carbon-muted)', marginBottom: '2px', paddingLeft: '4px' }}>
+                    {t('按 SKU 的覆盖天数分布', 'Coverage Days by SKU')}
+                  </div>
                   <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                    key={`sku-coverage-summary-${skuCoverageDistChart.themeKey}`}
+                    key={`sku-coverage-summary-${skuCoverageDistChart.themeKey}-${locale}`}
                     option={skuCoverageDistChart.option}
                                         lazyUpdate={true}
                     style={{ flex: 1, height: '100%', minHeight: '145px', width: '100%' }}
@@ -4405,24 +4632,26 @@ export default function HomePageB({
             <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(4, 1) }}>
               <div className="chart-title">
                 <span>
-                  {scopeName} 库存周转天数趋势
+                  {scopeName} {t('库存周转天数趋势', 'Inventory Turnover Days Trend')}
                   {!historyLoading && (!historyTrends || historyTrends.length === 0) && (
-                    <span className="chart-title-placeholder-note">历史数据积累中</span>
+                    <span className="chart-title-placeholder-note">{t('历史数据积累中', 'Collecting history')}</span>
                   )}
                 </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>近 30 天每日周转 (天)</span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                  {t('近 30 天每日周转 (天)', '30d Daily Turnover (d)')}
+                </span>
               </div>
               {historyLoading ? (
                 <div style={{ flex: 1, minHeight: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '14px', height: '14px', border: '2px solid var(--lt-color-border, #ccc)', borderTopColor: 'var(--lt-color-primary, #2563eb)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    <span>历史趋势加载中...</span>
+                    <span>{t('历史趋势加载中...', 'Loading trend history...')}</span>
                   </div>
                 </div>
               ) : historyTrends && historyTrends.length > 0 ? (
                 <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                  key={`turnover-trend-summary-${turnoverTrendChart.themeKey}-${countryScope}`}
+                  key={`turnover-trend-summary-${turnoverTrendChart.themeKey}-${countryScope}-${locale}`}
                   option={turnoverTrendChart.option}
                   notMerge={false}
                   lazyUpdate={true}
@@ -4430,7 +4659,7 @@ export default function HomePageB({
                 />
               ) : (
                 <div style={{ flex: 1, minHeight: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
-                  <span>历史快照积累中（需至少1条历史数据）</span>
+                  <span>{t('历史快照积累中（需至少1条历史数据）', 'Collecting historical snapshots (requires >=1 record)')}</span>
                 </div>
               )}
             </div>
@@ -4440,18 +4669,18 @@ export default function HomePageB({
           <div className="lt-secondary-grid lt-secondary-grid--metrics">
             <div className="lt-hud-card" style={{ margin: 0, minHeight: '220px', ...getStaggerStyle(5, 0) }}>
               <div className="chart-title">
-                <span>区域市场可用性与动销大盘</span>
+                <span>{t('区域市场可用性与动销大盘', 'Regional Market Availability & Sales')}</span>
               </div>
               <div style={{ paddingTop: '4px', overflowX: 'auto' }}>
                 <table className="lt-rank-table" style={{ width: '100%', fontSize: '0.76rem' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>站点</th>
-                      <th className="text-right">可用库存</th>
-                      <th className="text-right">30d销量</th>
-                      <th className="text-right">在途库存</th>
-                      <th className="text-right">库销比</th>
-                      <th style={{ textAlign: 'center' }}>研判</th>
+                      <th style={{ textAlign: 'left' }}>{t('站点', 'Site')}</th>
+                      <th className="text-right">{t('可用库存', 'Available')}</th>
+                      <th className="text-right">{t('30d销量', '30d Sales')}</th>
+                      <th className="text-right">{t('在途库存', 'In Transit')}</th>
+                      <th className="text-right">{t('库销比', 'Stock/Sales')}</th>
+                      <th style={{ textAlign: 'center' }}>{t('研判', 'Status')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4461,20 +4690,28 @@ export default function HomePageB({
                       const transit = stats ? Number(stats[transitKey] || 0) : 0;
                       const ratio = sales > 0 ? avail / sales : 0;
 
-                      let health = '健康';
-                      if (ratio < 0.8) health = '断货风险';
-                      else if (ratio < 1.5) health = '警戒水位';
-                      else if (ratio > 4.0) health = '积压预警';
+                      let health = t('健康', 'Healthy');
+                      let healthVariant: 'safe' | 'alarm' | 'warning' | 'below' = 'safe';
+                      if (ratio < 0.8) {
+                        health = t('断货风险', 'Stockout Risk');
+                        healthVariant = 'alarm';
+                      } else if (ratio < 1.5) {
+                        health = t('警戒水位', 'Tight Stock');
+                        healthVariant = 'warning';
+                      } else if (ratio > 4.0) {
+                        health = t('积压预警', 'Overstock');
+                        healthVariant = 'below';
+                      }
 
                       return (
                         <tr key={name} style={{ cursor: 'default' }}>
-                          <td style={{ textAlign: 'left' }}><strong>{name}</strong></td>
-                          <td className="text-right font-mono">{num(avail)}</td>
-                          <td className="text-right font-mono">{num(sales)}</td>
-                          <td className="text-right font-mono">{num(transit)}</td>
-                          <td className="text-right font-mono">{sales > 0 ? `${ratio.toFixed(1)}月` : '—'}</td>
+                          <td style={{ textAlign: 'left' }}><strong>{tc(name)}</strong></td>
+                          <td className="text-right font-mono">{nf(avail)}</td>
+                          <td className="text-right font-mono">{nf(sales)}</td>
+                          <td className="text-right font-mono">{nf(transit)}</td>
+                          <td className="text-right font-mono">{sales > 0 ? tf('{val}月', '{val}m', { val: ratio.toFixed(1) }) : '—'}</td>
                           <td style={{ textAlign: 'center' }}>
-                            <HudStatusBadge status={health} />
+                            <HudStatusBadge variant={healthVariant} status={health} />
                           </td>
                         </tr>
                       );
@@ -4486,11 +4723,11 @@ export default function HomePageB({
 
             <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', height: '100%', minHeight: '220px', ...getStaggerStyle(5, 1) }}>
               <div className="chart-title">
-                <span>各站点动销节奏对比 (7日 vs 30日日均)</span>
+                <span>{t('各站点动销节奏对比 (7日 vs 30日日均)', 'Cross-Site Sales Pace (7d vs. 30d Daily Avg)')}</span>
               </div>
               <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                key={`pace-summary-${paceChart.themeKey}`}
+                key={`pace-summary-${paceChart.themeKey}-${locale}`}
                 option={paceChart.option}
                                 lazyUpdate={true}
                 style={{ flex: 1, height: '100%', minHeight: '175px', width: '100%' }}
@@ -4502,19 +4739,19 @@ export default function HomePageB({
           <div className="lt-secondary-grid lt-secondary-grid--risks">
             <div className="lt-hud-card" style={{ margin: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...getStaggerStyle(6, 0) }}>
               <div className="chart-title">
-                <span>{scopeName} 重点预警 SKU</span>
-                <button className="home-rank-link" type="button" onClick={openRankings} aria-label="查看重点预警 SKU 完整排行"><span>查看全部 →</span></button>
+                <span>{scopeName} {t('重点预警 SKU', 'Priority Alert SKUs')}</span>
+                <button className="home-rank-link" type="button" onClick={openRankings} aria-label={t('查看重点预警 SKU 完整排行', 'View full priority alert SKU rankings')}><span>{t('查看全部 →', 'View All →')}</span></button>
               </div>
               <div style={{ paddingTop: '4px', overflowX: 'auto' }}>
                 <table className="lt-rank-table" style={{ width: '100%', fontSize: '0.74rem' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left', width: '24%', padding: '4px 6px' }}>SKU</th>
-                      <th style={{ textAlign: 'left', width: '12%', padding: '4px 6px' }}>品类</th>
-                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>可用库存</th>
-                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>30d销量</th>
-                      <th style={{ textAlign: 'center', width: '22%', padding: '4px 6px' }}>状态研判</th>
-                      <th className="text-right" style={{ width: '16%', padding: '4px 6px' }}>建议下单</th>
+                      <th style={{ textAlign: 'left', width: '12%', padding: '4px 6px' }}>{t('品类', 'Category')}</th>
+                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>{t('可用库存', 'Available')}</th>
+                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>{t('30d销量', '30d Sales')}</th>
+                      <th style={{ textAlign: 'center', width: '22%', padding: '4px 6px' }}>{t('状态研判', 'Status')}</th>
+                      <th className="text-right" style={{ width: '16%', padding: '4px 6px' }}>{t('建议下单', 'Rec. Order')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4522,28 +4759,32 @@ export default function HomePageB({
                       const availStock = selectedMarket ? value(row, selectedMarket.availableKey) : value(row, 'totalAvailableStock');
                       const sales30d = selectedMarket ? value(row, selectedMarket.salesKey) : value(row, 'sales30d');
                       const rowV9 = v9ByRowId.get(row.id);
-                      const badgeStatus =
-                        hasReadyV9 && rowV9
-                          ? rowV9.shortStatus
-                          : (statusOf(row, statusKey) || '预警');
+                      const rawBadgeStatus = hasReadyV9 && rowV9 ? rowV9.shortStatus : statusOf(row, statusKey);
                       const badgeTitle =
                         hasReadyV9 && rowV9
-                          ? formatV9SkuStatusTooltip(rowV9)
+                          ? formatBilingualV9Tooltip(rowV9)
                           : undefined;
                       const orderQty = rowOrderQty(row);
+                      const rawCat = row.cells.category ? String(row.cells.category) : '';
+                      const leafCat = rawCat ? rawCat.split('/').pop() || rawCat : '';
+                      const catDisplay = leafCat ? td(leafCat) : t('未分类', 'Uncategorized');
                       return (
                         <tr key={row.id} style={{ cursor: 'pointer' }} onClick={() => openSpuHierarchy(row)}>
                           <td style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)', padding: '4px 6px' }}>{String(row.cells.skuCode || '—')}</td>
-                          <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={String(row.cells.category || '未分类')}>
-                            {String(row.cells.category || '未分类').split('/').pop()}
+                          <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={rawCat ? td(rawCat) : t('未分类', 'Uncategorized')}>
+                            {catDisplay}
                           </td>
-                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(availStock)}</td>
-                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(sales30d)}</td>
+                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(availStock)}</td>
+                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(sales30d)}</td>
                           <td style={{ textAlign: 'center', padding: '4px 6px' }}>
-                            <HudStatusBadge status={badgeStatus} title={badgeTitle} />
+                            {rawBadgeStatus ? (
+                              <HudStatusBadge status={rawBadgeStatus} title={badgeTitle} />
+                            ) : (
+                              <HudStatusBadge variant="warning" status={t('预警', 'Alert')} title={badgeTitle} />
+                            )}
                           </td>
                           <td className="text-right font-mono" style={{ fontWeight: 700, color: 'var(--lt-color-alarm-red)', padding: '4px 6px' }}>
-                            {num(orderQty)}
+                            {nf(orderQty)}
                           </td>
                         </tr>
                       );
@@ -4551,7 +4792,9 @@ export default function HomePageB({
                     {riskyRows.length === 0 && (
                       <tr>
                         <td colSpan={6} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>
-                          {isV9UnsupportedScope ? '越南站点暂不参与四国补货测算' : '当前范围无风险 SKU'}
+                          {isV9UnsupportedScope
+                            ? t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-site replenishment calculation')
+                            : t('当前范围无风险 SKU', 'No risky SKUs in current scope')}
                         </td>
                       </tr>
                     )}
@@ -4562,18 +4805,18 @@ export default function HomePageB({
 
             <div className="lt-hud-card" style={{ margin: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...getStaggerStyle(6, 1) }}>
               <div className="chart-title">
-                <span>沉淀资金 TOP6 滞销 SKU 盘点 (鞋类)</span>
-                <button className="home-rank-link" type="button" onClick={openRankings} aria-label="查看沉淀资金完整排行"><span>查看全部 →</span></button>
+                <span>{t('沉淀资金 TOP6 滞销 SKU 盘点 (鞋类)', 'Top 6 Tied-Capital Slow SKUs (Footwear)')}</span>
+                <button className="home-rank-link" type="button" onClick={openRankings} aria-label={t('查看沉淀资金完整排行', 'View full tied-capital rankings')}><span>{t('查看全部 →', 'View All →')}</span></button>
               </div>
               <div style={{ paddingTop: '4px', overflowX: 'auto' }}>
                 <table className="lt-rank-table" style={{ width: '100%', fontSize: '0.74rem' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>SKU 编码</th>
-                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>品类</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>存货件数</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>30d销量</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>积压采购资金</th>
+                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>{t('SKU 编码', 'SKU Code')}</th>
+                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>{t('品类', 'Category')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('存货件数', 'Stock Qty')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('30d销量', '30d Sales')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('积压采购资金', 'Tied Capital')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4585,15 +4828,15 @@ export default function HomePageB({
                         <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={categoryName}>
                           {categoryName}
                         </td>
-                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(avail)}</td>
-                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(sales)}</td>
+                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(avail)}</td>
+                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(sales)}</td>
                         <td className="text-right font-mono" style={{ fontWeight: 700, color: 'var(--lt-color-warning-orange)', padding: '4px 6px' }}>
-                          ¥{num(Math.round(tiedValue))}
+                          ¥{nf(Math.round(tiedValue))}
                         </td>
                       </tr>
                     ))}
                     {slowMovingTopRows.length === 0 && (
-                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>无滞销沉淀资金 SKU (鞋类)</td></tr>
+                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>{t('无滞销沉淀资金 SKU (鞋类)', 'No slow-moving tied-capital SKUs (Footwear)')}</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -4605,34 +4848,36 @@ export default function HomePageB({
           <div className="lt-secondary-grid">
             <div className="lt-hud-card" style={{ margin: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...getStaggerStyle(7, 0) }}>
               <div className="chart-title">
-                <span>缺货风险资金与建议补货预算盘点</span>
+                <span>{t('缺货风险资金与建议补货预算盘点', 'Stockout Risk Capital & Reorder Budget')}</span>
               </div>
               <div style={{ paddingTop: 'var(--lt-spacing-xs)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>断货紧急补货资金预算</span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{t('断货紧急补货资金预算', 'Urgent Stockout Reorder Budget')}</span>
                   <strong className="font-mono" style={{ fontSize: '1.15rem', color: 'var(--lt-color-alarm-red)' }}>
-                    ¥<AnimatedNumber value={budgetUrgent / 10000} decimals={2} /><span style={{ fontSize: '0.75rem' }}> 万元</span>
+                    ¥<AnimatedNumber value={budgetUrgentMoney.val} decimals={budgetUrgentMoney.dec} /><span style={{ fontSize: '0.75rem' }}>{budgetUrgentMoney.unit}</span>
                   </strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>全盘建议补货总预算</span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{t('全盘建议补货总预算', 'Total Recommended Reorder Budget')}</span>
                   <strong className="font-mono" style={{ fontSize: '1.05rem', color: 'var(--lt-color-rhine-blue)' }}>
-                    ¥<AnimatedNumber value={budgetTotalNeeded / 10000} decimals={2} /><span style={{ fontSize: '0.75rem' }}> 万元</span>
+                    ¥<AnimatedNumber value={budgetTotalMoney.val} decimals={budgetTotalMoney.dec} /><span style={{ fontSize: '0.75rem' }}>{budgetTotalMoney.unit}</span>
                   </strong>
                 </div>
                 <p style={{ fontSize: '0.68rem', lineHeight: 1.35, color: 'var(--lt-color-warning-orange)', margin: 0, borderTop: '1px dashed var(--lt-color-border)', paddingTop: '4px', backgroundColor: 'var(--lt-color-warning-bg)', padding: '5px 8px', borderRadius: 'var(--radius-xs, 4px)' }}>
-                  提示：预算金额仅按 SKU 采购产品成本折算（未含头程运费与关税）。涉及 <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)' }}>{num(orderSkuCount)}</span> 个需下单 SKU。
+                  {t('提示：预算金额仅按 SKU 采购产品成本折算（未含头程运费与关税）。涉及', 'Note: Budget is based on SKU unit purchase cost only (excl. freight & duty). Covers')}{' '}
+                  <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)' }}>{nf(orderSkuCount)}</span>{' '}
+                  {t('个需下单 SKU。', 'SKUs to reorder.')}
                 </p>
               </div>
             </div>
 
             <div className="lt-hud-card chart-panel category-contribution-panel" style={{ margin: 0, height: '100%', ...getStaggerStyle(7, 1) }}>
               <div className="chart-title">
-                <span>核心鞋类细分品类动销贡献 TOP 5 (30d 销量)</span>
+                <span>{t('核心鞋类细分品类动销贡献 TOP 5 (30d 销量)', 'Top 5 Core Footwear Categories (30d Sales)')}</span>
               </div>
               <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                key={`shoe-bar-summary-${shoeBarChart.themeKey}`}
+                key={`shoe-bar-summary-${shoeBarChart.themeKey}-${locale}`}
                 option={shoeBarChart.option}
                                 lazyUpdate={true}
                 className="category-contribution-chart"
@@ -4648,19 +4893,19 @@ export default function HomePageB({
           <div className="lt-secondary-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 'var(--lt-spacing-md)', alignItems: 'stretch' }}>
             <div className="lt-hud-card" style={{ margin: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...getStaggerStyle(4, 0) }}>
               <div className="chart-title">
-                <span>{scopeName} 重点预警 SKU</span>
-                <button className="home-rank-link" type="button" onClick={openRankings} aria-label="查看重点预警 SKU 完整排行"><span>查看全部 →</span></button>
+                <span>{scopeName} {t('重点预警 SKU', 'Priority Alert SKUs')}</span>
+                <button className="home-rank-link" type="button" onClick={openRankings} aria-label={t('查看重点预警 SKU 完整排行', 'View full priority alert SKU rankings')}><span>{t('查看全部 →', 'View All →')}</span></button>
               </div>
               <div style={{ paddingTop: '4px', overflowX: 'auto' }}>
                 <table className="lt-rank-table" style={{ width: '100%', fontSize: '0.74rem' }}>
                   <thead>
                     <tr>
                       <th style={{ textAlign: 'left', width: '24%', padding: '4px 6px' }}>SKU</th>
-                      <th style={{ textAlign: 'left', width: '12%', padding: '4px 6px' }}>品类</th>
-                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>可用库存</th>
-                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>30d销量</th>
-                      <th style={{ textAlign: 'center', width: '22%', padding: '4px 6px' }}>状态研判</th>
-                      <th className="text-right" style={{ width: '16%', padding: '4px 6px' }}>建议下单</th>
+                      <th style={{ textAlign: 'left', width: '12%', padding: '4px 6px' }}>{t('品类', 'Category')}</th>
+                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>{t('可用库存', 'Available')}</th>
+                      <th className="text-right" style={{ width: '13%', padding: '4px 6px' }}>{t('30d销量', '30d Sales')}</th>
+                      <th style={{ textAlign: 'center', width: '22%', padding: '4px 6px' }}>{t('状态研判', 'Status')}</th>
+                      <th className="text-right" style={{ width: '16%', padding: '4px 6px' }}>{t('建议下单', 'Rec. Order')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4668,28 +4913,32 @@ export default function HomePageB({
                       const availStock = selectedMarket ? value(row, selectedMarket.availableKey) : value(row, 'totalAvailableStock');
                       const sales30d = selectedMarket ? value(row, selectedMarket.salesKey) : value(row, 'sales30d');
                       const rowV9 = v9ByRowId.get(row.id);
-                      const badgeStatus =
-                        hasReadyV9 && rowV9
-                          ? rowV9.shortStatus
-                          : (statusOf(row, statusKey) || '预警');
+                      const rawBadgeStatus = hasReadyV9 && rowV9 ? rowV9.shortStatus : statusOf(row, statusKey);
                       const badgeTitle =
                         hasReadyV9 && rowV9
-                          ? formatV9SkuStatusTooltip(rowV9)
+                          ? formatBilingualV9Tooltip(rowV9)
                           : undefined;
                       const orderQty = rowOrderQty(row);
+                      const rawCat = row.cells.category ? String(row.cells.category) : '';
+                      const leafCat = rawCat ? rawCat.split('/').pop() || rawCat : '';
+                      const catDisplay = leafCat ? td(leafCat) : t('未分类', 'Uncategorized');
                       return (
                         <tr key={row.id} style={{ cursor: 'pointer' }} onClick={() => openSpuHierarchy(row)}>
                           <td style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)', padding: '4px 6px' }}>{String(row.cells.skuCode || '—')}</td>
-                          <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={String(row.cells.category || '未分类')}>
-                            {String(row.cells.category || '未分类').split('/').pop()}
+                          <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={rawCat ? td(rawCat) : t('未分类', 'Uncategorized')}>
+                            {catDisplay}
                           </td>
-                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(availStock)}</td>
-                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(sales30d)}</td>
+                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(availStock)}</td>
+                          <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(sales30d)}</td>
                           <td style={{ textAlign: 'center', padding: '4px 6px' }}>
-                            <HudStatusBadge status={badgeStatus} title={badgeTitle} />
+                            {rawBadgeStatus ? (
+                              <HudStatusBadge status={rawBadgeStatus} title={badgeTitle} />
+                            ) : (
+                              <HudStatusBadge variant="warning" status={t('预警', 'Alert')} title={badgeTitle} />
+                            )}
                           </td>
                           <td className="text-right font-mono" style={{ fontWeight: 700, color: 'var(--lt-color-alarm-red)', padding: '4px 6px' }}>
-                            {num(orderQty)}
+                            {nf(orderQty)}
                           </td>
                         </tr>
                       );
@@ -4697,7 +4946,9 @@ export default function HomePageB({
                     {riskyRows.length === 0 && (
                       <tr>
                         <td colSpan={6} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>
-                          {isV9UnsupportedScope ? '越南站点暂不参与四国补货测算' : '当前范围无风险 SKU'}
+                          {isV9UnsupportedScope
+                            ? t('越南站点暂不参与四国补货测算', 'Vietnam is excluded from 4-site replenishment calculation')
+                            : t('当前范围无风险 SKU', 'No risky SKUs in current scope')}
                         </td>
                       </tr>
                     )}
@@ -4709,24 +4960,26 @@ export default function HomePageB({
             <div className="lt-hud-card chart-panel" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(4, 1) }}>
               <div className="chart-title">
                 <span>
-                  {scopeName} 库存周转天数趋势
+                  {scopeName} {t('库存周转天数趋势', 'Inventory Turnover Days Trend')}
                   {!historyLoading && (!historyTrends || historyTrends.length === 0) && (
-                    <span className="chart-title-placeholder-note">历史数据积累中</span>
+                    <span className="chart-title-placeholder-note">{t('历史数据积累中', 'Collecting history')}</span>
                   )}
                 </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>近 30 天每日周转 (天)</span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+                  {t('近 30 天每日周转 (天)', '30d Daily Turnover (d)')}
+                </span>
               </div>
               {historyLoading ? (
                 <div style={{ flex: 1, minHeight: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '14px', height: '14px', border: '2px solid var(--lt-color-border, #ccc)', borderTopColor: 'var(--lt-color-primary, #2563eb)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    <span>历史趋势加载中...</span>
+                    <span>{t('历史趋势加载中...', 'Loading trend history...')}</span>
                   </div>
                 </div>
               ) : historyTrends && historyTrends.length > 0 ? (
                 <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                  key={`turnover-trend-detail-${turnoverTrendChart.themeKey}-${countryScope}`}
+                  key={`turnover-trend-detail-${turnoverTrendChart.themeKey}-${countryScope}-${locale}`}
                   option={turnoverTrendChart.option}
                   notMerge={false}
                   lazyUpdate={true}
@@ -4734,7 +4987,7 @@ export default function HomePageB({
                 />
               ) : (
                 <div style={{ flex: 1, minHeight: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--lt-color-carbon-muted)', fontSize: '0.8rem' }}>
-                  <span>历史快照积累中（需至少1条历史数据）</span>
+                  <span>{t('历史快照积累中（需至少1条历史数据）', 'Collecting historical snapshots (requires >=1 record)')}</span>
                 </div>
               )}
             </div>
@@ -4744,18 +4997,18 @@ export default function HomePageB({
           <div className="lt-secondary-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.3fr)', gap: 'var(--lt-spacing-md)', alignItems: 'stretch' }}>
             <div className="lt-hud-card" style={{ margin: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...getStaggerStyle(5, 0) }}>
               <div className="chart-title">
-                <span>{scopeName} 沉淀资金 TOP6 滞销 SKU 盘点 (鞋类)</span>
-                <button className="home-rank-link" type="button" onClick={openRankings} aria-label="查看沉淀资金完整排行"><span>查看全部 →</span></button>
+                <span>{scopeName} {t('沉淀资金 TOP6 滞销 SKU 盘点 (鞋类)', 'Top 6 Tied-Capital Slow SKUs (Footwear)')}</span>
+                <button className="home-rank-link" type="button" onClick={openRankings} aria-label={t('查看沉淀资金完整排行', 'View full tied-capital rankings')}><span>{t('查看全部 →', 'View All →')}</span></button>
               </div>
               <div style={{ paddingTop: '4px', overflowX: 'auto' }}>
                 <table className="lt-rank-table" style={{ width: '100%', fontSize: '0.74rem' }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>SKU 编码</th>
-                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>品类</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>存货件数</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>30d销量</th>
-                      <th className="text-right" style={{ padding: '4px 6px' }}>积压采购资金</th>
+                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>{t('SKU 编码', 'SKU Code')}</th>
+                      <th style={{ textAlign: 'left', padding: '4px 6px' }}>{t('品类', 'Category')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('存货件数', 'Stock Qty')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('30d销量', '30d Sales')}</th>
+                      <th className="text-right" style={{ padding: '4px 6px' }}>{t('积压采购资金', 'Tied Capital')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4767,15 +5020,15 @@ export default function HomePageB({
                         <td style={{ opacity: 0.85, maxWidth: '65px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '4px 6px' }} title={categoryName}>
                           {categoryName}
                         </td>
-                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(avail)}</td>
-                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{num(sales)}</td>
+                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(avail)}</td>
+                        <td className="text-right font-mono" style={{ padding: '4px 6px' }}>{nf(sales)}</td>
                         <td className="text-right font-mono" style={{ fontWeight: 700, color: 'var(--lt-color-warning-orange)', padding: '4px 6px' }}>
-                          ¥{num(Math.round(tiedValue))}
+                          ¥{nf(Math.round(tiedValue))}
                         </td>
                       </tr>
                     ))}
                     {slowMovingTopRows.length === 0 && (
-                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>无滞销沉淀资金 SKU (鞋类)</td></tr>
+                      <tr><td colSpan={5} style={{ textAlign: 'center', padding: '16px', opacity: 0.6 }}>{t('无滞销沉淀资金 SKU (鞋类)', 'No slow-moving tied-capital SKUs (Footwear)')}</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -4784,11 +5037,11 @@ export default function HomePageB({
 
             <div className="lt-hud-card chart-panel category-contribution-panel" style={{ margin: 0, height: '100%', ...getStaggerStyle(5, 1) }}>
               <div className="chart-title">
-                <span>{scopeName} 核心鞋类细分品类动销贡献 TOP 5 (30d 销量)</span>
+                <span>{scopeName} {t('核心鞋类细分品类动销贡献 TOP 5 (30d 销量)', 'Top 5 Core Footwear Categories (30d Sales)')}</span>
               </div>
               <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-                key={`${shoeBarChart.themeKey}-detail`}
+                key={`${shoeBarChart.themeKey}-detail-${locale}`}
                 option={shoeBarChart.option}
                                 lazyUpdate={true}
                 className="category-contribution-chart"
@@ -4800,25 +5053,27 @@ export default function HomePageB({
           {/* 缺货风险资金与建议补货预算盘点 */}
           <div className="lt-hud-card" style={{ margin: 0, ...getStaggerStyle(6, 0) }}>
             <div className="chart-title">
-              <span>{scopeName} 缺货风险资金与建议补货预算盘点</span>
+              <span>{scopeName} {t('缺货风险资金与建议补货预算盘点', 'Stockout Risk Capital & Reorder Budget')}</span>
             </div>
             <div style={{ paddingTop: 'var(--lt-spacing-xs)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 'var(--lt-spacing-md)' }}>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{scopeName} 断货紧急补货资金</span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{scopeName} {t('断货紧急补货资金', 'Urgent Stockout Budget')}</span>
                   <strong className="font-mono" style={{ fontSize: '1.2rem', color: 'var(--lt-color-alarm-red)' }}>
-                    ¥<AnimatedNumber value={budgetUrgent / 10000} decimals={2} /><span style={{ fontSize: '0.75rem' }}> 万元</span>
+                    ¥<AnimatedNumber value={budgetUrgentMoney.val} decimals={budgetUrgentMoney.dec} /><span style={{ fontSize: '0.75rem' }}>{budgetUrgentMoney.unit}</span>
                   </strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{scopeName} 建议补货总预算</span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--lt-color-carbon-muted)' }}>{scopeName} {t('建议补货总预算', 'Total Reorder Budget')}</span>
                   <strong className="font-mono" style={{ fontSize: '1.1rem', color: 'var(--lt-color-rhine-blue)' }}>
-                    ¥<AnimatedNumber value={budgetTotalNeeded / 10000} decimals={2} /><span style={{ fontSize: '0.75rem' }}> 万元</span>
+                    ¥<AnimatedNumber value={budgetTotalMoney.val} decimals={budgetTotalMoney.dec} /><span style={{ fontSize: '0.75rem' }}>{budgetTotalMoney.unit}</span>
                   </strong>
                 </div>
               </div>
               <p style={{ fontSize: '0.68rem', lineHeight: 1.35, color: 'var(--lt-color-warning-orange)', margin: 0, backgroundColor: 'var(--lt-color-warning-bg)', padding: '8px 12px', borderRadius: 'var(--radius-xs, 4px)', display: 'flex', alignItems: 'center' }}>
-                提示：预算金额仅按 SKU 采购产品成本折算（未含头程运费与关税）。[{scopeName}] 涉及 <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)', margin: '0 4px' }}>{num(orderSkuCount)}</span> 个需下单 SKU。
+                {t('提示：预算金额仅按 SKU 采购产品成本折算（未含头程运费与关税）。', 'Note: Budget reflects SKU purchase cost only (excl. freight & duty).')} [{scopeName}] {t('涉及', 'Covers')}{' '}
+                <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)', margin: '0 4px' }}>{nf(orderSkuCount)}</span>{' '}
+                {t('个需下单 SKU。', 'SKUs to reorder.')}
               </p>
             </div>
           </div>
@@ -4829,30 +5084,35 @@ export default function HomePageB({
       <div className="lt-charts-grid lt-bottom-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 'var(--lt-spacing-md)' }}>
         <div className="lt-hud-card" style={{ marginBottom: 0, ...getStaggerStyle(baseRow, 0) }}>
           <div className="chart-title">
-            <span>{scopeName} 库存资产估值分析</span>
+            <span>{scopeName} {t('库存资产估值分析', 'Inventory Valuation Analysis')}</span>
           </div>
           <div style={{ paddingTop: 'var(--lt-spacing-xs)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--lt-color-carbon-muted)' }}>可用库存估值</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--lt-color-carbon-muted)' }}>{t('可用库存估值', 'Available Stock Valuation')}</span>
               <strong className="font-mono" style={{ fontSize: '1.2rem', color: 'var(--lt-color-rhine-blue)' }}>
-                ¥<AnimatedNumber value={totals.availableValue / 10000} decimals={2} /><span style={{ fontSize: '0.75rem' }}> 万元</span>
+                ¥<AnimatedNumber value={availMoney.val} decimals={availMoney.dec} /><span style={{ fontSize: '0.75rem' }}>{availMoney.unit}</span>
               </strong>
             </div>
             <p style={{ fontSize: '0.7rem', lineHeight: 1.4, color: 'var(--lt-color-carbon-muted)', margin: 0, borderTop: '1px dashed var(--lt-color-border)', paddingTop: '6px' }}>
-              反映 [{scopeName}] 可用库存折算采购成本的资产规模。{scopeName} 成本 SKU 覆盖：
-              <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)' }}> {scopedCostAndHealth.costCoverageCount} / {scopedCostAndHealth.totalSkuCount}</span>。
+              {tf(
+                '反映 [{scope}] 可用库存折算采购成本的资产规模。{scope} 成本 SKU 覆盖：',
+                'Measures purchase cost value of available stock in [{scope}]. Cost SKU coverage:',
+                { scope: scopeName },
+              )}
+              <span className="font-mono" style={{ fontWeight: 600, color: 'var(--lt-color-carbon-black)' }}> {scopedCostAndHealth.costCoverageCount} / {scopedCostAndHealth.totalSkuCount}</span>
+              {isEn ? '.' : '。'}
             </p>
           </div>
         </div>
 
         <div className="lt-hud-card" style={{ marginBottom: 0, ...getStaggerStyle(baseRow, 1) }}>
           <div className="chart-title">
-            <span>{scopeName} SKU 成本结构区间</span>
+            <span>{scopeName} {t('SKU 成本结构区间', 'SKU Unit Cost Range')}</span>
           </div>
           <div style={{ paddingTop: 'var(--lt-spacing-xs)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '4px' }}>
-              <span>平均成本: <strong className="font-mono" style={{ color: 'var(--lt-color-rhine-blue)' }}>¥<AnimatedNumber value={scopedCostAndHealth.avgCost} decimals={2} /></strong></span>
-              <span>区间: <strong className="font-mono"><AnimatedNumber value={scopedCostAndHealth.minCost} decimals={2} /> ~ <AnimatedNumber value={scopedCostAndHealth.maxCost} decimals={1} /></strong></span>
+              <span>{t('平均成本', 'Avg Cost')}: <strong className="font-mono" style={{ color: 'var(--lt-color-rhine-blue)' }}>¥<AnimatedNumber value={scopedCostAndHealth.avgCost} decimals={2} /></strong></span>
+              <span>{t('区间', 'Range')}: <strong className="font-mono"><AnimatedNumber value={scopedCostAndHealth.minCost} decimals={2} /> ~ <AnimatedNumber value={scopedCostAndHealth.maxCost} decimals={1} /></strong></span>
             </div>
             {scopedCostAndHealth.maxCost > scopedCostAndHealth.minCost ? (
               <div style={{ position: 'relative', height: '14px', background: 'var(--lt-color-border)', marginTop: '12px', borderRadius: '3px' }}>
@@ -4863,7 +5123,7 @@ export default function HomePageB({
                   width: '2px',
                   height: '18px',
                   background: 'var(--lt-color-alarm-red)',
-                }} title={`平均成本 ¥${scopedCostAndHealth.avgCost.toFixed(2)}`} />
+                }} title={tf('平均成本 ¥{cost}', 'Avg Cost ¥{cost}', { cost: scopedCostAndHealth.avgCost.toFixed(2) })} />
                 <span className="font-mono" style={{
                   position: 'absolute',
                   left: `${Math.min(Math.max(((scopedCostAndHealth.avgCost - scopedCostAndHealth.minCost) / (scopedCostAndHealth.maxCost - scopedCostAndHealth.minCost) * 100) - 10, 2), 78).toFixed(1)}%`,
@@ -4883,18 +5143,18 @@ export default function HomePageB({
 
         <div className="lt-hud-card" style={{ marginBottom: 0, ...getStaggerStyle(baseRow, 2) }}>
           <div className="chart-title">
-            <span>{scopeName} 动销健康度与滞销监控</span>
+            <span>{scopeName} {t('动销健康度与滞销监控', 'Sales Health & Slow-Mover Monitor')}</span>
           </div>
           <div style={{ paddingTop: 'var(--lt-spacing-xs)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--lt-color-carbon-muted)' }}>滞销 SKU 数量 (有可用库存且近30天销量低于5)</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--lt-color-carbon-muted)' }}>{t('滞销 SKU 数量 (有可用库存且近30天销量低于5)', 'Slow SKUs (Avail > 0 & 30d Sales < 5)')}</span>
               <strong className="font-mono" style={{ fontSize: '1.1rem', color: 'var(--lt-color-warning-orange)' }}>
                 <AnimatedNumber value={scopedCostAndHealth.slowMovingSkuCount} /> <span style={{ fontSize: '0.75rem', fontWeight: 'normal' }}>SKUs</span>
               </strong>
             </div>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--lt-color-carbon-muted)', marginBottom: '4px' }}>
-                <span>[{scopeName}] 有货 SKU 健康动销占比</span>
+                <span>[{scopeName}] {t('有货 SKU 健康动销占比', 'Healthy Active Ratio of Stocked SKUs')}</span>
                 <span className="font-mono" style={{ fontWeight: 600 }}>
                   <AnimatedNumber value={scopedCostAndHealth.activePercent} decimals={1} />%
                 </span>
@@ -4913,15 +5173,17 @@ export default function HomePageB({
         <div className="lt-hud-card" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(baseRow + 1, 0) }}>
           <div className="chart-title">
             <span>
-              {scopeName} 库龄结构分析
-              <span className="chart-title-placeholder-note">单品入库批次暂无数据，占位示意</span>
+              {scopeName} {t('库龄结构分析', 'Inventory Aging Breakdown')}
+              <span className="chart-title-placeholder-note">{t('单品入库批次暂无数据，占位示意', 'No batch receipt date; illustrative')}</span>
             </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>看库存“年龄分布”，越久越危险</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+              {t('看库存“年龄分布”，越久越危险', 'Older stock carries higher aging risk')}
+            </span>
           </div>
           <div className="donut-split-box" style={{ flex: 1 }}>
             <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-              key={`age-structure-${ageStructureChart.themeKey}`}
+              key={`age-structure-${ageStructureChart.themeKey}-${locale}`}
               option={ageStructureChart.option}
                             lazyUpdate={true}
               style={{ height: '180px', width: '100%' }}
@@ -4934,7 +5196,7 @@ export default function HomePageB({
                     <span className="home-legend-item-name">{item.name}</span>
                   </div>
                   <div className="home-legend-item-right">
-                    <span className="home-legend-item-value">¥{item.amountWan}万</span>
+                    <span className="home-legend-item-value">{item.amountDisplay}</span>
                     <span className="home-legend-item-percent">{item.pct}%</span>
                   </div>
                 </div>
@@ -4946,13 +5208,15 @@ export default function HomePageB({
         {/* 近30天动销活跃度 */}
         <div className="lt-hud-card" style={{ margin: 0, display: 'flex', flexDirection: 'column', ...getStaggerStyle(baseRow + 1, 1) }}>
           <div className="chart-title">
-            <span>{scopeName} 近 30 天动销活跃度</span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>看库存“活跃度”，动起来才健康</span>
+            <span>{scopeName} {t('近 30 天动销活跃度', '30d Sales Activity')}</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--lt-color-carbon-muted)', fontWeight: 'normal' }}>
+              {t('看库存“活跃度”，动起来才健康', 'Healthy stock moves consistently')}
+            </span>
           </div>
           <div className="donut-split-box" style={{ flex: 1 }}>
             <ReactECharts
             shouldSetOption={shouldUpdateChartOption}
-              key={`sales-activity-${salesActivityChart.themeKey}`}
+              key={`sales-activity-${salesActivityChart.themeKey}-${locale}`}
               option={salesActivityChart.option}
                             lazyUpdate={true}
               style={{ height: '180px', width: '100%' }}
@@ -4962,12 +5226,12 @@ export default function HomePageB({
                 <div>
                   <div className="home-legend-item-left" style={{ marginBottom: '2px' }}>
                     <span className="home-legend-color-dot" style={{ backgroundColor: palette.colors.available || '#10B981' }} />
-                    <span className="home-legend-item-name">动销SKU</span>
+                    <span className="home-legend-item-name">{t('动销SKU', 'Active SKUs')}</span>
                   </div>
-                  <div className="home-legend-item-sub">近30天有销量的SKU</div>
+                  <div className="home-legend-item-sub">{t('近30天有销量的SKU', 'SKUs with 30d sales')}</div>
                 </div>
                 <div className="home-legend-item-right">
-                  <span className="home-legend-item-value">{num(salesActivityData.activeCount)}</span>
+                  <span className="home-legend-item-value">{nf(salesActivityData.activeCount)}</span>
                   <span className="home-legend-item-percent">{salesActivityData.activePct}%</span>
                 </div>
               </div>
@@ -4976,12 +5240,12 @@ export default function HomePageB({
                 <div>
                   <div className="home-legend-item-left" style={{ marginBottom: '2px' }}>
                     <span className="home-legend-color-dot" style={{ backgroundColor: palette.isDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1' }} />
-                    <span className="home-legend-item-name">无动销SKU</span>
+                    <span className="home-legend-item-name">{t('无动销SKU', 'Inactive SKUs')}</span>
                   </div>
-                  <div className="home-legend-item-sub">近30天无销量的SKU</div>
+                  <div className="home-legend-item-sub">{t('近30天无销量的SKU', 'SKUs with zero 30d sales')}</div>
                 </div>
                 <div className="home-legend-item-right">
-                  <span className="home-legend-item-value">{num(salesActivityData.inactiveCount)}</span>
+                  <span className="home-legend-item-value">{nf(salesActivityData.inactiveCount)}</span>
                   <span className="home-legend-item-percent">{salesActivityData.inactivePct}%</span>
                 </div>
               </div>
@@ -4995,8 +5259,14 @@ export default function HomePageB({
       {/* 极简页脚 Footer */}
       <footer className="home-data-footer" style={{ marginTop: '4px', paddingTop: '12px', borderTop: '1px dashed rgba(40,59,59,0.15)', display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', opacity: 0.7, ...getStaggerStyle(baseRow + 2, 0) }}>
         <SnapshotFreshness freshness={freshness} fallbackSnapshotDate={summary?.snapshotDate} />
-        <span>[{scopeName}] 覆盖 SKU：{num(scopedRows.length)} 个</span>
-        <span>计算校验：{summary ? '通过' : '就绪'}</span>
+        <span>
+          [{scopeName}] {t('覆盖 SKU：', 'Covered SKUs: ')}
+          {tf('{count} 个', '{count}', { count: nf(scopedRows.length) })}
+        </span>
+        <span>
+          {t('计算校验：', 'Validation: ')}
+          {summary ? t('通过', 'Passed') : t('就绪', 'Ready')}
+        </span>
       </footer>
     </div>
   );

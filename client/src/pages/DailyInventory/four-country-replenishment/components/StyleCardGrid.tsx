@@ -18,7 +18,9 @@ import { InventoryBandStrip } from '@/components/business-ui/DualTrackInventoryC
 import { OperationalPanel } from '@/components/business-ui/OperationalPage';
 import { Button } from '@/components/ui/button';
 import { HudStatusBadge } from '@/components/ui/HudStatusBadge';
+import { useLocale } from '@/i18n';
 import { INVENTORY_ROUTES } from '@/routes/inventory-routes';
+import { getFourCountryTargetTooLowLabel } from '../../four-country-replenishment-display-status';
 import { PositionBadge } from './TierPositionBadge';
 import { ImageHoverPreviewCard, useImageHoverPreview } from '../../ImagePreviewModal';
 import { useOptionalSkuFocus } from '../../SkuFocusContext';
@@ -87,11 +89,12 @@ export function StyleProductThumb({
   onHoverMove?: (event: ReactMouseEvent<HTMLElement>) => void;
   onHoverLeave?: () => void;
 }) {
+  const { t } = useLocale();
   const displayStyle = formatDisplayStyleCode(styleCode);
   const hoverHandlers = onHoverEnter
     ? {
         onMouseEnter: (event: ReactMouseEvent<HTMLElement>) =>
-          onHoverEnter(event, src, `${displayStyle} 商品图片`),
+          onHoverEnter(event, src, t(`${displayStyle} 商品图片`, `${displayStyle} Product Image`)),
         onMouseMove: onHoverMove,
         onMouseLeave: onHoverLeave,
       }
@@ -101,7 +104,7 @@ export function StyleProductThumb({
       <SpuCardImage
         className="four-country-replenishment-product-image-img"
         src={src}
-        alt={`${displayStyle} 商品图片`}
+        alt={t(`${displayStyle} 商品图片`, `${displayStyle} Product Image`)}
         size="thumb"
         eager={eager}
         fetchPriority={fetchPriority}
@@ -110,7 +113,7 @@ export function StyleProductThumb({
   ) : (
     <span
       className="four-country-replenishment-product-image four-country-replenishment-image-placeholder"
-      aria-label="暂无商品图片"
+      aria-label={t('暂无商品图片', 'No product image')}
     >
       <Package aria-hidden="true" />
     </span>
@@ -118,6 +121,7 @@ export function StyleProductThumb({
 }
 
 export function StyleHomeLink({ styleCode }: { styleCode: string }) {
+  const { tf } = useLocale();
   const skuFocus = useOptionalSkuFocus();
   const displayStyle = formatDisplayStyleCode(styleCode);
   return (
@@ -142,8 +146,8 @@ export function StyleHomeLink({ styleCode }: { styleCode: string }) {
           cells: { appSpu: displayStyle, spuCode: displayStyle },
         });
       }}
-      title={`在首页查看 ${displayStyle}`}
-      aria-label={`在首页查看款号 ${displayStyle}`}
+      title={tf('在首页查看 {style}', 'View {style} on Overview', { style: displayStyle })}
+      aria-label={tf('在首页查看款号 {style}', 'View style {style} on Overview', { style: displayStyle })}
     >
       <ArrowUpRight aria-hidden="true" />
     </Link>
@@ -175,6 +179,7 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
   onImageHoverMove?: (event: ReactMouseEvent<HTMLElement>) => void;
   onImageHoverLeave?: () => void;
 }) {
+  const { isEn, t, tf, td, tc } = useLocale();
   const displayStyle = formatDisplayStyleCode(style.styleCode);
   const handleOpen: MouseEventHandler<HTMLButtonElement> = (event) => {
     if (onOpenStyle) {
@@ -237,7 +242,7 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
                 type="button"
                 className="four-country-replenishment-style-title"
                 onClick={handleOpen}
-                aria-label={`查看款号 ${displayStyle} 四国详情`}
+                aria-label={tf('查看款号 {style} 四国详情', 'View 4-site details for {style}', { style: displayStyle })}
               >
                 <strong>{displayStyle}</strong>
               </button>
@@ -245,26 +250,34 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
                 type="button"
                 className="four-country-replenishment-expand-btn fcr-btn-tier4"
                 onClick={handleOpen}
-                title={`展开款号 ${displayStyle} 四国详情`}
-                aria-label={`展开款号 ${displayStyle} 四国详情`}
+                title={tf('展开款号 {style} 四国详情', 'Expand 4-site details for {style}', { style: displayStyle })}
+                aria-label={tf('展开款号 {style} 四国详情', 'Expand 4-site details for {style}', { style: displayStyle })}
               >
-                展开
+                {t('展开', 'Expand')}
               </button>
               <StyleHomeLink styleCode={style.styleCode} />
             </div>
             {/* 风险徽标独立成行：不参与标题行换行竞争，左对齐并预留固定槽位，保证同排卡片头部等高 */}
             <div className="fcr-card-header-badges">
               {targetTooLowCount > 0 && (
-                <HudStatusBadge variant="below" status="目标过低" title="存在目标过低回落计划轨的SKU" />
+                <HudStatusBadge
+                  variant="below"
+                  status={getFourCountryTargetTooLowLabel()}
+                  title={t('存在目标过低回落计划轨的SKU', 'Contains SKUs with Target Too Low fallback to Plan Track')}
+                />
               )}
               {ratioPendingCount > 0 && (
-                <HudStatusBadge variant="warning" status="比例待确认" title="缺少确认颜色比例，按在售色动销占比兜底测算" />
+                <HudStatusBadge
+                  variant="warning"
+                  status={t('比例待确认', 'Ratio Pending')}
+                  title={t('缺少确认颜色比例，按在售色动销占比兜底测算', 'Confirmed color ratio missing; fallback to active color sales mix')}
+                />
               )}
-              {hasStockoutNow && <HudStatusBadge variant="alarm" status="有尺码已缺货" />}
+              {hasStockoutNow && <HudStatusBadge variant="alarm" status={t('有尺码已缺货', 'Size Stockout')} />}
             </div>
             <small>
-              {style.category || '未分类'} ·{' '}
-              {style.countries.reduce((total, value) => total + value.rows.length, 0)} SKU · 分到生产{' '}
+              {style.category ? td(style.category) : t('未分类', 'Uncategorized')} ·{' '}
+              {style.countries.reduce((total, value) => total + value.rows.length, 0)} SKU · {t('分到生产', 'Prod Alloc')}{' '}
               {formatBoardNumber(sum('allocated'), 1)}
             </small>
           </div>
@@ -274,7 +287,7 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
           type="button"
           className="four-country-replenishment-card-open"
           onClick={handleOpen}
-          aria-label={`展开款号 ${displayStyle} 四国库存`}
+          aria-label={tf('展开款号 {style} 四国库存', 'Expand 4-site inventory for {style}', { style: displayStyle })}
         >
           <div className="four-country-replenishment-card-countries">
             {style.countries.map((value) => {
@@ -292,39 +305,59 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
                 (color) => color.metrics.skuCount > 0 && color.metrics.retainedSkuCount === 0,
               );
               const tierDisplay = metric.tiers.join('/');
+              const translatedTiers = metric.tiers.map((item) => td(item)).join('/');
+              const fullCountryName = tc(decisionCountryByCode(value.country).name);
+              const shortCountryName = isEn
+                ? tc(decisionCountryByCode(value.country).name, true)
+                : (COUNTRY_SHORT_NAME[value.country] ?? decisionCountryByCode(value.country).name);
               return (
                 <div
                   className="four-country-replenishment-card-country"
                   data-has-eliminated-colors={eliminatedColors.length > 0}
                   key={value.country}
                 >
-                  <span>{COUNTRY_SHORT_NAME[value.country] ?? decisionCountryByCode(value.country).name}</span>
+                  <span title={fullCountryName}>{shortCountryName}</span>
                   <span className="fcr-card-tier-slot">
-                    <PositionBadge tier={tierDisplay} mini title={`定位：${tierDisplay}`} />
+                    <PositionBadge
+                      tier={tierDisplay}
+                      mini
+                      title={tf('定位：{tier}', 'Tier: {tier}', { tier: translatedTiers })}
+                    />
                   </span>
                   {eliminatedColors.length > 0 && (
                     <span
                       className="four-country-replenishment-eliminated-colors"
-                      title={`${decisionCountryByCode(value.country).name}：淘汰色 ${eliminatedColors
-                        .map((color) => color.color)
-                        .join('、')}；按当前筛选范围统计`}
+                      title={tf('{country}：淘汰色 {colors}；按当前筛选范围统计', '{country}: Eliminated colors {colors}; based on current filters', {
+                        country: fullCountryName,
+                        colors: eliminatedColors.map((color) => td(color.color)).join(isEn ? ', ' : '、'),
+                      })}
                     >
-                      {`${eliminatedColors.length}/${value.colors.length} 色淘汰`}
+                      {tf('{eliminated}/{total} 色淘汰', '{eliminated}/{total} elim', {
+                        eliminated: eliminatedColors.length,
+                        total: value.colors.length,
+                      })}
                     </span>
                   )}
                   <InventoryBandStrip bands={chart?.bands ?? []} baseDate={baseDate} compact />
                   <small>
                     {metric.retainedSkuCount === 0
-                      ? '不参与测算'
+                      ? t('不参与测算', 'Excluded')
                       : isFourCountryReplenishmentActionJudgmentPaused(value.rows, value.country)
-                        ? '特殊情况 · 暂停动作'
+                        ? t('特殊情况 · 暂停动作', 'Special Case · Paused')
                         : metric.realDaily <= 0
-                          ? '无销量不可判'
+                          ? t('无销量不可判', 'No Sales')
                           : metric.cannotReachCutCount > 0
-                            ? `${snapshot.judgmentDates ? '到仓日前断货' : `撑不到 ${cutDate.slice(5)}`} · ${metric.cannotReachCutCount} 码`
+                            ? snapshot.judgmentDates
+                              ? tf('到仓日前断货 · {count} 码', 'Out Pre-Arrival · {count} sz', {
+                                  count: metric.cannotReachCutCount,
+                                })
+                              : tf('撑不到 {date} · {count} 码', 'Out < {date} · {count} sz', {
+                                  date: cutDate.slice(5),
+                                  count: metric.cannotReachCutCount,
+                                })
                             : snapshot.judgmentDates
-                              ? '能卖过到仓日'
-                              : `能卖过 ${cutDate.slice(5)}`}
+                              ? t('能卖过到仓日', 'Covers Arrival')
+                              : tf('能卖过 {date}', 'Covers {date}', { date: cutDate.slice(5) })}
                   </small>
                 </div>
               );
@@ -333,13 +366,13 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
 
           <div className="four-country-replenishment-card-foot">
             <div className="four-country-replenishment-card-foot-item">
-              <span>本地</span> <b>{formatBoardNumber(sum('localStock'), 1)}</b>
+              <span>{t('本地', 'Local')}</span> <b>{formatBoardNumber(sum('localStock'), 1)}</b>
             </div>
             <div className="four-country-replenishment-card-foot-item">
-              <span>在途</span> <b>{formatBoardNumber(sum('transitQuantity'), 1)}</b>
+              <span>{t('在途', 'Transit')}</span> <b>{formatBoardNumber(sum('transitQuantity'), 1)}</b>
             </div>
             <div className="four-country-replenishment-card-foot-item is-right">
-              <span title="基准真实日均 × 30 天">月销</span>{' '}
+              <span title={t('基准真实日均 × 30 天', 'Base real daily sales × 30 days')}>{t('月销', 'Mo. Sales')}</span>{' '}
               <b>{formatBoardNumber(calculateFourCountryReplenishmentMonthlySales(totalDaily), 1)}</b>
             </div>
             <div
@@ -347,16 +380,24 @@ export const StyleSummaryCard = memo(function StyleSummaryCard({
                 cannotReachCount > 0 ? 'is-danger' : ''
               }`}
             >
-              <span>{snapshot.judgmentDates ? '到仓日前断货' : `撑不到 ${cutDate.slice(5)}`}</span>{' '}
+              <span>
+                {snapshot.judgmentDates
+                  ? t('到仓日前断货', 'Pre-Arrival Out')
+                  : tf('撑不到 {date}', 'Out < {date}', { date: cutDate.slice(5) })}
+              </span>{' '}
               <b>
-                {cannotReachCount}/{retainedCount} 码
+                {tf('{out}/{total} 码', '{out}/{total} sz', {
+                  out: cannotReachCount,
+                  total: retainedCount,
+                })}
               </b>
             </div>
             <div className="four-country-replenishment-card-foot-item">
-              <span>最多缺</span> <b>{maxStockoutDays} 天</b>
+              <span>{t('最多缺', 'Max Out')}</span>{' '}
+              <b>{tf('{days} 天', '{days}d', { days: maxStockoutDays })}</b>
             </div>
             <div className="four-country-replenishment-card-foot-item is-right">
-              <span>缺货丢单</span> <b>{formatBoardNumber(lostSales, 1)}</b>
+              <span>{t('缺货丢单', 'Lost Sales')}</span> <b>{formatBoardNumber(lostSales, 1)}</b>
             </div>
           </div>
         </button>
@@ -392,6 +433,7 @@ export function StyleCardGrid({
   onLoadMore,
   onLoadAll,
 }: StyleCardGridProps) {
+  const { t, tf } = useLocale();
   const { hoveredImage, handleImageMouseEnter, handleImageMouseMove, handleImageMouseLeave } =
     useImageHoverPreview();
 
@@ -424,7 +466,10 @@ export function StyleCardGrid({
       {visibleCount < totalCount && (
         <div ref={sentinelRef} className="four-country-replenishment-load-more">
           <span>
-            已渲染 {styles.length} / {totalCount} 款
+            {tf('已渲染 {loaded} / {total} 款', 'Loaded {loaded} / {total} styles', {
+              loaded: styles.length,
+              total: totalCount,
+            })}
           </span>
           <Button
             type="button"
@@ -432,10 +477,13 @@ export function StyleCardGrid({
             className="fcr-btn-tier2"
             onClick={onLoadMore}
           >
-            继续加载更多（剩余 {Math.min(batchSize, totalCount - visibleCount)} / {totalCount - visibleCount} 款）
+            {tf('继续加载更多（剩余 {batch} / {remaining} 款）', 'Load More (+{batch} / {remaining} left)', {
+              batch: Math.min(batchSize, totalCount - visibleCount),
+              remaining: totalCount - visibleCount,
+            })}
           </Button>
           <Button type="button" variant="ghost" className="fcr-btn-tier2" onClick={onLoadAll}>
-            展开全部
+            {t('展开全部', 'Show All')}
           </Button>
         </div>
       )}

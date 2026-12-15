@@ -51,7 +51,7 @@ import { normalizeProductPosition } from './sku-country-comparison-types';
 import { SnapshotFreshness } from './SnapshotFreshness';
 import { useSkuFocus } from './SkuFocusContext';
 import type { CountryScope, DataFreshness, Item, Summary } from './types';
-import { num } from './types';
+import { useLocale } from '@/i18n';
 import { RankingsKpiStrip } from './rankings/RankingsKpiStrip';
 import {
   RankingsToolbar,
@@ -79,28 +79,6 @@ const LazySkuDecisionDock = lazy(
 );
 
 const POSITION_ORDER = ['T0', 'T1', 'T2', '新品', '礼品', '淘汰'] as const;
-const POSITION_LABELS: Record<string, string> = {
-  T0: 'T0 (大爆款)',
-  T1: 'T1 (关键款)',
-  T2: 'T2 (保留款)',
-  新品: '新品',
-  礼品: '礼品',
-  淘汰: '淘汰',
-  '-': '未定位',
-};
-
-const RISK_SORT_OPTIONS: SortOptionItem[] = [
-  { key: 'priority', label: '优先级 + 建议下单', shortLabel: '优先级+补单' },
-  { key: 'available', label: '可用库存', shortLabel: '可用库存' },
-  { key: 'sales30d', label: '30d 销量', shortLabel: '30d销量' },
-  { key: 'order', label: '建议下单', shortLabel: '建议下单' },
-];
-
-const TIED_SORT_OPTIONS: SortOptionItem[] = [
-  { key: 'tiedValue', label: '积压采购资金', shortLabel: '积压资金' },
-  { key: 'available', label: '存货件数', shortLabel: '存货件数' },
-  { key: 'sales30d', label: '30d 销量', shortLabel: '30d销量' },
-];
 
 const numVal = (item: Item, key?: string): number => {
   if (!key) return 0;
@@ -243,6 +221,7 @@ export default function RankingsPage({
   decisionRowsByLegacyId,
   isActive = true,
 }: RankingsPageProps) {
+  const { locale, t, tf, td, tc, nf } = useLocale();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openSpuHierarchy } = useSkuFocus();
@@ -638,6 +617,38 @@ export default function RankingsPage({
       .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category));
   }, [activeBaseRows]);
 
+  const positionLabels = useMemo<Record<string, string>>(
+    () => ({
+      T0: t('T0 (大爆款)', 'T0 (Hero)'),
+      T1: t('T1 (关键款)', 'T1 (Key)'),
+      T2: t('T2 (保留款)', 'T2 (Keep)'),
+      新品: t('新品', 'New Arrival'),
+      礼品: t('礼品', 'Gift'),
+      淘汰: t('淘汰', 'Obsolete'),
+      '-': t('未定位', 'Unassigned'),
+    }),
+    [t],
+  );
+
+  const riskSortOptions = useMemo<SortOptionItem[]>(
+    () => [
+      { key: 'priority', label: t('优先级 + 建议下单', 'Priority + Order'), shortLabel: t('优先级+补单', 'Priority+Order') },
+      { key: 'available', label: t('可用库存', 'Available Stock'), shortLabel: t('可用库存', 'Available') },
+      { key: 'sales30d', label: t('30d 销量', '30D Sales'), shortLabel: t('30d销量', '30D Sales') },
+      { key: 'order', label: t('建议下单', 'Suggested Order'), shortLabel: t('建议下单', 'Order') },
+    ],
+    [t],
+  );
+
+  const tiedSortOptions = useMemo<SortOptionItem[]>(
+    () => [
+      { key: 'tiedValue', label: t('积压采购资金', 'Tied Capital'), shortLabel: t('积压资金', 'Tied Cap') },
+      { key: 'available', label: t('存货件数', 'On-Hand Qty'), shortLabel: t('存货件数', 'On-Hand') },
+      { key: 'sales30d', label: t('30d 销量', '30D Sales'), shortLabel: t('30d销量', '30D Sales') },
+    ],
+    [t],
+  );
+
   const positionOptions = useMemo<PositionOptionItem[]>(() => {
     const counts = new Map<string, number>();
     for (const entry of activeBaseRows) {
@@ -647,20 +658,20 @@ export default function RankingsPage({
       counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
     }
     const items: PositionOptionItem[] = [
-      { key: 'all', label: '全部定位', count: activeBaseRows.length },
+      { key: 'all', label: t('全部定位', 'All Tiers'), count: activeBaseRows.length },
     ];
     for (const tier of POSITION_ORDER) {
       const count = counts.get(tier) ?? 0;
       if (count > 0 || selectedPositions.includes(tier)) {
-        items.push({ key: tier, label: POSITION_LABELS[tier] || tier, count });
+        items.push({ key: tier, label: positionLabels[tier] || td(tier), count });
       }
     }
     const unknownCount = counts.get('-') ?? 0;
     if (unknownCount > 0 || selectedPositions.includes('-')) {
-      items.push({ key: '-', label: '未定位', count: unknownCount });
+      items.push({ key: '-', label: t('未定位', 'Unassigned'), count: unknownCount });
     }
     return items;
-  }, [activeBaseRows, selectedPositions]);
+  }, [activeBaseRows, selectedPositions, positionLabels, t, td]);
 
   const alertOptions = useMemo<SimpleSelectOptionItem[]>(() => {
     let riskCatCount = 0;
@@ -684,30 +695,30 @@ export default function RankingsPage({
       if (cats.has('data-quality')) qualityCatCount += 1;
     }
     return [
-      { key: 'all', label: '全部预警', shortLabel: '全部', count: riskRows.length },
+      { key: 'all', label: t('全部预警', 'All Alerts'), shortLabel: t('全部', 'All'), count: riskRows.length },
       {
         key: 'inventory-risk',
-        label: '库存风险',
-        shortLabel: '库存风险',
+        label: t('库存风险', 'Stock Risk'),
+        shortLabel: t('库存风险', 'Stock Risk'),
         count: riskCatCount,
         badgeClass: 'chip-alarm',
       },
       {
         key: 'replenishment-suggestion',
-        label: '补货建议',
-        shortLabel: '补货建议',
+        label: t('补货建议', 'Reorder Adv.'),
+        shortLabel: t('补货建议', 'Reorder Adv.'),
         count: replCatCount,
         badgeClass: 'chip-order',
       },
       {
         key: 'data-quality',
-        label: '数据异常',
-        shortLabel: '数据异常',
+        label: t('数据异常', 'Data Issue'),
+        shortLabel: t('数据异常', 'Data Issue'),
         count: qualityCatCount,
         badgeClass: 'chip-below',
       },
     ];
-  }, [riskRows]);
+  }, [riskRows, t]);
 
   const batchMatcher = useMemo(
     () => createBatchMatcher(deferredBatchTokens, batchMode),
@@ -994,6 +1005,7 @@ export default function RankingsPage({
     selectedPositions,
     handleKeywordChange,
     navigate,
+    locale,
   ]);
 
   useEffect(() => {
@@ -1070,25 +1082,34 @@ export default function RankingsPage({
 
   const currentTabCount =
     activeTab === 'risk' ? filteredRiskRows.length : filteredTiedRows.length;
+  const scopeDisplayLabel = tc(scopeFields.label);
 
   return (
     <OperationalPage className="rankings-page">
       <OperationalPageHeader
-        eyebrow={`SKU_RANKINGS · ${scopeFields.label}`}
-        title={`SKU 风险与滞销排行（${scopeFields.label}）`}
+        eyebrow={`SKU_RANKINGS · ${scopeDisplayLabel}`}
+        title={tf('SKU 风险与滞销排行（{scope}）', 'SKU Risk & Slow-Mover Rankings ({scope})', {
+          scope: scopeDisplayLabel,
+        })}
         description={
           countryScope === 'vietnam'
-            ? '越南站点暂不参与四国补货测算，当前仅展示滞销库存积压盘点。'
-            : '按四国补货预警等级（当前缺货 / SKU断货 / 紧急补货 / 紧急发货 / 补货预警 / 发货预警 / 到仓前断）与建议下单量动态排序；可进入补货下单流程人工确认。'
+            ? t(
+                '越南站点暂不参与四国补货测算，当前仅展示滞销库存积压盘点。',
+                'Vietnam is excluded from 4-site replenishment calculations; showing tied-capital slow movers only.',
+              )
+            : t(
+                '按四国补货预警等级（当前缺货 / SKU断货 / 紧急补货 / 紧急发货 / 补货预警 / 发货预警 / 到仓前断）与建议下单量动态排序；可进入补货下单流程人工确认。',
+                'Dynamically ranked by 4-site alert tier (Current Stockout / SKU Stockout / Urgent Reorder / Urgent Dispatch / Reorder Alert / Dispatch Alert / Pre-Arrival Out) and suggested order qty; confirm orders in Replenishment Workflow.',
+              )
         }
         aside={
           <div className="rankings-header-actions">
             {activeBatchCount > 0 && (
               <span
                 className="rankings-workflow-batch-badge font-mono"
-                title="当前进行中的补货下单批次数量"
+                title={t('当前进行中的补货下单批次数量', 'Active replenishment workflow batches')}
               >
-                {activeBatchCount} 批次进行中
+                {tf('{count} 批次进行中', '{count} Active Batches', { count: activeBatchCount })}
               </span>
             )}
             <Button
@@ -1097,14 +1118,14 @@ export default function RankingsPage({
               onClick={() => navigate(REPLENISHMENT_WORKFLOW_ROUTE)}
             >
               <ClipboardCheck size={14} aria-hidden="true" />
-              <span>补货下单流程</span>
+              <span>{t('补货下单流程', 'Replenishment Workflow')}</span>
             </Button>
           </div>
         }
       />
 
       <RankingsKpiStrip
-        scopeLabel={scopeFields.label}
+        scopeLabel={scopeDisplayLabel}
         activeTab={activeTab}
         riskCount={kpiStats.riskCount}
         orderableRiskCount={kpiStats.orderableRiskCount}
@@ -1143,7 +1164,7 @@ export default function RankingsPage({
           onAlertFilterChange={setAlertFilter}
           sortKey={activeSortKey}
           sortOrder={activeSortOrder}
-          sortOptions={activeTab === 'risk' ? RISK_SORT_OPTIONS : TIED_SORT_OPTIONS}
+          sortOptions={activeTab === 'risk' ? riskSortOptions : tiedSortOptions}
           onSortKeyChange={handleSortKeyChange}
           onSortOrderChange={handleSortOrderChange}
           activeFilterCount={activeFilterCount}
@@ -1154,8 +1175,14 @@ export default function RankingsPage({
           <OperationalPanel className="rankings-table-panel">
             <div className="rankings-panel__note">
               {countryScope === 'vietnam'
-                ? '越南站点暂不参与四国补货测算；请切换至汇总或泰/菲/印/马查看断货预警与紧急补单。'
-                : '断货预警 & 紧急补单：统一消费四国补货建议下单量、首次断货日与包状态定性；点击图片可悬停/放大预览，点击「详情」查看全链决策。'}
+                ? t(
+                    '越南站点暂不参与四国补货测算；请切换至汇总或泰/菲/印/马查看断货预警与紧急补单。',
+                    'Vietnam is excluded from 4-site calculations; switch to All Sites or TH/PH/ID/MY for stockout risks & urgent orders.',
+                  )
+                : t(
+                    '断货预警 & 紧急补单：统一消费四国补货建议下单量、首次断货日与包状态定性；点击图片可悬停/放大预览，点击「详情」查看全链决策。',
+                    'Stockout Risk & Urgent Reorder: uses 4-site suggested order qty, first stockout date & status; hover/click image to zoom, click Details for full-chain view.',
+                  )}
             </div>
             <RankingsVirtualTable
               mode="risk"
@@ -1174,7 +1201,10 @@ export default function RankingsPage({
         <Tabs.Content value="tied" className="rankings-tab-content">
           <OperationalPanel className="rankings-table-panel">
             <div className="rankings-panel__note">
-              沉淀资金滞销 SKU：仅统计鞋类，且 30 日销量 &lt; 5 件并存在可用库存，按积压采购资金由高到低排列。
+              {t(
+                '沉淀资金滞销 SKU：仅统计鞋类，且 30 日销量 < 5 件并存在可用库存，按积压采购资金由高到低排列。',
+                'Capital-Tied Slow SKUs: footwear only, 30D sales < 5 prs with available stock, sorted by tied capital descending.',
+              )}
             </div>
             <RankingsVirtualTable
               mode="tied"
@@ -1197,8 +1227,11 @@ export default function RankingsPage({
           fallbackSnapshotDate={summary?.snapshotDate}
         />
         <div className="rankings-footer-meta font-mono">
-          <span>当前视图 SKU：{num(currentTabCount)} 个</span>
-          <span>计算校验：{summary ? '通过' : '就绪'}</span>
+          <span>{tf('当前视图 SKU：{count} 个', 'Visible SKUs: {count}', { count: nf(currentTabCount) })}</span>
+          <span>
+            {t('计算校验：', 'Validation: ')}
+            {summary ? t('通过', 'Pass') : t('就绪', 'Ready')}
+          </span>
         </div>
       </footer>
 
@@ -1212,7 +1245,9 @@ export default function RankingsPage({
             className="rankings-dock-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label={`${textVal(dockItem, 'skuCode') || 'SKU'} 决策详情`}
+            aria-label={tf('{sku} 决策详情', '{sku} Decision Details', {
+              sku: textVal(dockItem, 'skuCode') || 'SKU',
+            })}
             onClick={(event) => event.stopPropagation()}
           >
             <Suspense

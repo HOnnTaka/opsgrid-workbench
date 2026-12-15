@@ -1,4 +1,5 @@
 import type { DecisionCountryName } from '@shared/daily-inventory-v2';
+import { tStatic, tdStatic, type AppLocale } from '@/i18n';
 import {
   POSITION_TIERS,
   type ColorStatus,
@@ -15,6 +16,38 @@ export const EDITABLE_POSITION_TIERS: readonly PositionTier[] = POSITION_TIERS.f
   (t) => t !== '未找到',
 );
 
+export function getPositionTierDesc(tier: PositionTier, locale?: AppLocale): string {
+  switch (tier) {
+    case 'T0':
+      return tStatic('月销百万级核心爆款，保不断货，安全库存建议45–60天', 'Top-tier hero style; prevent stockouts, 45-60d safety stock recommended.', locale);
+    case 'T1':
+      return tStatic('业绩关键款与潜力增长款，安全库存建议30–45天', 'Key revenue & growth style; 30-45d safety stock recommended.', locale);
+    case 'T2':
+      return tStatic('腰部日常平销款，只需日常关注，安全库存15–30天', 'Core steady style; routine monitoring, 15-30d safety stock.', locale);
+    case '新品':
+      return tStatic('14天观察、28天确认测款期，跑通后升级T1/T0', '14d watch / 28d confirm test window; promote to T1/T0 once proven.', locale);
+    case '礼品':
+      return tStatic('赠品配件独立维持安全库存 (保持不低于500~800份)', 'Gift/accessory maintains independent safety stock (>=500-800 pcs).', locale);
+    case '淘汰':
+      return tStatic('低动销/清仓款，不可继续发货，强制触发返单清零并在配比中置0', 'Low-velocity/clearance style; stop shipping and force reorder & ratio to 0.', locale);
+    case '未找到':
+    default:
+      return tStatic('该站点暂未配置款式定位 (可直接在右侧下拉选择并保存)', 'No style tier set for this site (select from menu to save).', locale);
+  }
+}
+
+export function getColorStatusDesc(status: ColorStatus, locale?: AppLocale): string {
+  switch (status) {
+    case '保留':
+      return tStatic('保留参与返单补货与配平', 'Retain for replenishment & balancing', locale);
+    case '淘汰':
+      return tStatic('淘汰清仓，返单建议强制清0', 'Obsolete clearance; force reorder qty to 0', locale);
+    case '无':
+    default:
+      return tStatic('该站点未引入此颜色或SKU', 'Color/SKU not introduced on this site', locale);
+  }
+}
+
 export function resolveColorStatusBadgeStyle(status?: string | null): {
   label: string;
   toneClass: string;
@@ -22,16 +55,16 @@ export function resolveColorStatusBadgeStyle(status?: string | null): {
 } {
   const trimmed = String(status || '').trim();
   if (trimmed === '淘汰') {
-    return { label: '淘汰', toneClass: 'aw-status-elim', normalized: '淘汰' };
+    return { label: tdStatic('淘汰'), toneClass: 'aw-status-elim', normalized: '淘汰' };
   }
   if (trimmed === '保留') {
-    return { label: '保留', toneClass: 'aw-status-keep', normalized: '保留' };
+    return { label: tdStatic('保留'), toneClass: 'aw-status-keep', normalized: '保留' };
   }
   if (trimmed === '无') {
-    return { label: '无', toneClass: 'aw-status-none', normalized: '无' };
+    return { label: tdStatic('无'), toneClass: 'aw-status-none', normalized: '无' };
   }
   return {
-    label: trimmed && trimmed !== '-' && trimmed !== '未标注' && trimmed !== '未找到' ? trimmed : '-',
+    label: trimmed && trimmed !== '-' && trimmed !== '未标注' && trimmed !== '未找到' ? tdStatic(trimmed) : '-',
     toneClass: 'aw-status-none',
     normalized: '无',
   };
@@ -80,7 +113,7 @@ export function formatAllocationRatioDisplay(
   readOnly: boolean,
 ): string {
   if (isUnconfirmed && !hasDraft) {
-    return readOnly ? '-' : '未确认';
+    return readOnly ? '-' : tStatic('未确认', 'Unconfirmed');
   }
   return `${(ratio * 100).toFixed(2)}%`;
 }
@@ -110,18 +143,20 @@ export function formatCompactRefDev(
 function parseRatioMatrix(clipboardText: string, sourceColumns?: string): (number | null)[][] {
   if (sourceColumns) {
     return workbookClipboardRows(clipboardText).map((row) => {
-      if (row.length !== sourceColumns.length) throw new Error('剪贴板列信息无效，请重新复制选区');
+      if (row.length !== sourceColumns.length) {
+        throw new Error(tStatic('剪贴板列信息无效，请重新复制选区', 'Invalid clipboard column layout. Please copy the selection again.'));
+      }
       return row.map((cell, index) => {
         if (sourceColumns[index] !== '1' || !cell.trim()) return null;
         const ratio = parseColorRatioInput(cell);
-        if (ratio === null) throw new Error('比例必须在 0% 到 100% 之间');
+        if (ratio === null) throw new Error(tStatic('比例必须在 0% 到 100% 之间', 'Ratios must be between 0% and 100%'));
         return ratio;
       });
     });
   }
   const trimmed = clipboardText.trim();
   if (!trimmed) {
-    throw new Error('剪贴板没有比例数据');
+    throw new Error(tStatic('剪贴板没有比例数据', 'Clipboard contains no ratio data'));
   }
   const lines = clipboardText.replace(/\r\n?/g, '\n').split('\n');
   while (lines.length > 1 && lines[lines.length - 1] === '') {
@@ -135,7 +170,7 @@ function parseRatioMatrix(clipboardText: string, sourceColumns?: string): (numbe
     line.split('\t').map((cell) => {
       const parsed = parseColorRatioInput(cell);
       if (parsed === null) {
-        throw new Error('请复制纯比例数值（0% - 100%），不要包含表头或非数字列');
+        throw new Error(tStatic('请复制纯比例数值（0% - 100%），不要包含表头或非数字列', 'Copy numeric ratio values (0% - 100%) only, without headers or non-numeric columns'));
       }
       return parsed;
     }),
@@ -165,7 +200,7 @@ export function planAllocationGridPaste(
       });
     });
     if (planned.length === 0) {
-      throw new Error('目标选区不包含可编辑的颜色比例单元格');
+      throw new Error(tStatic('目标选区不包含可编辑的颜色比例单元格', 'Target selection contains no editable color ratio cells'));
     }
     return planned;
   }
@@ -208,7 +243,7 @@ export function planAllocationGridPaste(
   }
 
   if (planned.length === 0) {
-    throw new Error('目标选区不包含可编辑的颜色比例单元格');
+    throw new Error(tStatic('目标选区不包含可编辑的颜色比例单元格', 'Target selection contains no editable color ratio cells'));
   }
   return planned;
 }

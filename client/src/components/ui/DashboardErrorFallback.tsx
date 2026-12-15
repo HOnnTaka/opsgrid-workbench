@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from 'react-router-dom';
+import { useLocale } from '@/i18n';
 
 export interface DashboardErrorFallbackProps {
   error?: Error | unknown;
@@ -24,20 +25,29 @@ export interface DashboardErrorFallbackProps {
 export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
   error,
   resetErrorBoundary,
-  title = "页面渲染遇到异常",
-  subtitle = "看板系统在执行界面渲染或数据运算时遇到未捕获错误。你可以点击下方按钮重试或刷新页面。",
+  title,
+  subtitle,
   isRoot = false,
 }) => {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const resolvedTitle = title ?? t("页面渲染遇到异常", "Page Render Error");
+  const resolvedSubtitle =
+    subtitle ??
+    t(
+      "看板系统在执行界面渲染或数据运算时遇到未捕获错误。你可以点击下方按钮重试或刷新页面。",
+      "The dashboard encountered an unexpected rendering or calculation error. Please retry or reload.",
+    );
 
   const errorMessage =
     error instanceof Error
       ? error.message || String(error)
       : typeof error === "string"
         ? error
-        : "未知运行时异常";
+        : t("未知运行时异常", "Unknown runtime exception");
 
   const errorStack = error instanceof Error ? error.stack : undefined;
 
@@ -47,13 +57,13 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
       .writeText(fullLog)
       .then(() => {
         setCopied(true);
-        toast.success("错误日志已复制到剪贴板");
+        toast.success(t("错误日志已复制到剪贴板", "Error log copied to clipboard"));
         setTimeout(() => setCopied(false), 2000);
       })
       .catch(() => {
-        toast.error("复制失败，请手动选取复制");
+        toast.error(t("复制失败，请手动选取复制", "Copy failed, please copy manually"));
       });
-  }, [errorMessage, errorStack]);
+  }, [errorMessage, errorStack, t]);
 
   const handleReload = useCallback(() => {
     window.location.reload();
@@ -84,10 +94,10 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              {title}
+              {resolvedTitle}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
-              {subtitle}
+              {resolvedSubtitle}
             </p>
           </div>
         </div>
@@ -109,7 +119,7 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
               className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold flex items-center gap-2 shadow-sm active:scale-[0.98] transition-all cursor-pointer"
             >
               <RotateCcw size={15} />
-              <span>重试当前操作</span>
+              <span>{t("重试当前操作", "Retry")}</span>
             </button>
           )}
 
@@ -119,7 +129,7 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
             className="px-4 py-2.5 rounded-xl border border-border hover:bg-secondary/70 bg-secondary/30 text-foreground text-sm font-medium flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
           >
             <RefreshCw size={14} />
-            <span>刷新页面</span>
+            <span>{t("刷新页面", "Reload Page")}</span>
           </button>
 
           <button
@@ -128,7 +138,7 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
             className="px-4 py-2.5 rounded-xl border border-border hover:bg-secondary/70 bg-secondary/30 text-foreground text-sm font-medium flex items-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
           >
             <Home size={14} />
-            <span>返回库销看板</span>
+            <span>{t("返回库销看板", "Back to Inventory HUD")}</span>
           </button>
         </div>
 
@@ -140,7 +150,11 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
               onClick={() => setShowDetails(!showDetails)}
               className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <span>{showDetails ? "收起技术调用栈" : "查看技术调用栈 (Stack Trace)"}</span>
+              <span>
+                {showDetails
+                  ? t("收起技术调用栈", "Hide Stack Trace")
+                  : t("查看技术调用栈 (Stack Trace)", "Show Stack Trace")}
+              </span>
               {showDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
 
@@ -149,10 +163,10 @@ export const DashboardErrorFallback: React.FC<DashboardErrorFallbackProps> = ({
                 type="button"
                 onClick={handleCopy}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors cursor-pointer"
-                title="复制错误信息与堆栈"
+                title={t("复制错误信息与堆栈", "Copy error message & stack")}
               >
                 {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-                <span>{copied ? "已复制" : "复制堆栈"}</span>
+                <span>{copied ? t("已复制", "Copied") : t("复制堆栈", "Copy Stack")}</span>
               </button>
             )}
           </div>

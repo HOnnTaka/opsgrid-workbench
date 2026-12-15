@@ -370,7 +370,7 @@ html[data-glass-mode="on"] .aw-popover-menu button.is-selected {
   background-color: var(--card);
   box-shadow: 2px 0 6px -2px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
-@media (max-width: 1023px) {
+@media (max-width: 860px) {
   .allocation-workbook-grid {
     flex: 0 0 auto;
     height: clamp(460px, 72dvh, 780px);

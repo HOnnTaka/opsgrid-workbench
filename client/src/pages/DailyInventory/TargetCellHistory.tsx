@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, History, RefreshCw, X } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
+import { useLocale } from '@/i18n';
 import type { QueryInventoryAuditLogsOutput } from '@shared/api.interface';
 import type { WorkbookCell } from './TargetWorkbookGrid';
 import {
@@ -11,11 +12,20 @@ import { UniversalLink } from '@/platform-kit/components/UniversalLink';
 import { parseActorIdentity } from '@client/src/lib/user-id';
 import { ApprovalUserAvatar, ApprovalUserName } from './ApprovalUserAvatar';
 
-const dates = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai' });
 const sourceSheetUrl = 'https://example.invalid/opsgrid/sources/targets';
 type HistoryResult = { key: string; data?: QueryInventoryAuditLogsOutput; failed?: boolean };
 
 export function TargetCellHistory({ cell, targetId, onClose }: { cell: WorkbookCell; targetId: string; onClose: () => void }) {
+  const { locale, t, tf, td, tc } = useLocale();
+  const dates = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Shanghai',
+      }),
+    [locale],
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedOutside = useRef(false);
   const [cursor, setCursor] = useState({ targetId, page: 0 });
@@ -65,51 +75,51 @@ export function TargetCellHistory({ cell, targetId, onClose }: { cell: WorkbookC
       <header className="target-cell-history-header">
         <div className="target-cell-history-heading">
           <History aria-hidden="true" />
-          <h2 id="target-cell-history-title">单元格修改历史</h2>
+          <h2 id="target-cell-history-title">{t('单元格修改历史', 'Cell Edit History')}</h2>
         </div>
-        <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="关闭" title="关闭">
+        <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={t('关闭', 'Close')} title={t('关闭', 'Close')}>
           <X aria-hidden="true" />
         </Button>
       </header>
-      <section className="target-cell-history-context" aria-label="目标格">
+      <section className="target-cell-history-context" aria-label={t('目标格', 'Target cell')}>
         <strong>{row.spu}</strong>
-        <span>{row.country}</span>
-        <span>{month} 月目标</span>
+        <span>{tc(row.country)}</span>
+        <span>{tf('{month} 月目标', '{month} Target', { month })}</span>
       </section>
       <p id="target-cell-history-description" className="target-cell-history-description">
-        显示在看板内保存的修改，按时间从新到旧排列。
+        {t('显示在看板内保存的修改，按时间从新到旧排列。', 'Shows workbench-saved edits, newest first.')}
       </p>
-      <div className="target-cell-history-body" role="region" aria-label="修改记录" tabIndex={0} aria-busy={!data && !failed}>
+      <div className="target-cell-history-body" role="region" aria-label={t('修改记录', 'Edit history')} tabIndex={0} aria-busy={!data && !failed}>
         {failed ? (
           <div className="target-cell-history-state" role="alert">
             <RefreshCw aria-hidden="true" />
-            <strong>历史加载失败</strong>
-            <p>请重试获取此目标格的维护记录。</p>
+            <strong>{t('历史加载失败', 'Failed to load history')}</strong>
+            <p>{t('请重试获取此目标格的维护记录。', 'Please retry loading maintenance records for this target cell.')}</p>
             <Button type="button" variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-              <RefreshCw aria-hidden="true" />重新加载
+              <RefreshCw aria-hidden="true" />{t('重新加载', 'Reload')}
             </Button>
           </div>
         ) : !data ? (
           <div className="target-cell-history-loading" role="status">
-            <span>正在加载修改历史…</span>
+            <span>{t('正在加载修改历史…', 'Loading edit history…')}</span>
             {[0, 1, 2].map((n) => <div key={n} className="target-cell-history-skeleton" aria-hidden="true" />)}
           </div>
         ) : !data.items.length ? (
           <div className="target-cell-history-state">
             <History aria-hidden="true" />
-            <strong>暂无看板维护记录</strong>
-            <p>此目标格尚未在看板中保存修改。云表中的原有修改可在源表查看。</p>
+            <strong>{t('暂无看板维护记录', 'No workbench edit records')}</strong>
+            <p>{t('此目标格尚未在看板中保存修改。云表中的原有修改可在源表查看。', 'No edits saved in the workbench for this cell yet. Prior cloud sheet edits can be viewed in the source sheet.')}</p>
           </div>
         ) : (
           <>
-            <div className="target-cell-history-count">共 {data.total} 条记录</div>
+            <div className="target-cell-history-count">{tf('共 {count} 条记录', '{count} records', { count: data.total })}</div>
             <ol className="target-cell-history-list">
               {data.items.map((item) => {
-                const actor = parseActorIdentity(item.actorId, '未记录操作者');
+                const actor = parseActorIdentity(item.actorId, t('未记录操作者', 'Unknown operator'));
                 return (
                   <li key={item.id}>
                     <div className="target-cell-history-record">
-                      <span className="target-cell-history-actor" title={item.actorId || '未记录操作者'}>
+                      <span className="target-cell-history-actor" title={item.actorId || t('未记录操作者', 'Unknown operator')}>
                         <ApprovalUserAvatar
                           userId={actor.userId}
                           userName={actor.userName}
@@ -121,15 +131,15 @@ export function TargetCellHistory({ cell, targetId, onClose }: { cell: WorkbookC
                           userName={actor.userName}
                           fallback={actor.displayName}
                         />
-                        {actor.tag && <span className="target-cell-history-actor-tag">{actor.tag}</span>}
+                        {actor.tag && <span className="target-cell-history-actor-tag">{td(actor.tag)}</span>}
                       </span>
                       <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
                     </div>
                     <span className="target-cell-history-action">{targetHistoryAction(item.details)}</span>
-                    <div className="target-cell-history-values" aria-label="目标变化">
-                      <div><span>修改前</span><strong>{targetHistoryValue(item.details?.oldSales)}</strong></div>
+                    <div className="target-cell-history-values" aria-label={t('目标变化', 'Target change')}>
+                      <div><span>{t('修改前', 'Before')}</span><strong>{targetHistoryValue(item.details?.oldSales)}</strong></div>
                       <ArrowRight aria-hidden="true" />
-                      <div><span>修改后</span><strong>{targetHistoryValue(item.details?.newSales)}</strong></div>
+                      <div><span>{t('修改后', 'After')}</span><strong>{targetHistoryValue(item.details?.newSales)}</strong></div>
                     </div>
                   </li>
                 );
@@ -140,18 +150,18 @@ export function TargetCellHistory({ cell, targetId, onClose }: { cell: WorkbookC
       </div>
       <footer className="target-cell-history-footer">
         {data && data.total > TARGET_HISTORY_PAGE_SIZE && (
-          <nav aria-label="历史分页">
+          <nav aria-label={t('历史分页', 'History pagination')}>
             <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => setCursor({ targetId, page: page - 1 })}>
-              <ChevronLeft aria-hidden="true" />上一页
+              <ChevronLeft aria-hidden="true" />{t('上一页', 'Prev')}
             </Button>
             <span>{page + 1} / {pageCount}</span>
             <Button type="button" variant="outline" size="sm" disabled={page + 1 >= pageCount} onClick={() => setCursor({ targetId, page: page + 1 })}>
-              下一页<ChevronRight aria-hidden="true" />
+              {t('下一页', 'Next')}<ChevronRight aria-hidden="true" />
             </Button>
           </nav>
         )}
         <UniversalLink to={sourceSheetUrl} target="_blank" rel="noopener noreferrer">
-          打开云端源表<ExternalLink aria-hidden="true" />
+          {t('打开云端源表', 'Open Cloud Source')}<ExternalLink aria-hidden="true" />
         </UniversalLink>
       </footer>
     </dialog>

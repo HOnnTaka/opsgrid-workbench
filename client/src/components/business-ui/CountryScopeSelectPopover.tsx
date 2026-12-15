@@ -2,6 +2,7 @@ import React, { memo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { CountryScope } from "@/pages/DailyInventory/types";
+import { useLocale } from "@/i18n";
 
 export interface CountryScopeOption {
   key: CountryScope;
@@ -27,6 +28,7 @@ export interface CountryScopeSelectPopoverProps {
 
 export const CountryScopeSelectPopover = memo<CountryScopeSelectPopoverProps>(
   function CountryScopeSelectPopover({ value, onChange, className = "" }) {
+    const { t, tc } = useLocale();
     const [open, setOpen] = useState(false);
     const current =
       COUNTRY_SCOPE_OPTIONS.find((opt) => opt.key === value) ||
@@ -38,10 +40,10 @@ export const CountryScopeSelectPopover = memo<CountryScopeSelectPopoverProps>(
           <button
             type="button"
             className={`top-country-select-wrapper font-mono ${open ? "is-active" : ""} ${className}`}
-            aria-label="切换国家数据范围"
+            aria-label={t("切换国家数据范围", "Switch country scope")}
           >
-            <span className="select-label">范围:</span>
-            <span className="select-current-value">{current.label}</span>
+            <span className="select-label">{t("范围:", "Scope:")}</span>
+            <span className="select-current-value">{tc(current.label)}</span>
             <ChevronDown
               size={12}
               className={`select-icon transition-transform duration-200 ${open ? "rotate-180" : ""}`}
@@ -54,7 +56,7 @@ export const CountryScopeSelectPopover = memo<CountryScopeSelectPopoverProps>(
           className="country-scope-popover-content spu-filter-popover-content font-mono"
         >
           <div className="country-scope-popover-header">
-            <span className="popover-title">切换业务站点范围</span>
+            <span className="popover-title">{t("切换业务站点范围", "Switch Business Site Scope")}</span>
           </div>
           <div className="country-scope-option-list">
             {COUNTRY_SCOPE_OPTIONS.map((opt) => {
@@ -70,8 +72,10 @@ export const CountryScopeSelectPopover = memo<CountryScopeSelectPopoverProps>(
                   }}
                 >
                   <div className="country-item-left">
-                    <span className="country-item-label">{opt.label}</span>
-                    <span className="country-item-desc">{opt.desc}</span>
+                    <span className="country-item-label">{tc(opt.label)}</span>
+                    <span className="country-item-desc">
+                      {opt.key === "summary" ? t("全站点汇总", "All 5 Sites") : opt.desc}
+                    </span>
                   </div>
                   {isSelected && (
                     <span className="country-item-check" aria-hidden="true">

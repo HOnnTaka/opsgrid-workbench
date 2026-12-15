@@ -1,4 +1,5 @@
 import { Search, AlertTriangle, ShieldCheck, X } from 'lucide-react';
+import { useLocale } from '@/i18n';
 import type { InventoryApprovalRequest } from '@shared/api.interface';
 import { INVENTORY_CONFIG_CHANGE_DOMAIN_LABELS } from '@shared/api.interface';
 import { ApprovalUserAvatar } from './ApprovalUserAvatar';
@@ -27,6 +28,7 @@ export default function ApprovalMasterList({
   searchKeyword,
   onSearchKeywordChange,
 }: ApprovalMasterListProps) {
+  const { locale, t, tf, td } = useLocale();
   const filteredRequests = filterApprovalRequests(
     requests,
     statusFilter,
@@ -50,28 +52,28 @@ export default function ApprovalMasterList({
             className={`approval-status-tab ${statusFilter === 'all' ? 'is-active' : ''}`}
             onClick={() => onStatusFilterChange('all')}
           >
-            全部 <em>{counts.total}</em>
+            {t('全部', 'All')} <em>{counts.total}</em>
           </button>
           <button
             type="button"
             className={`approval-status-tab ${statusFilter === 'pending' ? 'is-active' : ''}`}
             onClick={() => onStatusFilterChange('pending')}
           >
-            待审批 <em>{counts.pending}</em>
+            {t('待审批', 'Pending')} <em>{counts.pending}</em>
           </button>
           <button
             type="button"
             className={`approval-status-tab ${statusFilter === 'approved' ? 'is-active' : ''}`}
             onClick={() => onStatusFilterChange('approved')}
           >
-            已通过 <em>{counts.approved}</em>
+            {t('已通过', 'Approved')} <em>{counts.approved}</em>
           </button>
           <button
             type="button"
             className={`approval-status-tab ${statusFilter === 'rejected' ? 'is-active' : ''}`}
             onClick={() => onStatusFilterChange('rejected')}
           >
-            已驳回 <em>{counts.rejected}</em>
+            {t('已驳回', 'Rejected')} <em>{counts.rejected}</em>
           </button>
         </div>
 
@@ -81,7 +83,7 @@ export default function ApprovalMasterList({
             className="approval-search-input"
             value={searchKeyword}
             onChange={(e) => onSearchKeywordChange(e.target.value)}
-            placeholder="搜索标题、申请人、单号…"
+            placeholder={t('搜索标题、申请人、单号…', 'Search title, requester, or request ID…')}
           />
           {searchKeyword && (
             <button
@@ -92,8 +94,8 @@ export default function ApprovalMasterList({
                 e.stopPropagation();
               }}
               onClick={() => onSearchKeywordChange('')}
-              aria-label="清空搜索"
-              title="清空搜索"
+              aria-label={t('清空搜索', 'Clear search')}
+              title={t('清空搜索', 'Clear search')}
             >
               <X size={12} />
             </button>
@@ -107,7 +109,7 @@ export default function ApprovalMasterList({
           filteredRequests.map((item) => {
             const isSelected = selectedRequestId === item.id;
             const domain = String(item.formData?.domain || '');
-            const domainLabel =
+            const rawDomainLabel =
               (INVENTORY_CONFIG_CHANGE_DOMAIN_LABELS as Record<string, string>)[domain] ||
               (item.title.includes('定位')
                 ? '定位维护'
@@ -116,12 +118,14 @@ export default function ApprovalMasterList({
                   : item.title.includes('比例')
                     ? '比例维护'
                     : '补货审批');
+            const domainLabel = td(rawDomainLabel);
+            const translatedTitle = item.title ? td(item.title) : '';
             const cardTitle =
-              item.title && item.title.trim().length > 1
-                ? item.title
+              translatedTitle && translatedTitle.trim().length > 1
+                ? translatedTitle
                 : item.title && /^\d+$/.test(item.title.trim())
                   ? `${domainLabel} #${item.title.trim()}`
-                  : item.title || `${domainLabel}申请`;
+                  : translatedTitle || tf('{domain}申请', '{domain} Request', { domain: domainLabel });
 
             return (
               <article
@@ -133,10 +137,10 @@ export default function ApprovalMasterList({
                 <div className="approval-card-top">
                   <span className="approval-domain-pill">{domainLabel}</span>
                   <span className={`approval-status-tag ${item.status}`}>
-                    {getApprovalStatusText(item.status)}
+                    {getApprovalStatusText(item.status, locale)}
                   </span>
                 </div>
-                <strong className="approval-card-title" title={item.title}>{cardTitle}</strong>
+                <strong className="approval-card-title" title={translatedTitle || item.title}>{cardTitle}</strong>
                 <div className="approval-card-meta">
                   <div className="approval-meta-requester">
                     <ApprovalUserAvatar
@@ -147,13 +151,13 @@ export default function ApprovalMasterList({
                     <span>{item.requesterName || item.requester}</span>
                   </div>
                   <span className="approval-meta-time">
-                    {formatApprovalDateTime(item.submittedAt)}
+                    {formatApprovalDateTime(item.submittedAt, locale)}
                   </span>
                 </div>
                 {item.notificationError && (
-                  <div className="approval-card-alert-line" title={item.notificationError}>
+                  <div className="approval-card-alert-line" title={td(item.notificationError)}>
                     <AlertTriangle size={12} />
-                    <span>通知发送失败</span>
+                    <span>{t('通知发送失败', 'Notification failed')}</span>
                   </div>
                 )}
               </article>
@@ -162,8 +166,8 @@ export default function ApprovalMasterList({
         ) : (
           <div className="approval-list-empty">
             <ShieldCheck size={28} />
-            <strong>无匹配审批单</strong>
-            <p>未找到符合当前筛选条件的审批记录。</p>
+            <strong>{t('无匹配审批单', 'No matching requests')}</strong>
+            <p>{t('未找到符合当前筛选条件的审批记录。', 'No approval records match the current filters.')}</p>
           </div>
         )}
       </div>

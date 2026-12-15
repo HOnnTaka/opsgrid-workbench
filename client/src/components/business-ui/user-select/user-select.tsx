@@ -10,6 +10,7 @@ import {
 } from '@client/src/components/business-ui/api/users/service';
 import { BaseCombobox } from '@client/src/components/business-ui/entity-combobox/base-combobox';
 import { useEntityComboboxContext } from '@client/src/components/business-ui/entity-combobox/context';
+import { useLocale } from '@/i18n';
 import type {
   UserSelectItemValue,
   UserSelectProps,
@@ -112,8 +113,8 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
     name,
     className,
     classNames,
-    placeholder = '请选择',
-    emptyText = '没有匹配结果，换个关键词试试吧',
+    placeholder,
+    emptyText,
     tagClosable,
     maxTagCount,
     onSelect,
@@ -124,6 +125,10 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
     slotProps,
     getOptionDisabled,
   } = props;
+
+  const { t } = useLocale();
+  const resolvedPlaceholder = placeholder ?? t('请选择', 'Select...');
+  const resolvedEmptyText = emptyText ?? t('没有匹配结果，换个关键词试试吧', 'No matching results found');
 
   // 使用 useUserValue 处理不同类型的 value（包括 defaultValue）
   const { internalValue, isLoading, toExternalValue } = useUserValue(
@@ -284,7 +289,7 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
             setOpen(false);
           }
         } catch {
-          toast.error('外部用户添加失败');
+          toast.error(t('外部用户添加失败', 'Failed to add external user'));
         } finally {
           setConvertingSet((prev) => {
             const next = new Set(prev);
@@ -298,7 +303,7 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
         }
       })();
     },
-    [onSelect, onChange, multiple, toExternalValue, convertingSet],
+    [onSelect, onChange, multiple, toExternalValue, convertingSet, t],
   );
 
   const renderTagWithLoading = useCallback(
@@ -330,7 +335,7 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
       onOpenChange={handleOpenChange}
       defaultValue={internalDefaultValue}
       disabled={disabled}
-      emptyText={emptyText}
+      emptyText={resolvedEmptyText}
       fetchFn={fetchFn}
       getItemLabel={(userValue) => userValue.name}
       getItemValue={(userValue) => userValue}
@@ -344,7 +349,7 @@ export const UserSelect: React.FC<UserSelectProps> = (props) => {
       onDeselect={onDeselect}
       onFocus={onFocus}
       onSelect={handleSelect}
-      placeholder={placeholder}
+      placeholder={resolvedPlaceholder}
       renderItem={(userValue, isSelected, itemClassName, itemDisabled) => (
         <UserItemWrapper
           key={userValue.id}

@@ -12,6 +12,7 @@ import type {
 } from '@client/src/components/business-ui/user-select/types';
 import { UserPill } from '@client/src/components/business-ui/user-select/user-pill';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { useLocale } from '@/i18n';
 
 export const UserSelectTag = ({
   userValue,
@@ -39,6 +40,7 @@ export const UserSelectTag = ({
   accountType?: AccountType;
 }) => {
   const user = userValue.raw;
+  const { tf } = useLocale();
 
   const handleClose = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -52,7 +54,7 @@ export const UserSelectTag = ({
       onClick={handleClose}
     >
       <X className={tagCloseIconVariants({ size })} />
-      <span className="sr-only">移除 {userValue.name}</span>
+      <span className="sr-only">{tf('移除 {name}', 'Remove {name}', { name: userValue.name })}</span>
     </button>
   ) : null;
 

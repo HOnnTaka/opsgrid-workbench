@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
+import { useLocale } from '@/i18n';
 
 export function NotFoundRender() {
+  const { t } = useLocale();
   return (
     <div
       style={{
@@ -25,9 +27,9 @@ export function NotFoundRender() {
       >
         404
       </div>
-      <div style={{ fontSize: '16px', fontWeight: 600 }}>页面未找到</div>
+      <div style={{ fontSize: '16px', fontWeight: 600 }}>{t('页面未找到', 'Page Not Found')}</div>
       <p style={{ fontSize: '13px', color: 'var(--muted-foreground, #64748b)', margin: 0 }}>
-        当前访问的路径不存在或已迁移，请返回工作台首页继续操作。
+        {t('当前访问的路径不存在或已迁移，请返回工作台首页继续操作。', 'The requested page does not exist or has been moved. Return to the workbench home.')}
       </p>
       <Link
         to="/"
@@ -42,7 +44,7 @@ export function NotFoundRender() {
           textDecoration: 'none',
         }}
       >
-        返回库存工作台
+        {t('返回库存工作台', 'Back to Inventory Workbench')}
       </Link>
     </div>
   );

@@ -45,6 +45,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { toast } from 'sonner';
+import { useLocale, tStatic } from '@/i18n';
 import {
   MaintenanceContextMenu,
   type MaintenanceContextMenuAction,
@@ -75,9 +76,7 @@ import {
   SCOPE_TO_COUNTRY_PROP,
   SCOPE_TO_COUNTRY_NAME,
   POSITION_TIERS,
-  POSITION_TIER_CONFIGS,
   COLOR_STATUSES,
-  COLOR_STATUS_CONFIGS,
   type CountryName,
   type PositionCountryProp,
   type PositionTier,
@@ -131,6 +130,9 @@ import {
   isSpuGroupDiscontinued,
   computeStylePositionStatistics,
   matchesSpuPositionFilter,
+  getColorStatusLabel,
+  getPositionTierLabel,
+  getProductStatusLabel,
   type StyleImageIndex,
 } from './style-position-service';
 import { PositionBadge } from './SkuCountryComparisonDrawer';
@@ -187,16 +189,16 @@ export interface StyleColorPositionConfigPageProps {
 }
 
 
-const POSITION_FILTER_OPTIONS = [
-  { key: 'all', label: '全部定位' },
-  { key: 'T0', label: 'T0 (大爆款)' },
-  { key: 'T1', label: 'T1 (关键款)' },
-  { key: 'T2', label: 'T2 (普通款)' },
-  { key: '新品', label: '新品' },
-  { key: '礼品', label: '礼品' },
-  { key: '淘汰', label: '淘汰' },
-  { key: '未找到', label: '未定位' },
-];
+const PROP_TO_COUNTRY_NAME: Record<
+  'thailand' | 'philippines' | 'indonesia' | 'malaysia' | 'vietnam',
+  string
+> = {
+  thailand: '泰国',
+  philippines: '菲律宾',
+  indonesia: '印度尼西亚',
+  malaysia: '马来西亚',
+  vietnam: '越南',
+};
 
 export type PositionSortKey =
   | 'sales'
@@ -204,14 +206,6 @@ export type PositionSortKey =
   | 'spu'
   | 'draft_first'
   | 'eliminated_first';
-
-const SORT_OPTIONS: SortOptionItem[] = [
-  { key: 'sales', label: '近30天动销', shortLabel: '30d动销' },
-  { key: 'firstOrderDate', label: '首次下单顺序', shortLabel: '首次下单' },
-  { key: 'spu', label: '款号代码字典序', shortLabel: '款号字典序' },
-  { key: 'draft_first', label: '待存草稿优先', shortLabel: '草稿优先' },
-  { key: 'eliminated_first', label: '淘汰款优先', shortLabel: '淘汰款优先' },
-];
 
 const POSITION_VIEW_MODE_STORAGE_KEY = 'daily_inventory_position_view_mode';
 
@@ -343,6 +337,7 @@ const SpuPositionCard = memo(
     onTrackImageHover,
     onClearImageHover,
   }: SpuPositionCardProps) => {
+    const { locale, isEn, t, tf, td, tc, nf } = useLocale();
     const selectedColorKeySet = useMemo(
       () => (selectedColorKeysSig ? new Set(selectedColorKeysSig.split('\0')) : EMPTY_STRING_SET),
       [selectedColorKeysSig],
@@ -381,7 +376,7 @@ const SpuPositionCard = memo(
               type="button"
               onClick={() => onToggleExpand(group.spu)}
               className="sp-spu-expand-btn"
-              title={isExpanded ? '收起颜色明细' : '展开颜色明细'}
+              title={isExpanded ? t('收起颜色明细', 'Collapse color details') : t('展开颜色明细', 'Expand color details')}
             >
               <ChevronRight
                 className={`w-4 h-4 transition-transform duration-150 ${
@@ -400,20 +395,20 @@ const SpuPositionCard = memo(
               className="cursor-pointer shrink-0"
               title={
                 isSpuSelected
-                  ? '取消全选本款颜色'
-                  : '全选本款所有颜色'
+                  ? t('取消全选本款颜色', 'Deselect all colors in style')
+                  : t('全选本款所有颜色', 'Select all colors in style')
               }
             />
 
             {/* SPU 款级商品状态快捷维护 */}
             <div className="flex items-center gap-1 bg-muted/40 px-1.5 py-0.5 rounded border border-border/50 shrink-0">
-              <span className="text-[10px] font-semibold text-muted-foreground">状态:</span>
+              <span className="text-[10px] font-semibold text-muted-foreground">{t('状态:', 'Status:')}</span>
               <ProductStatusSelector
                 value={group.productStatus}
                 originalValue={group.savedProductStatus}
                 isDraft={group.isProductStatusDraft}
                 onChange={(st) => onSpuProductStatusChange(group.spu, st)}
-                titlePrefix="款级商品状态"
+                titlePrefix={t('款级商品状态', 'Style Product Status')}
                 mini
               />
             </div>
@@ -466,14 +461,14 @@ const SpuPositionCard = memo(
                       group,
                     });
                   }}
-                  title="前往库销看板展开款色码分析（右键跳转其他维护页）"
+                  title={t('前往库销看板展开款色码分析（右键跳转其他维护页）', 'Open style/color/size analysis (right-click for other maintenance pages)')}
                 >
                   {group.spu}
                 </span>
                 {group.isDraft && (
                   <span
                     className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
-                    title="本款包含待提交草稿"
+                    title={t('本款包含待提交草稿', 'This style has unsaved drafts')}
                   />
                 )}
                 {(activeSingleProp
@@ -485,17 +480,20 @@ const SpuPositionCard = memo(
                     )
                   : group.hasEliminated) && (
                   <span className="sp-badge-obsolete">
-                    <ShieldAlert className="w-3 h-3 inline mr-0.5" />包含淘汰
+                    <ShieldAlert className="w-3 h-3 inline mr-0.5" />{t('包含淘汰', 'Has Obsolete')}
                   </span>
                 )}
               </div>
               <div className="sp-spu-tags">
                 <span className="sp-tag-pill">
-                  {group.leafCategory || group.category}
+                  {td(group.leafCategory || group.category)}
                 </span>
-                <span className="sp-tag-pill">{group.pmc}</span>
+                <span className="sp-tag-pill">{td(group.pmc)}</span>
                 <span className="sp-tag-pill font-mono text-[10px]">
-                  {group.colorCount} 色 / {group.skuCount} SKU
+                  {tf('{colorCount} 色 / {skuCount} SKU', '{colorCount} colors / {skuCount} SKUs', {
+                    colorCount: nf(group.colorCount),
+                    skuCount: nf(group.skuCount),
+                  })}
                 </span>
               </div>
             </div>
@@ -506,17 +504,17 @@ const SpuPositionCard = memo(
             <div className="sp-stat-metric">
               <span className="sp-stat-metric-label">7d/30d/90d</span>
               <span className="sp-stat-metric-val inline-grid grid-cols-[36px_10px_42px_10px_46px] items-center justify-end font-mono tabular-nums">
-                <span className="text-right">{group.sales7d}</span>
+                <span className="text-right">{nf(group.sales7d)}</span>
                 <span className="text-center text-muted-foreground/30 select-none">/</span>
-                <span className="text-right">{group.sales30d}</span>
+                <span className="text-right">{nf(group.sales30d)}</span>
                 <span className="text-center text-muted-foreground/30 select-none">/</span>
-                <span className="text-right">{group.sales90d}</span>
+                <span className="text-right">{nf(group.sales90d)}</span>
               </span>
             </div>
             <div className="sp-stat-metric">
-              <span className="sp-stat-metric-label">可用库存</span>
+              <span className="sp-stat-metric-label">{t('可用库存', 'Avail. Stock')}</span>
               <span className="sp-stat-metric-val">
-                {group.availableStock}
+                {nf(group.availableStock)}
               </span>
             </div>
           </div>
@@ -527,7 +525,7 @@ const SpuPositionCard = memo(
             {viewScope !== 'summary' && activeSingleProp && (
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-primary">
-                  {activeCountryLabel}款级:
+                  {tf('{country}款级:', '{country} Tier:', { country: tc(activeCountryLabel) })}
                 </span>
                 <PositionTierSelector
                   value={group.spuPositions[activeSingleProp]}
@@ -567,14 +565,14 @@ const SpuPositionCard = memo(
                   return null;
                 const label =
                   cKey === 'thailand'
-                    ? '泰'
+                    ? t('泰', 'TH')
                     : cKey === 'philippines'
-                      ? '菲'
+                      ? t('菲', 'PH')
                       : cKey === 'indonesia'
-                        ? '印'
+                        ? t('印', 'ID')
                         : cKey === 'malaysia'
-                          ? '马'
-                          : '越';
+                          ? t('马', 'MY')
+                          : t('越', 'VN');
                 const fullCountry =
                   cKey === 'thailand'
                     ? '泰国'
@@ -626,10 +624,10 @@ const SpuPositionCard = memo(
                 size="sm"
                 onClick={() => onJumpToSpuHierarchy(group.spu)}
                 className="h-7 px-2 text-[11px] gap-1 text-primary border-primary/30 hover:bg-primary/10 hover:border-primary cursor-pointer font-medium"
-                title="前往库销看板展开款色码分析"
+                title={t('前往库销看板展开款色码分析', 'Open style/color/size analysis')}
               >
                 <ExternalLink size={11} />
-                分析
+                {t('分析', 'Analyze')}
               </Button>
 
               <DropdownMenu>
@@ -644,10 +642,10 @@ const SpuPositionCard = memo(
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="frosted-popover w-52 text-xs"
+                  className="frosted-popover w-56 text-xs"
                 >
                   <DropdownMenuLabel className="text-[11px] text-muted-foreground">
-                    【{group.spu}】全款快捷设置
+                    {tf('【{spu}】全款快捷设置', '[{spu}] Style Quick Actions', { spu: group.spu })}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -655,28 +653,28 @@ const SpuPositionCard = memo(
                     className="cursor-pointer gap-2"
                   >
                     <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    款级设为 T0
+                    {t('款级设为 T0', 'Set Tier: T0')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onSpuBatchSet(group, 'T1')}
                     className="cursor-pointer gap-2"
                   >
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
-                    款级设为 T1
+                    {t('款级设为 T1', 'Set Tier: T1')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onSpuBatchSet(group, 'T2')}
                     className="cursor-pointer gap-2"
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    款级设为 T2
+                    {t('款级设为 T2', 'Set Tier: T2')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onSpuBatchSet(group, '新品')}
                     className="cursor-pointer gap-2"
                   >
                     <span className="w-2 h-2 rounded-full bg-purple-500" />
-                    款级设为 新品
+                    {t('款级设为 新品', 'Set Tier: New Arrival')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -690,7 +688,9 @@ const SpuPositionCard = memo(
                     }
                     className="cursor-pointer text-emerald-600"
                   >
-                    本款{activeCountryLabel}全色保留
+                    {tf('本款{country}全色保留', 'Keep All Colors ({country})', {
+                      country: activeSingleProp ? tc(activeCountryLabel) : t('全站', 'All Markets'),
+                    })}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={readOnly || group.colors.length === 0}
@@ -703,34 +703,36 @@ const SpuPositionCard = memo(
                     }
                     className="cursor-pointer text-destructive"
                   >
-                    本款{activeCountryLabel}全色淘汰
+                    {tf('本款{country}全色淘汰', 'Obsolete All Colors ({country})', {
+                      country: activeSingleProp ? tc(activeCountryLabel) : t('全站', 'All Markets'),
+                    })}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => onSpuCopyThaiToOthers(group)}
                     className="cursor-pointer text-primary"
                   >
-                    一键复制泰国定位至其他国
+                    {t('一键复制泰国定位至其他国', 'Copy TH Positions to Other Markets')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onJumpToReorderAllocation(group.spu)}
                     className="cursor-pointer gap-2"
                   >
                     <Percent size={13} className="text-primary" />
-                    前往返单比例维护
+                    {t('前往返单比例维护', 'Go to Reorder Ratio Maintenance')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onSpuEliminate(group)}
                     className="cursor-pointer text-destructive font-semibold"
                   >
-                    一键全款全站淘汰
+                    {t('一键全款全站淘汰', 'Obsolete Entire Style Globally')}
                   </DropdownMenuItem>
                   {group.isDraft && (
                     <DropdownMenuItem
                       onClick={() => onSpuRevert(group)}
                       className="cursor-pointer text-amber-600"
                     >
-                      撤销本款全部修改
+                      {t('撤销本款全部修改', 'Revert All Changes for Style')}
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
@@ -745,50 +747,67 @@ const SpuPositionCard = memo(
             className="sp-color-detail-wrapper"
             tabIndex={0}
             role="region"
-            aria-label="款色明细列表"
+            aria-label={t('款色明细列表', 'Style Color Detail List')}
           >
             {group.colors.length === 0 ? (
               <div className="py-3 text-center text-xs text-muted-foreground bg-muted/20 border-t">
-                该款暂无颜色明细数据 (可通过右上角全款快捷设置配置款级定位)
+                {t(
+                  '该款暂无颜色明细数据 (可通过右上角全款快捷设置配置款级定位)',
+                  'No color details for this style (use quick actions at top right to set style tier)',
+                )}
               </div>
             ) : (
               <table className="sp-color-detail-table">
                 <thead>
                 <tr>
                   <th className="w-8 text-center"></th>
-                  <th className="w-60 min-w-[240px]">颜色 (SKC)</th>
-                  <th className="w-28 text-right font-mono" title="近7天 / 近30天 / 近90天销量">7d/30d/90d</th>
-                  <th className="w-20 text-right">可用库存</th>
-                  <th className="w-24 text-center">商品状态</th>
+                  <th className="w-60 min-w-[240px]">{t('颜色 (SKC)', 'Color (SKC)')}</th>
+                  <th
+                    className="w-28 text-right font-mono"
+                    title={t('近7天 / 近30天 / 近90天销量', 'Sales: 7d / 30d / 90d')}
+                  >
+                    7d/30d/90d
+                  </th>
+                  <th className="w-20 text-right">{t('可用库存', 'Avail. Stock')}</th>
+                  <th className="w-24 text-center">{t('商品状态', 'Product Status')}</th>
 
                   {viewScope === 'summary' ? (
                     <>
                       {(
                         [
-                          { prop: 'thailand', label: '泰国' },
-                          { prop: 'philippines', label: '菲律宾' },
-                          { prop: 'indonesia', label: '印尼' },
-                          { prop: 'malaysia', label: '马来' },
-                          { prop: 'vietnam', label: '越南' },
+                          { prop: 'thailand', label: '泰国', fullCountry: '泰国' },
+                          { prop: 'philippines', label: '菲律宾', fullCountry: '菲律宾' },
+                          { prop: 'indonesia', label: '印尼', fullCountry: '印度尼西亚' },
+                          { prop: 'malaysia', label: '马来', fullCountry: '马来西亚' },
+                          { prop: 'vietnam', label: '越南', fullCountry: '越南' },
                         ] as const
-                      ).map(({ prop, label }) => (
+                      ).map(({ prop, label, fullCountry }) => (
                         <th key={prop} className="w-44 text-center">
                           <div className="inline-flex items-center justify-center gap-1">
-                            <span>{label}产品定位</span>
+                            <span>
+                              {isEn ? `${tc(fullCountry)} Status` : `${label}产品定位`}
+                            </span>
                             {!readOnly && group.colors.length > 0 && (
                               <>
                                 {(
                                   [
-                                    ['保留', '全保'],
-                                    ['淘汰', '全淘'],
-                                    ['无', '全无'],
+                                    ['保留', t('全保', 'All Keep')],
+                                    ['淘汰', t('全淘', 'All Obs.')],
+                                    ['无', t('全无', 'All None')],
                                   ] as const
                                 ).map(([status, caption]) => (
                                   <button
                                     key={status}
                                     type="button"
                                     className="sp-header-quick-btn"
-                                    title={`将本款${label}全部颜色设为${status}`}
+                                    title={tf(
+                                      '将本款{country}全部颜色设为{status}',
+                                      'Set all colors in {country} for this style to {status}',
+                                      {
+                                        country: isEn ? tc(fullCountry) : label,
+                                        status: getColorStatusLabel(status, true, locale),
+                                      },
+                                    )}
                                     onClick={() =>
                                       onSpuCountryColorsBatchStatus(group, prop, status)
                                     }
@@ -806,21 +825,32 @@ const SpuPositionCard = memo(
                     <>
                       <th className="w-56 text-center font-bold text-primary">
                         <div className="inline-flex items-center justify-center gap-1">
-                          <span>{activeCountryLabel}产品定位</span>
+                          <span>
+                            {tf('{country}产品定位', '{country} Status', {
+                              country: tc(activeCountryLabel),
+                            })}
+                          </span>
                           {!readOnly && activeSingleProp && group.colors.length > 0 && (
                             <>
                               {(
                                 [
-                                  ['保留', '全保'],
-                                  ['淘汰', '全淘'],
-                                  ['无', '全无'],
+                                  ['保留', t('全保', 'All Keep')],
+                                  ['淘汰', t('全淘', 'All Obs.')],
+                                  ['无', t('全无', 'All None')],
                                 ] as const
                               ).map(([status, caption]) => (
                                 <button
                                   key={status}
                                   type="button"
                                   className="sp-header-quick-btn"
-                                  title={`将本款${activeCountryLabel}全部颜色设为${status}`}
+                                  title={tf(
+                                    '将本款{country}全部颜色设为{status}',
+                                    'Set all colors in {country} for this style to {status}',
+                                    {
+                                      country: tc(activeCountryLabel),
+                                      status: getColorStatusLabel(status, true, locale),
+                                    },
+                                  )}
                                   onClick={() =>
                                     onSpuCountryColorsBatchStatus(
                                       group,
@@ -837,12 +867,12 @@ const SpuPositionCard = memo(
                         </div>
                       </th>
                       <th className="w-40 text-center">
-                        其他国产品定位参考
+                        {t('其他国产品定位参考', 'Other Markets')}
                       </th>
                     </>
                   )}
 
-                  <th className="w-24 text-center">操作</th>
+                  <th className="w-24 text-center">{t('操作', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -903,7 +933,10 @@ const SpuPositionCard = memo(
                                   )
                                 }
                                 onMouseLeave={onClearImageHover}
-                                aria-label={`查看 ${colorRow.spu} ${colorRow.color} 图片`}
+                                aria-label={tf('查看 {spu} {color} 图片', 'View {spu} {color} image', {
+                                  spu: colorRow.spu,
+                                  color: colorRow.color,
+                                })}
                               >
                                 <SpuCardImage
                                   src={colorRow.colorImage}
@@ -915,7 +948,9 @@ const SpuPositionCard = memo(
                             )}
                             <span
                               className="text-xs px-2 py-0.5 rounded bg-muted font-medium text-foreground cursor-context-menu"
-                              title={`${colorRow.color}（右键跳转其他维护页）`}
+                              title={tf('{color}（右键跳转其他维护页）', '{color} (right-click for other maintenance pages)', {
+                                color: colorRow.color,
+                              })}
                             >
                               {colorRow.color}
                             </span>
@@ -933,25 +968,29 @@ const SpuPositionCard = memo(
                                     ? 'bg-primary/10 text-primary border-primary/30 font-semibold'
                                     : 'bg-background text-muted-foreground hover:text-foreground hover:bg-muted border-border'
                                 }`}
-                                title="展开/收起该颜色下各尺码单 SKU 保留状态"
+                                title={t('展开/收起该颜色下各尺码单 SKU 保留状态', 'Expand/collapse per-size SKU status')}
                               >
                                 {isColorExpanded ? (
                                   <ChevronDown className="w-3 h-3" />
                                 ) : (
                                   <ChevronRight className="w-3 h-3" />
                                 )}
-                                <span>{colorRow.skus.length} SKU</span>
+                                <span>
+                                  {tf('{count} SKU', '{count} SKUs', { count: nf(colorRow.skus.length) })}
+                                </span>
                               </button>
                             )}
 
                             {/* 尺码独立配置提示徽章 */}
                             {colorRow.skuEliminatedCount ? (
                               <span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-600 border border-rose-500/20 font-medium">
-                                {colorRow.skuEliminatedCount} 尺码淘汰
+                                {tf('{count} 尺码淘汰', '{count} size(s) obs.', {
+                                  count: nf(colorRow.skuEliminatedCount),
+                                })}
                               </span>
                             ) : colorRow.hasCustomSkuStatus ? (
                               <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
-                                尺码独立配置
+                                {t('尺码独立配置', 'Custom Sizes')}
                               </span>
                             ) : null}
                           </div>
@@ -960,17 +999,17 @@ const SpuPositionCard = memo(
                         {/* 销量 7d/30d/90d */}
                         <td className="text-right font-mono text-xs whitespace-nowrap">
                           <span className="inline-grid grid-cols-[34px_8px_40px_8px_44px] items-center justify-end font-mono tabular-nums">
-                            <span className="text-right">{colorRow.sales7d}</span>
+                            <span className="text-right">{nf(colorRow.sales7d)}</span>
                             <span className="text-center text-muted-foreground/30 select-none">/</span>
-                            <span className="text-right">{colorRow.sales30d}</span>
+                            <span className="text-right">{nf(colorRow.sales30d)}</span>
                             <span className="text-center text-muted-foreground/30 select-none">/</span>
-                            <span className="text-right">{colorRow.sales90d}</span>
+                            <span className="text-right">{nf(colorRow.sales90d)}</span>
                           </span>
                         </td>
 
                         {/* 可用库存 */}
                         <td className="text-right font-mono text-xs">
-                          {colorRow.availableStock}
+                          {nf(colorRow.availableStock)}
                         </td>
 
                         {/* 商品状态维护 */}
@@ -986,7 +1025,7 @@ const SpuPositionCard = memo(
                                 st,
                               )
                             }
-                            titlePrefix="颜色商品状态"
+                            titlePrefix={t('颜色商品状态', 'Color Product Status')}
                           />
                         </td>
 
@@ -1098,7 +1137,10 @@ const SpuPositionCard = memo(
                                       <div
                                         key={otherC}
                                         className="flex items-center gap-1 bg-muted/40 px-1.5 py-0.5 rounded border border-border/40 shrink-0 whitespace-nowrap"
-                                        title={`${otherC}保留状态: ${status}`}
+                                        title={tf('{country}保留状态: {status}', '{country} status: {status}', {
+                                          country: tc(PROP_TO_COUNTRY_NAME[otherC]),
+                                          status: getColorStatusLabel(status, true, locale),
+                                        })}
                                       >
                                         <span className="text-[10px] text-muted-foreground font-mono">
                                           {code}
@@ -1112,7 +1154,7 @@ const SpuPositionCard = memo(
                                                 : 'text-emerald-600 dark:text-emerald-400'
                                           }`}
                                         >
-                                          {status}
+                                          {getColorStatusLabel(status, true, locale)}
                                         </span>
                                       </div>
                                     );
@@ -1129,18 +1171,18 @@ const SpuPositionCard = memo(
                               type="button"
                               onClick={() => onSetRowEliminated(colorRow)}
                               className="px-1.5 py-0.5 rounded text-muted-foreground hover:text-destructive hover:bg-rose-500/10 text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                              title="一键将该颜色设为全站淘汰"
+                              title={t('一键将该颜色设为全站淘汰', 'Obsolete this color across all markets')}
                             >
-                              全站淘汰
+                              {t('全站淘汰', 'Obs. All')}
                             </button>
                             {colorRow.isDraft && (
                               <button
                                 type="button"
                                 onClick={() => onResetRowDraft(colorRow.key)}
                                 className="px-1.5 py-0.5 rounded text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                title="撤销该行修改"
+                                title={t('撤销该行修改', 'Revert row changes')}
                               >
-                                撤销
+                                {t('撤销', 'Revert')}
                               </button>
                             )}
                           </div>
@@ -1155,10 +1197,18 @@ const SpuPositionCard = memo(
                               <div className="flex items-center justify-between px-3 py-1.5 bg-muted/40 border-b text-[11px]">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-foreground">
-                                    {colorRow.color} · 尺码细分维护 (单 SKU 保留/淘汰)
+                                    {tf(
+                                      '{color} · 尺码细分维护 (单 SKU 保留/淘汰)',
+                                      '{color} · Size-Level Maintenance (Per-SKU Status)',
+                                      { color: colorRow.color },
+                                    )}
                                   </span>
                                   <span className="text-muted-foreground">
-                                    共 {colorRow.skus.length} 个尺码，可独立执行单尺码淘汰清0与保留
+                                    {tf(
+                                      '共 {count} 个尺码，可独立执行单尺码淘汰清0与保留',
+                                      '{count} size(s); retain or obsolete individual SKUs independently',
+                                      { count: nf(colorRow.skus.length) },
+                                    )}
                                   </span>
                                 </div>
                               </div>
@@ -1166,26 +1216,35 @@ const SpuPositionCard = memo(
                                 <table className="w-full text-xs border-collapse">
                                   <thead>
                                     <tr className="bg-muted/30 border-b text-[11px] text-muted-foreground">
-                                      <th className="py-1 px-2.5 text-left font-medium">SKU 编码</th>
-                                      <th className="py-1 px-2.5 text-center font-medium">尺码</th>
-                                      <th className="py-1 px-2 text-right font-medium font-mono" title="近7天 / 近30天 / 近90天销量">7d/30d/90d</th>
-                                      <th className="py-1 px-2 text-right font-medium">可用库存</th>
-                                      <th className="py-1 px-2 text-center font-medium">商品状态</th>
+                                      <th className="py-1 px-2.5 text-left font-medium">{t('SKU 编码', 'SKU Code')}</th>
+                                      <th className="py-1 px-2.5 text-center font-medium">{t('尺码', 'Size')}</th>
+                                      <th
+                                        className="py-1 px-2 text-right font-medium font-mono"
+                                        title={t('近7天 / 近30天 / 近90天销量', 'Sales: 7d / 30d / 90d')}
+                                      >
+                                        7d/30d/90d
+                                      </th>
+                                      <th className="py-1 px-2 text-right font-medium">{t('可用库存', 'Avail. Stock')}</th>
+                                      <th className="py-1 px-2 text-center font-medium">{t('商品状态', 'Product Status')}</th>
                                       {viewScope === 'summary' ? (
                                         <>
-                                          <th className="py-1 px-2 text-center font-medium">泰国产品定位</th>
-                                          <th className="py-1 px-2 text-center font-medium">菲律宾产品定位</th>
-                                          <th className="py-1 px-2 text-center font-medium">印尼产品定位</th>
-                                          <th className="py-1 px-2 text-center font-medium">马来产品定位</th>
-                                          <th className="py-1 px-2 text-center font-medium">越南产品定位</th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('泰国产品定位', 'TH Status')}</th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('菲律宾产品定位', 'PH Status')}</th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('印尼产品定位', 'ID Status')}</th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('马来产品定位', 'MY Status')}</th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('越南产品定位', 'VN Status')}</th>
                                         </>
                                       ) : (
                                         <>
-                                          <th className="py-1 px-2 text-center font-medium">{activeCountryLabel}产品定位</th>
-                                          <th className="py-1 px-2 text-center font-medium">其他站点产品定位</th>
+                                          <th className="py-1 px-2 text-center font-medium">
+                                            {tf('{country}产品定位', '{country} Status', {
+                                              country: tc(activeCountryLabel),
+                                            })}
+                                          </th>
+                                          <th className="py-1 px-2 text-center font-medium">{t('其他站点产品定位', 'Other Markets')}</th>
                                         </>
                                       )}
-                                      <th className="py-1 px-2 text-center font-medium">操作</th>
+                                      <th className="py-1 px-2 text-center font-medium">{t('操作', 'Actions')}</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-border/40">
@@ -1208,24 +1267,26 @@ const SpuPositionCard = memo(
                                       >
                                         <td
                                           className="py-1.5 px-2.5 font-mono text-[11px] text-foreground font-medium"
-                                          title={`${skuItem.sku}（右键跳转其他维护页）`}
+                                          title={tf('{sku}（右键跳转其他维护页）', '{sku} (right-click for other maintenance pages)', {
+                                            sku: skuItem.sku,
+                                          })}
                                         >
                                           {skuItem.sku}
                                         </td>
                                         <td className="py-1.5 px-2.5 text-center font-mono font-semibold text-foreground">
-                                          {skuItem.size}
+                                          {td(skuItem.size)}
                                         </td>
                                         <td className="py-1.5 px-2 text-right font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                                           <span className="inline-grid grid-cols-[32px_8px_38px_8px_42px] items-center justify-end font-mono tabular-nums">
-                                            <span className="text-right">{skuItem.sales7d}</span>
+                                            <span className="text-right">{nf(skuItem.sales7d)}</span>
                                             <span className="text-center text-muted-foreground/30 select-none">/</span>
-                                            <span className="text-right">{skuItem.sales30d}</span>
+                                            <span className="text-right">{nf(skuItem.sales30d)}</span>
                                             <span className="text-center text-muted-foreground/30 select-none">/</span>
-                                            <span className="text-right">{skuItem.sales90d}</span>
+                                            <span className="text-right">{nf(skuItem.sales90d)}</span>
                                           </span>
                                         </td>
                                         <td className="py-1.5 px-2 text-right font-mono text-[11px] text-muted-foreground">
-                                          {skuItem.availableStock}
+                                          {nf(skuItem.availableStock)}
                                         </td>
 
                                         {/* 单 SKU 商品状态维护 */}
@@ -1240,7 +1301,7 @@ const SpuPositionCard = memo(
                                                 st,
                                               )
                                             }
-                                            titlePrefix="SKU商品状态"
+                                            titlePrefix={t('SKU商品状态', 'SKU Product Status')}
                                             mini
                                           />
                                         </td>
@@ -1315,18 +1376,18 @@ const SpuPositionCard = memo(
                                                         key={otherC}
                                                         className="flex items-center gap-0.5 bg-muted/40 px-1 py-0.2 rounded border border-border/40 font-mono shrink-0 whitespace-nowrap"
                                                       >
-                                                        <span>{code}:</span>
-                                                        <span
-                                                          className={
-                                                            status === '淘汰'
-                                                              ? 'text-destructive font-semibold'
-                                                              : status === '无'
-                                                                ? 'text-muted-foreground'
-                                                                : 'text-emerald-600 dark:text-emerald-400'
-                                                          }
-                                                        >
-                                                          {status}
-                                                        </span>
+                                                          <span>{code}:</span>
+                                                          <span
+                                                            className={
+                                                              status === '淘汰'
+                                                                ? 'text-destructive font-semibold'
+                                                                : status === '无'
+                                                                  ? 'text-muted-foreground'
+                                                                  : 'text-emerald-600 dark:text-emerald-400'
+                                                            }
+                                                          >
+                                                            {getColorStatusLabel(status, true, locale)}
+                                                          </span>
                                                       </div>
                                                     );
                                                   })}
@@ -1342,18 +1403,18 @@ const SpuPositionCard = memo(
                                               type="button"
                                               onClick={() => onSetSkuEliminated(skuItem)}
                                               className="px-1.5 py-0.5 rounded text-muted-foreground hover:text-destructive hover:bg-rose-500/10 text-[10px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                              title="一键将该 SKU 设为全站淘汰"
+                                              title={t('一键将该 SKU 设为全站淘汰', 'Obsolete this SKU across all markets')}
                                             >
-                                              全站淘汰
+                                              {t('全站淘汰', 'Obs. All')}
                                             </button>
                                             {skuItem.isDraft && (
                                               <button
                                                 type="button"
                                                 onClick={() => onResetRowDraft(skuItem.sku)}
                                                 className="px-1.5 py-0.5 rounded text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[10px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                                                title="撤销该 SKU 修改"
+                                                title={t('撤销该 SKU 修改', 'Revert SKU changes')}
                                               >
-                                                撤销
+                                                {t('撤销', 'Revert')}
                                               </button>
                                             )}
                                           </div>
@@ -1389,6 +1450,30 @@ export const StyleColorPositionConfigPage = memo(
     isActive = true,
     includeDiscontinued = false,
   }: StyleColorPositionConfigPageProps = {}) => {
+    const { locale, isEn, t, tf, td, tc, nf } = useLocale();
+    const positionFilterOptions = useMemo(
+      () => [
+        { key: 'all', label: t('全部定位', 'All Tiers') },
+        { key: 'T0', label: t('T0 (大爆款)', 'T0 (Hero)') },
+        { key: 'T1', label: t('T1 (关键款)', 'T1 (Key)') },
+        { key: 'T2', label: t('T2 (普通款)', 'T2 (Core)') },
+        { key: '新品', label: t('新品', 'New') },
+        { key: '礼品', label: t('礼品', 'Gift') },
+        { key: '淘汰', label: t('淘汰', 'Obsolete') },
+        { key: '未找到', label: t('未定位', 'Unassigned') },
+      ],
+      [t],
+    );
+    const sortOptions: SortOptionItem[] = useMemo(
+      () => [
+        { key: 'sales', label: t('近30天动销', '30D Sales'), shortLabel: t('30d动销', '30D Sales') },
+        { key: 'firstOrderDate', label: t('首次下单顺序', 'First Order Date'), shortLabel: t('首次下单', '1st Order') },
+        { key: 'spu', label: t('款号代码字典序', 'SPU Alphabetical'), shortLabel: t('款号字典序', 'SPU A-Z') },
+        { key: 'draft_first', label: t('待存草稿优先', 'Drafts First'), shortLabel: t('草稿优先', 'Drafts') },
+        { key: 'eliminated_first', label: t('淘汰款优先', 'Obsolete First'), shortLabel: t('淘汰款优先', 'Obsolete') },
+      ],
+      [t],
+    );
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [savingRequestId, setSavingRequestId] = useState<string>();
@@ -1712,7 +1797,12 @@ export const StyleColorPositionConfigPage = memo(
         setProductStatusDraftsState(getProductStatusDrafts());
         return true;
       } catch (err) {
-        toast.error('拉取款色定位失败，已加载本地缓存兜底。');
+        toast.error(
+          tStatic(
+            '拉取款色定位失败，已加载本地缓存兜底。',
+            'Failed to load style/color positions; showing locally cached fallback.',
+          ),
+        );
         const fallback = getSavedStylePositions();
         setSavedPositions(fallback);
         return false;
@@ -1829,8 +1919,13 @@ export const StyleColorPositionConfigPage = memo(
     }, [savedPositions, drafts, allSpuGroups, spuDrafts, colorDrafts, productStatusDrafts]);
 
     const dirtyCount = diffs.length;
-    useAppBuildReloadGuard(saving ? '款色定位正在保存，请稍后再刷新。'
-      : isActive && dirtyCount > 0 ? '款色定位有未保存的修改，请先保存或撤销。' : undefined);
+    useAppBuildReloadGuard(
+      saving
+        ? t('款色定位正在保存，请稍后再刷新。', 'Positions are being saved. Please wait before refreshing.')
+        : isActive && dirtyCount > 0
+          ? t('款色定位有未保存的修改，请先保存或撤销。', 'You have unsaved position changes. Please save or discard them first.')
+          : undefined,
+    );
 
     // 4. 站点级动态概览统计 (8项核心指标，跟随全局筛选范围)
     const statistics = useMemo(() => {
@@ -1873,9 +1968,9 @@ export const StyleColorPositionConfigPage = memo(
     const positionOptions = useMemo(() => {
       return POSITION_TIERS.map((tier) => ({
         key: tier,
-        label: POSITION_TIER_CONFIGS[tier].label,
+        label: getPositionTierLabel(tier, false, locale),
       }));
-    }, []);
+    }, [locale]);
 
     // 6. 多维过滤与排序
     const filteredSpuGroups = useMemo(() => {
@@ -1944,7 +2039,9 @@ export const StyleColorPositionConfigPage = memo(
               formatDisplayStyleCode(group.spu).toLowerCase().includes(q);
             const matchCategory =
               group.category.toLowerCase().includes(q) ||
-              group.leafCategory.toLowerCase().includes(q);
+              group.leafCategory.toLowerCase().includes(q) ||
+              td(group.category).toLowerCase().includes(q) ||
+              td(group.leafCategory).toLowerCase().includes(q);
             if (!matchSpu && !matchCategory) {
               const matchedColors = group.colors.filter((c) =>
                 matchesColorSearchQuery(q, {
@@ -2025,6 +2122,7 @@ export const StyleColorPositionConfigPage = memo(
       onlyDrafts,
       onlyEliminated,
       viewScope,
+      td,
     ]);
 
     const totalFilteredSpus = filteredSpuGroups.length;
@@ -2131,18 +2229,28 @@ export const StyleColorPositionConfigPage = memo(
         productStatusDraftsRef.current = next;
         setProductStatusDrafts(next);
         saveProductStatusDrafts(next);
-        toast.success(`已将【${label}】商品状态设为【${newStatus || '未设置'}】`);
+        toast.success(
+          tf('已将【{label}】商品状态设为【{status}】', 'Set [{label}] product status to [{status}]', {
+            label,
+            status: newStatus ? getProductStatusLabel(newStatus, locale) : t('未设置', 'Unset'),
+          }),
+        );
       },
-      [blockDraftWrite, setProductStatusDrafts, saveProductStatusDrafts],
+      [blockDraftWrite, setProductStatusDrafts, saveProductStatusDrafts, locale, t, tf],
     );
 
     const handleSpuProductStatusChange = useCallback(
       (spu: string, newStatus: string | null) => {
         const group = allSpuGroupsRef.current.find((g) => g.spu === spu);
         const baseStatus = group?.savedProductStatus || '';
-        applyProductStatusDraftChange(`spu:${spu}`, newStatus, baseStatus, `款式 ${spu}（全款级联）`);
+        applyProductStatusDraftChange(
+          `spu:${spu}`,
+          newStatus,
+          baseStatus,
+          tf('款式 {spu}（全款级联）', 'Style {spu} (Cascade)', { spu }),
+        );
       },
-      [applyProductStatusDraftChange],
+      [applyProductStatusDraftChange, tf],
     );
 
     const handleColorProductStatusChange = useCallback(
@@ -2184,10 +2292,15 @@ export const StyleColorPositionConfigPage = memo(
         productStatusDraftsRef.current = next;
         setProductStatusDrafts(next);
         saveProductStatusDrafts(next);
-        toast.success(`已批量将 ${keysSnapshot.size} 项款色的商品状态设为【${status || '未设置'}】`);
+        toast.success(
+          tf('已批量将 {count} 项款色的商品状态设为【{status}】', 'Batch set product status for {count} item(s) to [{status}]', {
+            count: nf(keysSnapshot.size),
+            status: status ? getProductStatusLabel(status, locale) : t('未设置', 'Unset'),
+          }),
+        );
         setSelectedKeys(new Set());
       },
-      [blockDraftWrite, setProductStatusDrafts, saveProductStatusDrafts],
+      [blockDraftWrite, setProductStatusDrafts, saveProductStatusDrafts, locale, t, tf, nf],
     );
 
     // 8. 定位修改交互 (SPU 款级定位 & Color 色级在售状态)
@@ -2276,12 +2389,23 @@ export const StyleColorPositionConfigPage = memo(
         setColorDrafts(next);
         saveColorStatusDrafts(next);
         if (status === '淘汰') {
-          toast.warning(`已将 SKU ${skuItem.sku} (${skuItem.size}码) 设为全站淘汰`);
+          toast.warning(
+            tf('已将 SKU {sku} ({size}码) 设为全站淘汰', 'Set SKU {sku} (size {size}) to Obsolete globally', {
+              sku: skuItem.sku,
+              size: td(skuItem.size),
+            }),
+          );
         } else {
-          toast.success(`已将 SKU ${skuItem.sku} (${skuItem.size}码) 设为全站${status}`);
+          toast.success(
+            tf('已将 SKU {sku} ({size}码) 设为全站{status}', 'Set SKU {sku} (size {size}) to {status} globally', {
+              sku: skuItem.sku,
+              size: td(skuItem.size),
+              status: getColorStatusLabel(status, true, locale),
+            }),
+          );
         }
       },
-      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts],
+      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts, locale, td, tf],
     );
 
     const handleSetSkuEliminated = useCallback(
@@ -2313,7 +2437,12 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts(next.spuDrafts);
         setColorDrafts(next.colorDrafts);
         saveColorStatusDrafts(next.colorDrafts);
-        toast.success(`已将款式【${group.spu}】款式定位设为【${tier}】`);
+        toast.success(
+          tf('已将款式【{spu}】款式定位设为【{tier}】', 'Set style tier for [{spu}] to [{tier}]', {
+            spu: group.spu,
+            tier: getPositionTierLabel(tier, false, locale),
+          }),
+        );
       },
       [
         blockDraftWrite,
@@ -2322,6 +2451,8 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts,
         setColorDrafts,
         setSpuDrafts,
+        locale,
+        tf,
       ],
     );
 
@@ -2342,7 +2473,11 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts(next.spuDrafts);
         setColorDrafts(next.colorDrafts);
         saveColorStatusDrafts(next.colorDrafts);
-        toast.warning(`已将款式【${group.spu}】设为全站淘汰（已触发返单清0拦截）`);
+        toast.warning(
+          tf('已将款式【{spu}】设为全站淘汰（已触发返单清0拦截）', 'Set style [{spu}] to Obsolete globally (reorder blocked & zeroed out)', {
+            spu: group.spu,
+          }),
+        );
       },
       [
         blockDraftWrite,
@@ -2350,6 +2485,7 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts,
         setColorDrafts,
         setSpuDrafts,
+        tf,
       ],
     );
 
@@ -2379,7 +2515,11 @@ export const StyleColorPositionConfigPage = memo(
         setDrafts(nextLegacy);
         saveStylePositionDrafts(nextLegacy);
 
-        toast.info(`已撤销款式【${group.spu}】的所有修改`);
+        toast.info(
+          tf('已撤销款式【{spu}】的所有修改', 'Reverted all changes for style [{spu}]', {
+            spu: group.spu,
+          }),
+        );
       },
       [
         blockDraftWrite,
@@ -2389,6 +2529,7 @@ export const StyleColorPositionConfigPage = memo(
         setColorDrafts,
         setDrafts,
         setSpuDrafts,
+        tf,
       ],
     );
 
@@ -2410,7 +2551,11 @@ export const StyleColorPositionConfigPage = memo(
         setColorDrafts(next.colorDrafts);
         saveColorStatusDrafts(next.colorDrafts);
         toast.success(
-          `已将款式【${group.spu}】的泰国定位一键同步给菲律宾/印尼/马来/越南`,
+          tf(
+            '已将款式【{spu}】的泰国定位一键同步给菲律宾/印尼/马来/越南',
+            'Copied TH positions of [{spu}] to PH / ID / MY / VN',
+            { spu: group.spu },
+          ),
         );
       },
       [
@@ -2419,6 +2564,7 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts,
         setColorDrafts,
         setSpuDrafts,
+        tf,
       ],
     );
 
@@ -2438,12 +2584,23 @@ export const StyleColorPositionConfigPage = memo(
         setColorDrafts(nextColor);
         saveColorStatusDrafts(nextColor);
         if (status === '淘汰') {
-          toast.warning(`已将 ${colorRow.spu} - ${colorRow.color} 设为全站淘汰`);
+          toast.warning(
+            tf('已将 {spu} - {color} 设为全站淘汰', 'Set {spu} - {color} to Obsolete globally', {
+              spu: colorRow.spu,
+              color: colorRow.color,
+            }),
+          );
         } else {
-          toast.success(`已将 ${colorRow.spu} - ${colorRow.color} 设为全站${status}`);
+          toast.success(
+            tf('已将 {spu} - {color} 设为全站{status}', 'Set {spu} - {color} to {status} globally', {
+              spu: colorRow.spu,
+              color: colorRow.color,
+              status: getColorStatusLabel(status, true, locale),
+            }),
+          );
         }
       },
-      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts],
+      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts, locale, tf],
     );
 
     const handleSetRowEliminated = useCallback(
@@ -2474,19 +2631,27 @@ export const StyleColorPositionConfigPage = memo(
         saveColorStatusDrafts(nextColor);
         const scopeText =
           country === 'all'
-            ? '全站'
-            : country === 'thailand'
-              ? '泰国'
-              : country === 'philippines'
-                ? '菲律宾'
-                : country === 'indonesia'
-                  ? '印尼'
-                  : country === 'malaysia'
-                    ? '马来'
-                    : '越南';
-        toast.success(`已将款式【${group.spu}】${scopeText}所有颜色设为【${status}】`);
+            ? t('全站', 'All Markets')
+            : isEn
+              ? tc(PROP_TO_COUNTRY_NAME[country])
+              : country === 'thailand'
+                ? '泰国'
+                : country === 'philippines'
+                  ? '菲律宾'
+                  : country === 'indonesia'
+                    ? '印尼'
+                    : country === 'malaysia'
+                      ? '马来'
+                      : '越南';
+        toast.success(
+          tf('已将款式【{spu}】{scope}所有颜色设为【{status}】', 'Set all colors of [{spu}] in {scope} to [{status}]', {
+            spu: group.spu,
+            scope: scopeText,
+            status: getColorStatusLabel(status, true, locale),
+          }),
+        );
       },
-      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts],
+      [blockDraftWrite, saveColorStatusDrafts, setColorDrafts, isEn, locale, t, tc, tf],
     );
 
     const handleBatchCellColorUpdates = useCallback(
@@ -2643,7 +2808,7 @@ export const StyleColorPositionConfigPage = memo(
           setDraftsState(nextDrafts);
           saveStylePositionDrafts(nextDrafts);
         }
-        toast.info('已撤销该项草稿修改');
+        toast.info(t('已撤销该项草稿修改', 'Reverted draft change'));
       },
       [
         blockDraftWrite,
@@ -2651,6 +2816,7 @@ export const StyleColorPositionConfigPage = memo(
         saveProductStatusDrafts,
         saveSpuPositionDrafts,
         saveStylePositionDrafts,
+        t,
       ],
     );
 
@@ -2673,20 +2839,24 @@ export const StyleColorPositionConfigPage = memo(
         const targetCountryProp = countryProp ?? activeSingleProp ?? 'all';
         const targetCountryLabel =
           targetCountryProp === 'all'
-            ? '全站'
-            : targetCountryProp === 'thailand'
-              ? '泰国'
-              : targetCountryProp === 'philippines'
-                ? '菲律宾'
-                : targetCountryProp === 'indonesia'
-                  ? '印尼'
-                  : targetCountryProp === 'malaysia'
-                    ? '马来'
-                    : '越南';
+            ? t('全站', 'All Markets')
+            : isEn
+              ? tc(PROP_TO_COUNTRY_NAME[targetCountryProp])
+              : targetCountryProp === 'thailand'
+                ? '泰国'
+                : targetCountryProp === 'philippines'
+                  ? '菲律宾'
+                  : targetCountryProp === 'indonesia'
+                    ? '印尼'
+                    : targetCountryProp === 'malaysia'
+                      ? '马来'
+                      : '越南';
         const customActions: MaintenanceContextMenuAction[] = [];
         const setCountryColorsToNone: MaintenanceContextMenuAction = {
           key: 'spu-country-none',
-          label: `本款${targetCountryLabel}全无`,
+          label: tf('本款{country}全无', 'Set All Colors in {country} to None', {
+            country: targetCountryLabel,
+          }),
           disabled: readOnly || group.colors.length === 0,
           onSelect: () => handleSpuCountryColorsBatchStatus(group, targetCountryProp, '无'),
         };
@@ -2695,7 +2865,9 @@ export const StyleColorPositionConfigPage = memo(
           customActions.push(
             {
               key: 'sku-keep-all',
-              label: `该尺码全站保留 (${skuItem.size})`,
+              label: tf('该尺码全站保留 ({size})', 'Retain Size Globally ({size})', {
+                size: td(skuItem.size),
+              }),
               icon: Check,
               iconColor: 'text-emerald-600',
               disabled: readOnly,
@@ -2703,7 +2875,9 @@ export const StyleColorPositionConfigPage = memo(
             },
             {
               key: 'sku-elim-all',
-              label: `该尺码全站淘汰 (${skuItem.size})`,
+              label: tf('该尺码全站淘汰 ({size})', 'Obsolete Size Globally ({size})', {
+                size: td(skuItem.size),
+              }),
               icon: ShieldAlert,
               variant: 'destructive',
               disabled: readOnly,
@@ -2713,7 +2887,7 @@ export const StyleColorPositionConfigPage = memo(
           if (skuItem.isDraft) {
             customActions.push({
               key: 'sku-revert',
-              label: '撤销该 SKU 草稿',
+              label: t('撤销该 SKU 草稿', 'Revert SKU Draft'),
               icon: RotateCcw,
               iconColor: 'text-amber-600',
               onSelect: () => handleResetRowDraft(skuItem.sku),
@@ -2723,7 +2897,9 @@ export const StyleColorPositionConfigPage = memo(
           customActions.push(
             {
               key: 'color-keep-all',
-              label: `本色全站保留 (${colorRow.color})`,
+              label: tf('本色全站保留 ({color})', 'Retain Color Globally ({color})', {
+                color: colorRow.color,
+              }),
               icon: Check,
               iconColor: 'text-emerald-600',
               disabled: readOnly,
@@ -2731,7 +2907,9 @@ export const StyleColorPositionConfigPage = memo(
             },
             {
               key: 'color-elim-all',
-              label: `本色全站淘汰 (${colorRow.color})`,
+              label: tf('本色全站淘汰 ({color})', 'Obsolete Color Globally ({color})', {
+                color: colorRow.color,
+              }),
               icon: ShieldAlert,
               variant: 'destructive',
               disabled: readOnly,
@@ -2739,7 +2917,9 @@ export const StyleColorPositionConfigPage = memo(
             },
             {
               key: 'spu-country-keep',
-              label: `本款${targetCountryLabel}全色保留`,
+              label: tf('本款{country}全色保留', 'Keep All Colors ({country})', {
+                country: targetCountryLabel,
+              }),
               icon: Check,
               iconColor: 'text-primary',
               disabled: readOnly || group.colors.length === 0,
@@ -2748,7 +2928,9 @@ export const StyleColorPositionConfigPage = memo(
             },
             {
               key: 'spu-country-elim',
-              label: `本款${targetCountryLabel}全色淘汰`,
+              label: tf('本款{country}全色淘汰', 'Obsolete All Colors ({country})', {
+                country: targetCountryLabel,
+              }),
               icon: ShieldAlert,
               variant: 'destructive',
               disabled: readOnly || group.colors.length === 0,
@@ -2762,8 +2944,12 @@ export const StyleColorPositionConfigPage = memo(
             customActions.push({
               key: 'toggle-color-skus',
               label: isColorOpen
-                ? `收起 SKU 尺码 (${colorRow.skus.length})`
-                : `展开 SKU 尺码 (${colorRow.skus.length})`,
+                ? tf('收起 SKU 尺码 ({count})', 'Collapse SKU Sizes ({count})', {
+                    count: colorRow.skus.length,
+                  })
+                : tf('展开 SKU 尺码 ({count})', 'Expand SKU Sizes ({count})', {
+                    count: colorRow.skus.length,
+                  }),
               icon: ChevronRight,
               iconColor: 'text-muted-foreground',
               onSelect: () => {
@@ -2774,7 +2960,7 @@ export const StyleColorPositionConfigPage = memo(
           if (colorRow.isDraft) {
             customActions.push({
               key: 'color-revert',
-              label: '撤销本行草稿',
+              label: t('撤销本行草稿', 'Revert Row Draft'),
               icon: RotateCcw,
               iconColor: 'text-amber-600',
               onSelect: () => handleResetRowDraft(colorRow.key),
@@ -2785,7 +2971,9 @@ export const StyleColorPositionConfigPage = memo(
           customActions.push(
             {
               key: 'only-spu',
-              label: `筛选仅看此款 (${group.spu})`,
+              label: tf('筛选仅看此款 ({spu})', 'Filter Only This Style ({spu})', {
+                spu: group.spu,
+              }),
               icon: Search,
               iconColor: 'text-primary',
               onSelect: () => applySearchTarget(group.spu),
@@ -2793,15 +2981,19 @@ export const StyleColorPositionConfigPage = memo(
             {
               key: 'toggle-spu',
               label: isSpuOpen
-                ? '收起本款颜色明细'
-                : `展开本款颜色 (${group.colors.length})`,
+                ? t('收起本款颜色明细', 'Collapse Color Details')
+                : tf('展开本款颜色 ({count})', 'Expand Colors ({count})', {
+                    count: group.colors.length,
+                  }),
               icon: ChevronRight,
               iconColor: 'text-muted-foreground',
               onSelect: () => toggleSpuExpand(group.spu),
             },
             {
               key: 'spu-country-keep',
-              label: `本款${targetCountryLabel}全色保留`,
+              label: tf('本款{country}全色保留', 'Keep All Colors ({country})', {
+                country: targetCountryLabel,
+              }),
               icon: Check,
               iconColor: 'text-emerald-600',
               disabled: readOnly || group.colors.length === 0,
@@ -2810,7 +3002,9 @@ export const StyleColorPositionConfigPage = memo(
             },
             {
               key: 'spu-country-elim',
-              label: `本款${targetCountryLabel}全色淘汰`,
+              label: tf('本款{country}全色淘汰', 'Obsolete All Colors ({country})', {
+                country: targetCountryLabel,
+              }),
               icon: ShieldAlert,
               variant: 'destructive',
               disabled: readOnly || group.colors.length === 0,
@@ -2822,7 +3016,7 @@ export const StyleColorPositionConfigPage = memo(
           if (group.image) {
             customActions.push({
               key: 'preview-image',
-              label: '预览商品大图',
+              label: t('预览商品大图', 'Preview Large Image'),
               icon: Eye,
               iconColor: 'text-blue-500',
               onSelect: () => openImagePreview(group.image!, group.spu),
@@ -2831,7 +3025,7 @@ export const StyleColorPositionConfigPage = memo(
           if (group.isDraft) {
             customActions.push({
               key: 'spu-revert',
-              label: '撤销本款全部修改',
+              label: t('撤销本款全部修改', 'Revert All Changes for Style'),
               icon: RotateCcw,
               iconColor: 'text-amber-600',
               onSelect: () => handleSpuRevert(group),
@@ -2862,6 +3056,11 @@ export const StyleColorPositionConfigPage = memo(
         openImagePreview,
         readOnly,
         toggleSpuExpand,
+        isEn,
+        t,
+        tc,
+        td,
+        tf,
       ],
     );
 
@@ -2923,7 +3122,7 @@ export const StyleColorPositionConfigPage = memo(
       if (blockDraftWrite()) return;
       const keysSnapshot = selectedKeysRef.current;
       if (keysSnapshot.size === 0) {
-        toast.warning('请先勾选需要批量修改的款色');
+        toast.warning(t('请先勾选需要批量修改的款色', 'Please select styles/colors to update first'));
         return;
       }
 
@@ -2956,7 +3155,10 @@ export const StyleColorPositionConfigPage = memo(
       setColorDrafts(nextColor);
       saveColorStatusDrafts(nextColor);
       toast.success(
-        `已批量修改 ${keysSnapshot.size} 项款色产品定位为【${batchStatus}】`,
+        tf('已批量修改 {count} 项款色产品定位为【{status}】', 'Batch updated {count} item(s) product status to [{status}]', {
+          count: nf(keysSnapshot.size),
+          status: getColorStatusLabel(batchStatus, true, locale),
+        }),
       );
       setSelectedKeys(new Set());
     }, [
@@ -2965,6 +3167,9 @@ export const StyleColorPositionConfigPage = memo(
       batchStatus,
       saveColorStatusDrafts,
       setColorDrafts,
+      locale,
+      tf,
+      nf,
     ]);
 
     // 批量设置款式定位
@@ -2972,7 +3177,7 @@ export const StyleColorPositionConfigPage = memo(
       if (blockDraftWrite()) return;
       const keysSnapshot = selectedKeysRef.current;
       if (keysSnapshot.size === 0) {
-        toast.warning('请先勾选需要批量修改的款色');
+        toast.warning(t('请先勾选需要批量修改的款色', 'Please select styles/colors to update first'));
         return;
       }
 
@@ -3007,7 +3212,10 @@ export const StyleColorPositionConfigPage = memo(
       setSpuDrafts(nextSpu);
       saveSpuPositionDrafts(nextSpu);
       toast.success(
-        `已批量修改 ${spuSet.size} 款 SPU 款式定位为【${batchTier}】`,
+        tf('已批量修改 {count} 款 SPU 款式定位为【{tier}】', 'Batch updated {count} SPU style tier(s) to [{tier}]', {
+          count: nf(spuSet.size),
+          tier: getPositionTierLabel(batchTier, false, locale),
+        }),
       );
       setSelectedKeys(new Set());
     }, [
@@ -3016,6 +3224,9 @@ export const StyleColorPositionConfigPage = memo(
       batchTier,
       saveSpuPositionDrafts,
       setSpuDrafts,
+      locale,
+      tf,
+      nf,
     ]);
 
     // 批量全站淘汰所选项
@@ -3023,7 +3234,7 @@ export const StyleColorPositionConfigPage = memo(
       if (blockDraftWrite()) return;
       const keysSnapshot = selectedKeysRef.current;
       if (keysSnapshot.size === 0) {
-        toast.warning('请先勾选需要淘汰的款色');
+        toast.warning(t('请先勾选需要淘汰的款色', 'Please select styles/colors to mark as obsolete'));
         return;
       }
 
@@ -3058,9 +3269,13 @@ export const StyleColorPositionConfigPage = memo(
       colorDraftsRef.current = nextColor;
       setColorDrafts(nextColor);
       saveColorStatusDrafts(nextColor);
-      toast.warning(`已将勾选的 ${keysSnapshot.size} 项款色设为全站淘汰`);
+      toast.warning(
+        tf('已将勾选的 {count} 项款色设为全站淘汰', 'Set {count} selected item(s) to Obsolete globally', {
+          count: nf(keysSnapshot.size),
+        }),
+      );
       setSelectedKeys(new Set());
-    }, [blockDraftWrite, saveColorStatusDrafts, setColorDrafts]);
+    }, [blockDraftWrite, saveColorStatusDrafts, setColorDrafts, tf, nf]);
 
     // 12. 清空全部草稿
     const handleClearAllDrafts = useCallback(() => {
@@ -3074,8 +3289,8 @@ export const StyleColorPositionConfigPage = memo(
       setProductStatusDraftsState({});
       clearAllPositionDrafts();
       setSelectedKeys(new Set());
-      toast.info('已清除全部草稿修改');
-    }, []);
+      toast.info(t('已清除全部草稿修改', 'Cleared all draft changes'));
+    }, [t]);
 
     // 13. 载入 0903 初始规范
     const handleSync0903Standard = useCallback(async () => {
@@ -3093,12 +3308,13 @@ export const StyleColorPositionConfigPage = memo(
         setColorDrafts({});
         setProductStatusDrafts({});
         setProductStatusDraftsState({});
-        toast.success('已同步载入最新 0903 款式与产品定位标准！');
+        toast.success(t('已同步载入最新 0903 款式与产品定位标准！', 'Reloaded latest 0903 style & color position standards!'));
         await loadData();
-      } catch (err: any) {
-        toast.error(`载入定位标准失败: ${err?.message || '未知错误'}`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : t('未知错误', 'Unknown error');
+        toast.error(tf('载入定位标准失败: {message}', 'Failed to load position standards: {message}', { message }));
       }
-    }, [loadData, setColorDrafts, setDrafts, setProductStatusDrafts, setSpuDrafts]);
+    }, [loadData, setColorDrafts, setDrafts, setProductStatusDrafts, setSpuDrafts, t, tf]);
 
     // 14. Excel 导入与导出
     const handleImportExcel = useCallback(
@@ -3113,7 +3329,7 @@ export const StyleColorPositionConfigPage = memo(
         try {
           const result = await parseStylePositionsFromExcel(file);
           if (result.successCount === 0) {
-            toast.error('未从 Excel 中解析到有效款色定位数据');
+            toast.error(t('未从 Excel 中解析到有效款色定位数据', 'No valid position data parsed from Excel file'));
             return;
           }
 
@@ -3177,9 +3393,17 @@ export const StyleColorPositionConfigPage = memo(
           setSpuDrafts(nextSpuDrafts);
           saveSpuPositionDrafts(nextSpuDrafts);
 
-          toast.success(`成功导入 ${result.successCount} 项款色定位至草稿区！`);
+          toast.success(
+            tf('成功导入 {count} 项款色定位至草稿区！', 'Imported {count} position row(s) into drafts!', {
+              count: nf(result.successCount),
+            }),
+          );
         } catch (err) {
-          toast.error(`Excel 导入解析失败: ${String(err)}`);
+          toast.error(
+            tf('Excel 导入解析失败: {error}', 'Excel import failed: {error}', {
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          );
         } finally {
           if (fileInputRef.current) fileInputRef.current.value = '';
         }
@@ -3190,6 +3414,9 @@ export const StyleColorPositionConfigPage = memo(
         saveSpuPositionDrafts,
         setColorDrafts,
         setSpuDrafts,
+        nf,
+        t,
+        tf,
       ],
     );
 
@@ -3197,7 +3424,7 @@ export const StyleColorPositionConfigPage = memo(
     const handleConfirmSave = useCallback(
       async (operator: string, batchRemark: string) => {
         if (diffs.length === 0) {
-          toast.info('当前没有需要保存的修改');
+          toast.info(t('当前没有需要保存的修改', 'No changes to save'));
           return;
         }
         if (readOnly) {
@@ -3241,7 +3468,11 @@ export const StyleColorPositionConfigPage = memo(
               { chunkSize: CONFIG_CHANGE_SUBMIT_CHUNK_SIZE },
             );
             toast.success(
-              `已提交 ${updates.length} 项款色定位变更申请，待管理员审批通过后生效。`,
+              tf(
+                '已提交 {count} 项款色定位变更申请，待管理员审批通过后生效。',
+                'Submitted approval request for {count} position change(s); pending admin approval.',
+                { count: nf(updates.length) },
+              ),
             );
             clearSavedDrafts();
             setDiffDrawerOpen(false);
@@ -3283,7 +3514,7 @@ export const StyleColorPositionConfigPage = memo(
             clearSupersededTargetAndAllocationPositionDrafts(verifiedPositionChanges(crossPageChanges, positions), related);
           }
           toast.success(
-            MAINTENANCE_SAVED_MESSAGE,
+            td(MAINTENANCE_SAVED_MESSAGE),
           );
 
           clearSavedDrafts();
@@ -3291,15 +3522,16 @@ export const StyleColorPositionConfigPage = memo(
           setChangeRefreshToken((token) => token + 1);
         } catch (err) {
           const message =
-            (err instanceof Error ? err.message : String(err || '')).trim() || '保存失败，请稍后重试。';
+            (err instanceof Error ? err.message : String(err || '')).trim() ||
+            t('保存失败，请稍后重试。', 'Save failed, please try again later.');
           setSaveError(message);
-          toast.error(`保存失败：${message}`);
+          toast.error(tf('保存失败：{message}', 'Save failed: {message}', { message }));
         } finally {
           setSavingRequestId(undefined);
           setSaving(false);
         }
       },
-      [access, diffs, drafts, spuDrafts, colorDrafts, productStatusDrafts, readOnly],
+      [access, diffs, drafts, spuDrafts, colorDrafts, productStatusDrafts, readOnly, nf, t, td, tf],
     );
 
     // 16. 跳转至 SPU 深度分析页
@@ -3461,7 +3693,7 @@ export const StyleColorPositionConfigPage = memo(
       if (blockDraftWrite()) return;
       const rawInput = newSpuCode.trim();
       if (!rawInput) {
-        toast.error('请输入或选择有效款号 (SPU)');
+        toast.error(t('请输入或选择有效款号 (SPU)', 'Please enter or select a valid style (SPU)'));
         return;
       }
       // 权威款号优先：如果候选中或货盘中已存在该款（大小写不敏感匹配），优先复用已有权威款号的原始字面量，杜绝分裂
@@ -3511,7 +3743,13 @@ export const StyleColorPositionConfigPage = memo(
       handleCloseAddModal();
       setSearchQuery(spu);
       setSelectedPositionFilter('all');
-      toast.success(`已为款号【${spu}】录入款式定位草稿，点击右上角【对比并提交】即可保存。`);
+      toast.success(
+        tf(
+          '已为款号【{spu}】录入款式定位草稿，点击右上角【对比并提交】即可保存。',
+          'Added style tier draft for [{spu}]; click [Review & Submit] to save.',
+          { spu },
+        ),
+      );
     }, [
       blockDraftWrite,
       newSpuCode,
@@ -3524,6 +3762,7 @@ export const StyleColorPositionConfigPage = memo(
       saveSpuPositionDrafts,
       setSpuDrafts,
       handleCloseAddModal,
+      tf,
     ]);
 
     const moreFilterActiveCount =
@@ -3578,13 +3817,13 @@ export const StyleColorPositionConfigPage = memo(
               setSearchQuery(value);
               if (!value.trim()) clearFocus();
             }}
-            searchPlaceholder="搜索款号 SPU / SKC / 颜色 / SKU..."
+            searchPlaceholder={t('搜索款号 SPU / SKC / 颜色 / SKU...', 'Search SPU / SKC / Color / SKU...')}
             filters={
               <>
                 {/* 定位筛选器 (与点击卡片 100% 保持双向同步选中) */}
                 <PositionFilterPopover
                   value={selectedPositionFilter}
-                  options={POSITION_FILTER_OPTIONS}
+                  options={positionFilterOptions}
                   onChange={setSelectedPositionFilter}
                 />
 
@@ -3602,10 +3841,10 @@ export const StyleColorPositionConfigPage = memo(
                     <button
                       type="button"
                       className={`spu-popover-trigger ${moreFilterActiveCount > 0 ? 'active' : ''}`}
-                      aria-label="更多筛选"
+                      aria-label={t('更多筛选', 'More Filters')}
                     >
                       <SlidersHorizontal size={12} className="trigger-icon opacity-75" />
-                      <span className="trigger-label">更多筛选</span>
+                      <span className="trigger-label">{t('更多筛选', 'More Filters')}</span>
                       {moreFilterActiveCount > 0 && (
                         <span className="trigger-badge font-mono">{moreFilterActiveCount}</span>
                       )}
@@ -3619,7 +3858,7 @@ export const StyleColorPositionConfigPage = memo(
                     <div className="flex items-center justify-between border-b pb-2">
                       <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                         <SlidersHorizontal size={13} className="text-primary" />
-                        高级筛选与视图设置
+                        {t('高级筛选与视图设置', 'Advanced Filters & View')}
                       </span>
                       {moreFilterActiveCount > 0 && (
                         <button
@@ -3631,7 +3870,7 @@ export const StyleColorPositionConfigPage = memo(
                           }}
                           className="text-[11px] text-primary hover:underline cursor-pointer"
                         >
-                          清空高级筛选
+                          {t('清空高级筛选', 'Clear Filters')}
                         </button>
                       )}
                     </div>
@@ -3639,7 +3878,7 @@ export const StyleColorPositionConfigPage = memo(
                     {/* 性别筛选 (男女童其他，参考首页并复用) */}
                     <div className="space-y-1.5">
                       <span className="text-[11px] font-medium text-muted-foreground block">
-                        适用性别
+                        {t('适用性别', 'Gender')}
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {genderStats.map((item) => {
@@ -3665,8 +3904,8 @@ export const StyleColorPositionConfigPage = memo(
                                   : 'bg-foreground/5 text-muted-foreground border-border/70 hover:bg-foreground/10'
                               }`}
                             >
-                              {item.gender === 'all' ? '全部' : item.gender}
-                              {typeof item.count === 'number' ? ` (${item.count})` : ''}
+                              {item.gender === 'all' ? t('全部', 'All') : td(item.gender)}
+                              {typeof item.count === 'number' ? ` (${nf(item.count)})` : ''}
                             </button>
                           );
                         })}
@@ -3676,7 +3915,7 @@ export const StyleColorPositionConfigPage = memo(
                     {/* PMC / 工艺筛选 */}
                     <div className="space-y-1.5">
                       <span className="text-[11px] font-medium text-muted-foreground block">
-                        工艺 / PMC 分类
+                        {t('工艺 / PMC 分类', 'Craft / PMC Category')}
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {availablePmcs.map((pmc) => {
@@ -3698,7 +3937,7 @@ export const StyleColorPositionConfigPage = memo(
                                   : 'bg-foreground/5 text-muted-foreground border-border/70 hover:bg-foreground/10'
                               }`}
                             >
-                              {pmc}
+                              {td(pmc)}
                             </button>
                           );
                         })}
@@ -3708,7 +3947,9 @@ export const StyleColorPositionConfigPage = memo(
                     {/* 快捷开关 */}
                     <div className="pt-2 border-t space-y-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-foreground">仅看待存草稿 ({dirtyCount})</span>
+                        <span className="text-foreground">
+                          {tf('仅看待存草稿 ({count})', 'Drafts Only ({count})', { count: nf(dirtyCount) })}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setOnlyDrafts(!onlyDrafts)}
@@ -3725,7 +3966,7 @@ export const StyleColorPositionConfigPage = memo(
                       </div>
 
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-foreground">仅看淘汰款</span>
+                        <span className="text-foreground">{t('仅看淘汰款', 'Obsolete Styles Only')}</span>
                         <button
                           type="button"
                           onClick={() => setOnlyEliminated(!onlyEliminated)}
@@ -3755,7 +3996,9 @@ export const StyleColorPositionConfigPage = memo(
                         ) : (
                           <ChevronDown className="w-3.5 h-3.5" />
                         )}
-                        {isAllExpanded ? '收起全部款号卡片' : '展开全部款号卡片'}
+                        {isAllExpanded
+                          ? t('收起全部款号卡片', 'Collapse All Style Cards')
+                          : t('展开全部款号卡片', 'Expand All Style Cards')}
                       </Button>
                     </div>
                   </PopoverContent>
@@ -3767,7 +4010,7 @@ export const StyleColorPositionConfigPage = memo(
                 value={sortBy}
                 sortOrder={sortOrder}
                 onSortOrderChange={setSortOrder}
-                options={SORT_OPTIONS}
+                options={sortOptions}
                 onChange={(val) => setSortBy(val as PositionSortKey)}
               />
             }
@@ -3776,10 +4019,26 @@ export const StyleColorPositionConfigPage = memo(
             stats={
               <>
                 <span>
-                  共 <b>{totalFilteredSpus}</b> 款 / <b>{totalFilteredColors}</b> 项款色
+                  {isEn ? (
+                    <>
+                      <b>{nf(totalFilteredSpus)}</b> styles / <b>{nf(totalFilteredColors)}</b> SKCs
+                    </>
+                  ) : (
+                    <>
+                      共 <b>{nf(totalFilteredSpus)}</b> 款 / <b>{nf(totalFilteredColors)}</b> 项款色
+                    </>
+                  )}
                 </span>
                 <span>
-                  待存 <b>{dirtyCount}</b>
+                  {isEn ? (
+                    <>
+                      Drafts <b>{nf(dirtyCount)}</b>
+                    </>
+                  ) : (
+                    <>
+                      待存 <b>{nf(dirtyCount)}</b>
+                    </>
+                  )}
                 </span>
               </>
             }
@@ -3794,10 +4053,10 @@ export const StyleColorPositionConfigPage = memo(
                         ? 'bg-background text-primary font-semibold shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
-                    title="纯表格视图：AG Grid 高密度矩阵编辑、框选粘贴"
+                    title={t('纯表格视图：AG Grid 高密度矩阵编辑、框选粘贴', 'Table View: High-density AG Grid matrix editing & paste')}
                   >
                     <Table2 className="w-3.5 h-3.5" />
-                    <span>表格视图</span>
+                    <span>{t('表格视图', 'Table')}</span>
                   </button>
                   <button
                     type="button"
@@ -3807,10 +4066,10 @@ export const StyleColorPositionConfigPage = memo(
                         ? 'bg-background text-primary font-semibold shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
-                    title="卡片视图：按款折叠展开颜色与尺码"
+                    title={t('卡片视图：按款折叠展开颜色与尺码', 'Card View: Expandable style cards with colors & sizes')}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>卡片视图</span>
+                    <span>{t('卡片视图', 'Cards')}</span>
                   </button>
                 </div>
 
@@ -3831,19 +4090,20 @@ export const StyleColorPositionConfigPage = memo(
                   className="gap-1.5 text-xs cursor-pointer border-dashed border-primary/40 hover:bg-primary/10 text-primary font-medium"
                   title={
                     readOnly
-                      ? '当前角色仅可查看，无法录入定位'
-                      : '给原本没定位的款或新品款号录入定位'
+                      ? t('当前角色仅可查看，无法录入定位', 'Read-only role: cannot add style positions')
+                      : t('给原本没定位的款或新品款号录入定位', 'Add tiers for unassigned or new-arrival styles')
                   }
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  录入新定位
+                  {t('录入新定位', 'Add Style Tier')}
                 </Button>
 
                 <MaintenanceMoreMenu
                   onOpenAuditHistory={() => setAuditDrawerOpen(true)}
                   onExport={() => {
                     void exportStylePositionsToExcel(allSpuGroups).catch((err: unknown) => {
-                      toast.error(`导出失败：${err instanceof Error ? err.message : '未知错误'}`);
+                      const msg = err instanceof Error ? err.message : t('未知错误', 'Unknown error');
+                      toast.error(tf('导出失败：{message}', 'Export failed: {message}', { message: msg }));
                     });
                   }}
                   onOpenChangeRecords={() => setConfigChangeDrawerOpen(true)}
@@ -3856,7 +4116,7 @@ export const StyleColorPositionConfigPage = memo(
                           className="gap-2 cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5 text-primary" />
-                          <span>新品自动定位同步</span>
+                          <span>{t('新品自动定位同步', 'New-Product Auto-Position')}</span>
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuItem
@@ -3864,14 +4124,14 @@ export const StyleColorPositionConfigPage = memo(
                         className="gap-2 cursor-pointer"
                       >
                         <HelpCircle className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>规范指南</span>
+                        <span>{t('规范指南', 'Tier Guidelines')}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={handleSync0903Standard}
                         className="gap-2 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>载入标准定位</span>
+                        <span>{t('载入标准定位', 'Reload Standard Tiers')}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => fileInputRef.current?.click()}
@@ -3879,7 +4139,7 @@ export const StyleColorPositionConfigPage = memo(
                         className="gap-2 cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>导入 Excel</span>
+                        <span>{t('导入 Excel', 'Import Excel')}</span>
                       </DropdownMenuItem>
                       {dirtyCount > 0 && (
                         <>
@@ -3889,7 +4149,7 @@ export const StyleColorPositionConfigPage = memo(
                             className="gap-2 text-destructive cursor-pointer"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span>清空所有草稿 ({dirtyCount})</span>
+                            <span>{tf('清空所有草稿 ({count})', 'Clear All Drafts ({count})', { count: nf(dirtyCount) })}</span>
                           </DropdownMenuItem>
                         </>
                       )}
@@ -3926,8 +4186,8 @@ export const StyleColorPositionConfigPage = memo(
                 : ''
             }`}
           >
-            <span className="sp-stat-pill-label">总款数</span>
-            <span className="sp-stat-pill-val">{statistics.totalSpu}</span>
+            <span className="sp-stat-pill-label">{t('总款数', 'Styles')}</span>
+            <span className="sp-stat-pill-val">{nf(statistics.totalSpu)}</span>
           </button>
 
           <button
@@ -3939,8 +4199,8 @@ export const StyleColorPositionConfigPage = memo(
             }}
             className="sp-stat-pill"
           >
-            <span className="sp-stat-pill-label">总款色</span>
-            <span className="sp-stat-pill-val">{statistics.totalSkc}</span>
+            <span className="sp-stat-pill-label">{t('总款色', 'SKCs')}</span>
+            <span className="sp-stat-pill-val">{nf(statistics.totalSkc)}</span>
           </button>
 
           <button
@@ -3949,12 +4209,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('T0');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('T0') ? 'is-active' : ''}`}
-            title={`T0 (${activeCountryLabel})`}
+            title={`T0 (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
             <span className="sp-stat-pill-label">T0</span>
             <span className="sp-stat-pill-val text-amber-600 dark:text-amber-400">
-              {statistics.t0Count}
+              {nf(statistics.t0Count)}
             </span>
           </button>
 
@@ -3964,12 +4224,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('T1');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('T1') ? 'is-active' : ''}`}
-            title={`T1 (${activeCountryLabel})`}
+            title={`T1 (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
             <span className="sp-stat-pill-label">T1</span>
             <span className="sp-stat-pill-val text-blue-600 dark:text-blue-400">
-              {statistics.t1Count}
+              {nf(statistics.t1Count)}
             </span>
           </button>
 
@@ -3979,12 +4239,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('T2');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('T2') ? 'is-active' : ''}`}
-            title={`T2 (${activeCountryLabel})`}
+            title={`T2 (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
             <span className="sp-stat-pill-label">T2</span>
             <span className="sp-stat-pill-val text-emerald-600 dark:text-emerald-400">
-              {statistics.t2Count}
+              {nf(statistics.t2Count)}
             </span>
           </button>
 
@@ -3994,12 +4254,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('新品');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('新品') ? 'is-active' : ''}`}
-            title={`新品 (${activeCountryLabel})`}
+            title={`${getPositionTierLabel('新品', true, locale)} (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
-            <span className="sp-stat-pill-label">新品</span>
+            <span className="sp-stat-pill-label">{getPositionTierLabel('新品', true, locale)}</span>
             <span className="sp-stat-pill-val text-purple-600 dark:text-purple-400">
-              {statistics.newCount}
+              {nf(statistics.newCount)}
             </span>
           </button>
 
@@ -4009,12 +4269,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('礼品');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('礼品') ? 'is-active' : ''}`}
-            title={`礼品 (${activeCountryLabel})`}
+            title={`${getPositionTierLabel('礼品', true, locale)} (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" />
-            <span className="sp-stat-pill-label">礼品</span>
+            <span className="sp-stat-pill-label">{getPositionTierLabel('礼品', true, locale)}</span>
             <span className="sp-stat-pill-val text-cyan-600 dark:text-cyan-400">
-              {statistics.giftCount}
+              {nf(statistics.giftCount)}
             </span>
           </button>
 
@@ -4024,12 +4284,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('淘汰');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('淘汰') ? 'is-active' : ''}`}
-            title={`淘汰 (${activeCountryLabel})`}
+            title={`${getPositionTierLabel('淘汰', false, locale)} (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-            <span className="sp-stat-pill-label">淘汰</span>
+            <span className="sp-stat-pill-label">{getPositionTierLabel('淘汰', false, locale)}</span>
             <span className="sp-stat-pill-val text-rose-600 dark:text-rose-400">
-              {statistics.eliminatedCount}
+              {nf(statistics.eliminatedCount)}
             </span>
           </button>
 
@@ -4039,12 +4299,12 @@ export const StyleColorPositionConfigPage = memo(
               handleTogglePositionTierStat('未找到');
             }}
             className={`sp-stat-pill ${selectedPositionTierSet.has('未找到') ? 'is-active' : ''}`}
-            title={`未定位 (${activeCountryLabel})`}
+            title={`${getPositionTierLabel('未找到', false, locale)} (${tc(activeCountryLabel)})`}
           >
             <span className="w-2 h-2 rounded-full bg-muted-foreground/60 shrink-0" />
-            <span className="sp-stat-pill-label">未定位</span>
+            <span className="sp-stat-pill-label">{getPositionTierLabel('未找到', false, locale)}</span>
             <span className="sp-stat-pill-val text-muted-foreground font-mono">
-              {statistics.unassignedCount}
+              {nf(statistics.unassignedCount)}
             </span>
           </button>
         </div>
@@ -4054,31 +4314,31 @@ export const StyleColorPositionConfigPage = memo(
           <div className="sp-batch-toolbar">
             <div className="flex items-center gap-3 text-xs flex-wrap">
               <span className="font-bold text-primary">
-                已勾选 {selectedKeys.size} 项款色
+                {tf('已勾选 {count} 项款色', 'Selected {count} SKC(s)', { count: nf(selectedKeys.size) })}
               </span>
               <span className="text-muted-foreground">|</span>
 
               {/* 适用站点选择 */}
               <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">适用范围:</span>
+                <span className="text-muted-foreground">{t('适用范围:', 'Scope:')}</span>
                 <Select value={batchCountry} onValueChange={setBatchCountry}>
                   <SelectTrigger size="xs" className="min-w-[116px] bg-background">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="frosted-popover">
-                    <SelectItem value="all">适用全部五国</SelectItem>
-                    <SelectItem value="thailand">仅泰国</SelectItem>
-                    <SelectItem value="philippines">仅菲律宾</SelectItem>
-                    <SelectItem value="indonesia">仅印尼</SelectItem>
-                    <SelectItem value="malaysia">仅马来</SelectItem>
-                    <SelectItem value="vietnam">仅越南</SelectItem>
+                    <SelectItem value="all">{t('适用全部五国', 'All 5 Markets')}</SelectItem>
+                    <SelectItem value="thailand">{t('仅泰国', 'Thailand Only')}</SelectItem>
+                    <SelectItem value="philippines">{t('仅菲律宾', 'Philippines Only')}</SelectItem>
+                    <SelectItem value="indonesia">{t('仅印尼', 'Indonesia Only')}</SelectItem>
+                    <SelectItem value="malaysia">{t('仅马来', 'Malaysia Only')}</SelectItem>
+                    <SelectItem value="vietnam">{t('仅越南', 'Vietnam Only')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {/* 批量设置色级在售状态 */}
               <div className="flex items-center gap-1.5 border-l pl-3 border-border/70">
-                <span className="text-muted-foreground">产品定位:</span>
+                <span className="text-muted-foreground">{t('产品定位:', 'Color Status:')}</span>
                 <Select value={batchStatus} onValueChange={(v) => setBatchStatus(v as ColorStatus)}>
                   <SelectTrigger size="xs" className="min-w-[88px] bg-background font-medium">
                     <SelectValue />
@@ -4086,7 +4346,7 @@ export const StyleColorPositionConfigPage = memo(
                   <SelectContent className="frosted-popover">
                     {COLOR_STATUSES.map((s) => (
                       <SelectItem key={s} value={s}>
-                        {COLOR_STATUS_CONFIGS[s].label}
+                        {getColorStatusLabel(s, true, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -4097,21 +4357,21 @@ export const StyleColorPositionConfigPage = memo(
                   disabled={readOnly}
                   className="h-7 text-xs px-2.5 cursor-pointer"
                 >
-                  应用产品定位
+                  {t('应用产品定位', 'Apply Status')}
                 </Button>
               </div>
 
               {/* 批量设置 SPU 款式定位 */}
               <div className="flex items-center gap-1.5 border-l pl-3 border-border/70">
-                <span className="text-muted-foreground">款式定位:</span>
+                <span className="text-muted-foreground">{t('款式定位:', 'Style Tier:')}</span>
                 <Select value={batchTier} onValueChange={(v) => setBatchTier(v as PositionTier)}>
                   <SelectTrigger size="xs" className="min-w-[88px] bg-background font-medium">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="frosted-popover">
-                    {POSITION_TIERS.filter((t) => t !== '未找到').map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {POSITION_TIER_CONFIGS[t].label}
+                    {POSITION_TIERS.filter((tierOpt) => tierOpt !== '未找到').map((tierOpt) => (
+                      <SelectItem key={tierOpt} value={tierOpt}>
+                        {getPositionTierLabel(tierOpt, false, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -4123,20 +4383,20 @@ export const StyleColorPositionConfigPage = memo(
                   disabled={readOnly}
                   className="h-7 text-xs px-2.5 cursor-pointer"
                 >
-                  应用款式定位
+                  {t('应用款式定位', 'Apply Tier')}
                 </Button>
               </div>
 
               {/* 批量设置商品状态 */}
               <div className="flex items-center gap-1.5 border-l pl-3 border-border/70">
-                <span className="text-muted-foreground">商品状态:</span>
+                <span className="text-muted-foreground">{t('商品状态:', 'Product Status:')}</span>
                 <Select value={batchProductStatus} onValueChange={setBatchProductStatus}>
                   <SelectTrigger size="xs" className="min-w-[144px] bg-background font-medium">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="frosted-popover">
-                    <SelectItem value="停售">停售</SelectItem>
-                    <SelectItem value="">设为在售 (清除停售)</SelectItem>
+                    <SelectItem value="停售">{t('停售', 'Discontinued')}</SelectItem>
+                    <SelectItem value="">{t('设为在售 (清除停售)', 'On Sale (Clear Discontinued)')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button
@@ -4146,7 +4406,7 @@ export const StyleColorPositionConfigPage = memo(
                   disabled={readOnly}
                   className="h-7 text-xs px-2.5 cursor-pointer"
                 >
-                  应用商品状态
+                  {t('应用商品状态', 'Apply')}
                 </Button>
               </div>
 
@@ -4159,7 +4419,7 @@ export const StyleColorPositionConfigPage = memo(
                 className="h-7 text-xs px-2.5 cursor-pointer gap-1"
               >
                 <ShieldAlert size={12} />
-                一键全站淘汰
+                {t('一键全站淘汰', 'Obsolete Globally')}
               </Button>
             </div>
 
@@ -4169,7 +4429,7 @@ export const StyleColorPositionConfigPage = memo(
               onClick={() => setSelectedKeys(new Set())}
               className="h-7 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              取消勾选
+              {t('取消勾选', 'Clear Selection')}
             </Button>
           </div>
         )}
@@ -4220,17 +4480,17 @@ export const StyleColorPositionConfigPage = memo(
             <div className="py-16 text-center text-muted-foreground text-xs">
               <div className="flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                正在加载定位数据...
+                {t('正在加载定位数据...', 'Loading position data...')}
               </div>
             </div>
           ) : filteredSpuGroups.length === 0 ? (
             <OperationalEmptyState>
               <div className="flex flex-col items-center justify-center gap-1.5 py-6">
                 <span className="text-sm font-semibold text-foreground">
-                  未找到符合条件的款色定位记录
+                  {t('未找到符合条件的款色定位记录', 'No matching style/color position records found')}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  请调整上方搜索关键词、品类筛选或指标过滤条件
+                  {t('请调整上方搜索关键词、品类筛选或指标过滤条件', 'Adjust your search keywords, category filters, or tier filters above')}
                 </span>
               </div>
             </OperationalEmptyState>
@@ -4304,11 +4564,21 @@ export const StyleColorPositionConfigPage = memo(
         {/* 6. 底部浮动草稿操作坞 */}
         {!readOnly && dirtyCount > 0 && (
           <DraftDock
-            message={<>当前有 {dirtyCount} 项定位修改待提交</>}
-            hint={`(涉及 ${affectedDraftSpuCount} 款 SPU)`}
-            discardLabel="清空草稿"
+            message={
+              <>
+                {tf('当前有 {count} 项定位修改待提交', '{count} position change(s) pending submission', {
+                  count: nf(dirtyCount),
+                })}
+              </>
+            }
+            hint={tf('(涉及 {count} 款 SPU)', '(across {count} style(s))', {
+              count: nf(affectedDraftSpuCount),
+            })}
+            discardLabel={t('清空草稿', 'Clear Drafts')}
             onDiscard={handleClearAllDrafts}
-            commitLabel={`对比并提交 (${dirtyCount})`}
+            commitLabel={tf('对比并提交 ({count})', 'Review & Submit ({count})', {
+              count: nf(dirtyCount),
+            })}
             onCommit={() => setDiffDrawerOpen(true)}
           />
         )}
@@ -4332,7 +4602,7 @@ export const StyleColorPositionConfigPage = memo(
           open={auditDrawerOpen}
           onClose={() => setAuditDrawerOpen(false)}
           defaultDomain="style-position"
-          title="款号颜色定位配置变更审计与修改历史"
+          title={t('款号颜色定位配置变更审计与修改历史', 'Style & Color Position Audit Log')}
           resolveStyleImage={resolveAuditStyleImage}
           resolveSkcCode={resolveAuditSkcCode}
           onPreviewImage={openImagePreview}
@@ -4375,10 +4645,10 @@ export const StyleColorPositionConfigPage = memo(
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-foreground">
-                      录入款号定位配置
+                      {t('录入款号定位配置', 'Add Style Tier Configuration')}
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      为原本未定位的款号或新品补充维护各站点款式定位
+                      {t('为原本未定位的款号或新品补充维护各站点款式定位', 'Configure market style tiers for unassigned or new-arrival styles')}
                     </p>
                   </div>
                 </div>
@@ -4386,7 +4656,7 @@ export const StyleColorPositionConfigPage = memo(
                   type="button"
                   onClick={handleCloseAddModal}
                   className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  title="关闭"
+                  title={t('关闭', 'Close')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4397,10 +4667,10 @@ export const StyleColorPositionConfigPage = memo(
                 <div className="relative" ref={spuDropdownRef}>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-semibold text-foreground">
-                      款号 (SPU) <span className="text-destructive">*</span>
+                      {t('款号 (SPU)', 'Style (SPU)')} <span className="text-destructive">*</span>
                     </label>
                     <span className="text-xs text-muted-foreground">
-                      支持输入搜索已有款，或直接输入新货号录入
+                      {t('支持输入搜索已有款，或直接输入新货号录入', 'Search an existing style or enter a new SPU directly')}
                     </span>
                   </div>
                   <div className="relative">
@@ -4411,7 +4681,7 @@ export const StyleColorPositionConfigPage = memo(
                         setIsSpuDropdownOpen(true);
                       }}
                       onFocus={() => setIsSpuDropdownOpen(true)}
-                      placeholder="搜索或选择货盘款号，也可输入新品款号..."
+                      placeholder={t('搜索或选择货盘款号，也可输入新品款号...', 'Search or select SPU, or enter a new style...')}
                       className="h-10 pr-20 text-sm font-mono bg-background rounded-lg shadow-2xs"
                       autoFocus
                     />
@@ -4424,7 +4694,7 @@ export const StyleColorPositionConfigPage = memo(
                             setIsSpuDropdownOpen(true);
                           }}
                           className="hover:text-foreground cursor-pointer p-1.5 rounded-md hover:bg-muted transition-colors"
-                          title="清空"
+                          title={t('清空', 'Clear')}
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -4433,7 +4703,7 @@ export const StyleColorPositionConfigPage = memo(
                         type="button"
                         onClick={() => setIsSpuDropdownOpen((prev) => !prev)}
                         className="hover:text-foreground cursor-pointer p-1.5 rounded-md hover:bg-muted transition-colors"
-                        title={isSpuDropdownOpen ? '收起候选列表' : '展开候选列表'}
+                        title={isSpuDropdownOpen ? t('收起候选列表', 'Collapse candidates') : t('展开候选列表', 'Expand candidates')}
                       >
                         <ChevronDown
                           className={`w-4 h-4 transition-transform duration-150 ${
@@ -4449,7 +4719,7 @@ export const StyleColorPositionConfigPage = memo(
                     <div className="glass-modal-nested-popover absolute left-0 right-0 top-full mt-1.5 z-50 frosted-popover text-popover-foreground border border-border shadow-2xl rounded-xl overflow-hidden animate-in fade-in-50 zoom-in-95">
                       <div className="px-3 py-2 bg-muted/40 border-b border-border flex items-center justify-between text-xs">
                         <span className="text-muted-foreground font-medium">
-                          候选款号 ({filteredSpuOptions.length})
+                          {tf('候选款号 ({count})', 'Candidates ({count})', { count: nf(filteredSpuOptions.length) })}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -4461,7 +4731,7 @@ export const StyleColorPositionConfigPage = memo(
                                 : 'text-muted-foreground hover:bg-muted'
                             }`}
                           >
-                            全部 ({availableSpuOptions.length})
+                            {tf('全部 ({count})', 'All ({count})', { count: nf(availableSpuOptions.length) })}
                           </button>
                           <button
                             type="button"
@@ -4472,7 +4742,7 @@ export const StyleColorPositionConfigPage = memo(
                                 : 'text-muted-foreground hover:bg-muted'
                             }`}
                           >
-                            未定位 ({unassignedSpuCount})
+                            {tf('未定位 ({count})', 'Unassigned ({count})', { count: nf(unassignedSpuCount) })}
                           </button>
                         </div>
                       </div>
@@ -4499,7 +4769,7 @@ export const StyleColorPositionConfigPage = memo(
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
-                                    <span>款</span>
+                                    <span>{t('款', 'SPU')}</span>
                                   )}
                                 </div>
                                 <div className="flex-1 min-w-0">
@@ -4509,22 +4779,22 @@ export const StyleColorPositionConfigPage = memo(
                                     </span>
                                     {opt.isUnassigned ? (
                                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold shrink-0">
-                                        未定位
+                                        {t('未定位', 'Unassigned')}
                                       </span>
                                     ) : (
                                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium shrink-0">
-                                        已配置
+                                        {t('已配置', 'Configured')}
                                       </span>
                                     )}
                                   </div>
                                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate mt-1">
-                                    <span>{opt.leafCategory || opt.category}</span>
+                                    <span>{td(opt.leafCategory || opt.category)}</span>
                                     <span>·</span>
-                                    <span>{opt.gender}</span>
+                                    <span>{td(opt.gender)}</span>
                                     {opt.sales7d > 0 && (
                                       <>
                                         <span>·</span>
-                                        <span>7日销 {opt.sales7d}</span>
+                                        <span>{tf('7日销 {count}', '7D Sales {count}', { count: nf(opt.sales7d) })}</span>
                                       </>
                                     )}
                                   </div>
@@ -4537,7 +4807,7 @@ export const StyleColorPositionConfigPage = memo(
                           })
                         ) : (
                           <div className="p-4 text-center text-xs text-muted-foreground space-y-2">
-                            <div>未在货盘中检索到匹配款号</div>
+                            <div>{t('未在货盘中检索到匹配款号', 'No matching style found in catalog')}</div>
                             {newSpuCode.trim() && (
                               <Button
                                 type="button"
@@ -4546,7 +4816,9 @@ export const StyleColorPositionConfigPage = memo(
                                 className="h-8 text-xs cursor-pointer"
                                 onClick={() => setIsSpuDropdownOpen(false)}
                               >
-                                直接录入新品款号【{newSpuCode.trim()}】
+                                {tf('直接录入新品款号【{spu}】', 'Add New Style [{spu}] Directly', {
+                                  spu: newSpuCode.trim(),
+                                })}
                               </Button>
                             )}
                           </div>
@@ -4561,38 +4833,38 @@ export const StyleColorPositionConfigPage = memo(
                   <div className="p-3.5 rounded-xl border border-border/80 bg-muted/20 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground">货盘属性自动识别</span>
+                        <span className="font-semibold text-foreground">{t('货盘属性自动识别', 'Auto-Matched Catalog Info')}</span>
                         <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          已关联货盘
+                          {t('已关联货盘', 'Catalog Linked')}
                         </span>
                       </div>
                       <div className="text-[11px] text-muted-foreground">
-                        款号：<span className="font-mono font-bold text-foreground">{matchedSpuOption.spu}</span>
+                        {t('款号：', 'SPU: ')}<span className="font-mono font-bold text-foreground">{matchedSpuOption.spu}</span>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                       <div className="px-2.5 py-1.5 rounded-lg bg-card border border-border/50 flex flex-col">
-                        <span className="text-[10px] text-muted-foreground">品类</span>
-                        <span className="font-medium text-xs text-foreground truncate" title={matchedSpuOption.leafCategory || matchedSpuOption.category}>
-                          {matchedSpuOption.leafCategory || matchedSpuOption.category || '未分类'}
+                        <span className="text-[10px] text-muted-foreground">{t('品类', 'Category')}</span>
+                        <span className="font-medium text-xs text-foreground truncate" title={td(matchedSpuOption.leafCategory || matchedSpuOption.category)}>
+                          {td(matchedSpuOption.leafCategory || matchedSpuOption.category || '未分类')}
                         </span>
                       </div>
                       <div className="px-2.5 py-1.5 rounded-lg bg-card border border-border/50 flex flex-col">
-                        <span className="text-[10px] text-muted-foreground">适用性别</span>
+                        <span className="text-[10px] text-muted-foreground">{t('适用性别', 'Gender')}</span>
                         <span className="font-medium text-xs text-foreground">
-                          {matchedSpuOption.gender || '通用'}
+                          {td(matchedSpuOption.gender || '通用')}
                         </span>
                       </div>
                       <div className="px-2.5 py-1.5 rounded-lg bg-card border border-border/50 flex flex-col">
-                        <span className="text-[10px] text-muted-foreground">7日销 / 30日销</span>
+                        <span className="text-[10px] text-muted-foreground">{t('7日销 / 30日销', '7D / 30D Sales')}</span>
                         <span className="font-medium text-xs text-foreground">
-                          {matchedSpuOption.sales7d} / {matchedSpuOption.sales30d} 件
+                          {nf(matchedSpuOption.sales7d)} / {nf(matchedSpuOption.sales30d)} {t('件', 'prs')}
                         </span>
                       </div>
                       <div className="px-2.5 py-1.5 rounded-lg bg-card border border-border/50 flex flex-col">
-                        <span className="text-[10px] text-muted-foreground">可用库存</span>
+                        <span className="text-[10px] text-muted-foreground">{t('可用库存', 'Avail. Stock')}</span>
                         <span className="font-medium text-xs text-foreground">
-                          {matchedSpuOption.availableStock} 件
+                          {nf(matchedSpuOption.availableStock)} {t('件', 'prs')}
                         </span>
                       </div>
                     </div>
@@ -4601,22 +4873,28 @@ export const StyleColorPositionConfigPage = memo(
                   <div className="p-3.5 rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 space-y-1.5 text-muted-foreground">
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground">新品款号识别</span>
+                        <span className="font-semibold text-foreground">{t('新品款号识别', 'New Style Detected')}</span>
                         <span className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
-                          货盘未关联（新录入）
+                          {t('货盘未关联（新录入）', 'Not in Catalog (Manual Entry)')}
                         </span>
                       </div>
                       <span className="text-[11px] font-mono text-muted-foreground">
-                        待录入：<span className="font-bold text-foreground">{newSpuCode.trim()}</span>
+                        {t('待录入：', 'SPU: ')}<span className="font-bold text-foreground">{newSpuCode.trim()}</span>
                       </span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      该款号当前货盘暂无记录，系统将作为新品款式定位录入，品类默认标记为未分类，无需手动填写品类与性别。
+                      {t(
+                        '该款号当前货盘暂无记录，系统将作为新品款式定位录入，品类默认标记为未分类，无需手动填写品类与性别。',
+                        'No catalog record found for this SPU. It will be added as a new style with category Unclassified; no manual category/gender input is required.',
+                      )}
                     </p>
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-xl border border-dashed border-border/70 bg-muted/10 text-center text-xs text-muted-foreground">
-                    请在上方输入或选择款号，系统将自动关联品类与性别，无需手动填写
+                    {t(
+                      '请在上方输入或选择款号，系统将自动关联品类与性别，无需手动填写',
+                      'Enter or select an SPU above; category and gender will be linked automatically.',
+                    )}
                   </div>
                 )}
 
@@ -4625,17 +4903,17 @@ export const StyleColorPositionConfigPage = memo(
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs font-semibold text-foreground block">
-                        各站点初始款式定位等级
+                        {t('各站点初始款式定位等级', 'Initial Market Style Tiers')}
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        默认选中新品，也可针对单个国家自定义或一键同步
+                        {t('默认选中新品，也可针对单个国家自定义或一键同步', 'Defaults to New Arrival; customize per market or apply to all')}
                       </span>
                     </div>
 
                     {/* 快捷一键设置全站定位按钮组 */}
                     <div className="flex items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border/60">
                       <span className="text-[10px] text-muted-foreground px-1.5 font-medium">
-                        一键设置:
+                        {t('一键设置:', 'Apply All:')}
                       </span>
                       <button
                         type="button"
@@ -4645,9 +4923,9 @@ export const StyleColorPositionConfigPage = memo(
                             ? 'bg-purple-600 text-white shadow-2xs'
                             : 'bg-card hover:bg-muted text-foreground border border-border/40'
                         }`}
-                        title="将全部站点定位设为新品"
+                        title={t('将全部站点定位设为新品', 'Set all markets to New Arrival')}
                       >
-                        新品
+                        {getPositionTierLabel('新品', true, locale)}
                       </button>
                       <button
                         type="button"
@@ -4657,7 +4935,7 @@ export const StyleColorPositionConfigPage = memo(
                             ? 'bg-amber-600 text-white shadow-2xs'
                             : 'bg-card hover:bg-muted text-foreground border border-border/40'
                         }`}
-                        title="将全部站点定位设为T0"
+                        title={t('将全部站点定位设为T0', 'Set all markets to T0')}
                       >
                         T0
                       </button>
@@ -4669,7 +4947,7 @@ export const StyleColorPositionConfigPage = memo(
                             ? 'bg-blue-600 text-white shadow-2xs'
                             : 'bg-card hover:bg-muted text-foreground border border-border/40'
                         }`}
-                        title="将全部站点定位设为T1"
+                        title={t('将全部站点定位设为T1', 'Set all markets to T1')}
                       >
                         T1
                       </button>
@@ -4681,7 +4959,7 @@ export const StyleColorPositionConfigPage = memo(
                             ? 'bg-emerald-600 text-white shadow-2xs'
                             : 'bg-card hover:bg-muted text-foreground border border-border/40'
                         }`}
-                        title="将全部站点定位设为T2"
+                        title={t('将全部站点定位设为T2', 'Set all markets to T2')}
                       >
                         T2
                       </button>
@@ -4695,7 +4973,7 @@ export const StyleColorPositionConfigPage = memo(
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-muted text-muted-foreground">
                             TH
                           </span>
-                          泰国
+                          {t('泰国', 'Thailand')}
                         </span>
                       </div>
                       <PositionTierSelector
@@ -4713,7 +4991,7 @@ export const StyleColorPositionConfigPage = memo(
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-muted text-muted-foreground">
                             PH
                           </span>
-                          菲律宾
+                          {t('菲律宾', 'Philippines')}
                         </span>
                       </div>
                       <PositionTierSelector
@@ -4731,7 +5009,7 @@ export const StyleColorPositionConfigPage = memo(
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-muted text-muted-foreground">
                             ID
                           </span>
-                          印尼
+                          {t('印尼', 'Indonesia')}
                         </span>
                       </div>
                       <PositionTierSelector
@@ -4749,7 +5027,7 @@ export const StyleColorPositionConfigPage = memo(
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-muted text-muted-foreground">
                             MY
                           </span>
-                          马来
+                          {t('马来', 'Malaysia')}
                         </span>
                       </div>
                       <PositionTierSelector
@@ -4767,7 +5045,7 @@ export const StyleColorPositionConfigPage = memo(
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-muted text-muted-foreground">
                             VN
                           </span>
-                          越南
+                          {t('越南', 'Vietnam')}
                         </span>
                       </div>
                       <PositionTierSelector
@@ -4788,13 +5066,13 @@ export const StyleColorPositionConfigPage = memo(
                   onClick={handleCloseAddModal}
                   className="h-9 px-4 text-xs font-medium cursor-pointer"
                 >
-                  取消
+                  {t('取消', 'Cancel')}
                 </Button>
                 <Button
                   onClick={handleAddNewSpu}
                   className="h-9 px-5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm cursor-pointer"
                 >
-                  确认录入草稿
+                  {t('确认录入草稿', 'Add to Drafts')}
                 </Button>
               </div>
             </div>
@@ -4823,14 +5101,16 @@ export const StyleColorPositionConfigPage = memo(
                     {skuModalContext.colorRow.color}
                   </span>
                   <span className="text-muted-foreground">
-                    尺码细分维护 · 共 {skuModalContext.colorRow.skus.length} 个尺码
+                    {tf('尺码细分维护 · 共 {count} 个尺码', 'Size Maintenance · {count} size(s)', {
+                      count: nf(skuModalContext.colorRow.skus.length),
+                    })}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSkuModalTarget(null)}
                   className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="关闭尺码细分弹窗"
+                  aria-label={t('关闭尺码细分弹窗', 'Close size maintenance dialog')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4839,26 +5119,26 @@ export const StyleColorPositionConfigPage = memo(
                 <table className="w-full text-xs border-collapse">
                   <thead>
                     <tr className="bg-muted/30 border-b text-[11px] text-muted-foreground">
-                      <th className="py-1.5 px-2.5 text-left font-medium whitespace-nowrap">SKU 编码</th>
-                      <th className="py-1.5 px-2.5 text-center font-medium whitespace-nowrap">尺码</th>
+                      <th className="py-1.5 px-2.5 text-left font-medium whitespace-nowrap">{t('SKU 编码', 'SKU Code')}</th>
+                      <th className="py-1.5 px-2.5 text-center font-medium whitespace-nowrap">{t('尺码', 'Size')}</th>
                       <th className="py-1.5 px-2 text-right font-medium font-mono whitespace-nowrap">7d / 30d / 90d</th>
-                      <th className="py-1.5 px-2 text-right font-medium whitespace-nowrap">可用库存</th>
-                      <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">商品状态</th>
+                      <th className="py-1.5 px-2 text-right font-medium whitespace-nowrap">{t('可用库存', 'Avail. Stock')}</th>
+                      <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('商品状态', 'Product Status')}</th>
                       {viewScope === 'summary' ? (
                         <>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">泰国</th>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">菲律宾</th>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">印尼</th>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">马来</th>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">越南</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('泰国', 'TH')}</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('菲律宾', 'PH')}</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('印尼', 'ID')}</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('马来', 'MY')}</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('越南', 'VN')}</th>
                         </>
                       ) : (
                         <>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{activeCountryLabel}</th>
-                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">其他国参考</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{tc(activeCountryLabel)}</th>
+                          <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('其他国参考', 'Other Markets')}</th>
                         </>
                       )}
-                      <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">操作</th>
+                      <th className="py-1.5 px-2 text-center font-medium whitespace-nowrap">{t('操作', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/50">
@@ -4871,17 +5151,17 @@ export const StyleColorPositionConfigPage = memo(
                           {skuItem.sku}
                         </td>
                         <td className="py-1.5 px-2.5 text-center font-mono font-semibold whitespace-nowrap">
-                          {skuItem.size}
+                          {td(skuItem.size)}
                         </td>
                         <td className="py-1.5 px-2 text-right font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                           <span className="grid grid-cols-3 gap-1.5 min-w-[116px] text-right tabular-nums">
-                            <span>{skuItem.sales7d}</span>
-                            <strong className="text-foreground">{skuItem.sales30d}</strong>
-                            <span>{skuItem.sales90d}</span>
+                            <span>{nf(skuItem.sales7d)}</span>
+                            <strong className="text-foreground">{nf(skuItem.sales30d)}</strong>
+                            <span>{nf(skuItem.sales90d)}</span>
                           </span>
                         </td>
                         <td className="py-1.5 px-2 text-right font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                          {skuItem.availableStock}
+                          {nf(skuItem.availableStock)}
                         </td>
                         <td className="py-1.5 px-2 text-center whitespace-nowrap">
                           <ProductStatusSelector
@@ -4889,7 +5169,7 @@ export const StyleColorPositionConfigPage = memo(
                             originalValue={skuItem.savedProductStatus}
                             isDraft={skuItem.isProductStatusDraft}
                             onChange={(st) => handleSkuProductStatusChange(skuItem.sku, st)}
-                            titlePrefix="SKU商品状态"
+                            titlePrefix={t('SKU商品状态', 'SKU Product Status')}
                             disabled={readOnly}
                             mini
                           />
@@ -4952,7 +5232,7 @@ export const StyleColorPositionConfigPage = memo(
                                           : otherC === 'malaysia'
                                             ? 'MY'
                                             : 'VN';
-                                  return `${code}:${skuItem[`${otherC}Status`]}`;
+                                  return `${code}:${getColorStatusLabel(skuItem[`${otherC}Status`], true, locale)}`;
                                 })
                                 .join(' · ')}
                             </td>
@@ -4966,7 +5246,7 @@ export const StyleColorPositionConfigPage = memo(
                               onClick={() => handleSetSkuStatus(skuItem, '保留')}
                               className="px-1.5 py-0.5 rounded text-[10px] text-emerald-600 hover:bg-emerald-500/10 cursor-pointer disabled:opacity-40"
                             >
-                              全站保留
+                              {t('全站保留', 'Keep All')}
                             </button>
                             <button
                               type="button"
@@ -4974,7 +5254,7 @@ export const StyleColorPositionConfigPage = memo(
                               onClick={() => handleSetSkuStatus(skuItem, '淘汰')}
                               className="px-1.5 py-0.5 rounded text-[10px] text-destructive hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"
                             >
-                              全站淘汰
+                              {t('全站淘汰', 'Obs. All')}
                             </button>
                             {skuItem.isDraft && (
                               <button
@@ -4982,7 +5262,7 @@ export const StyleColorPositionConfigPage = memo(
                                 onClick={() => handleResetRowDraft(skuItem.sku)}
                                 className="px-1.5 py-0.5 rounded text-[10px] text-amber-600 hover:bg-amber-500/10 cursor-pointer"
                               >
-                                撤销
+                                {t('撤销', 'Revert')}
                               </button>
                             )}
                           </div>

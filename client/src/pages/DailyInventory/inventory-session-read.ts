@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
+import { tfStatic, tStatic } from '@/i18n';
 import { restorePlatformCsrfCookie } from '@/utils/platform-csrf-cookie';
 
 const INVENTORY_GET_PATHS = new Set([
@@ -16,11 +17,27 @@ const PLATFORM_CSRF_MESSAGES = new Set([
   'csrf token not match.',
 ]);
 
-const ACCESS_MESSAGES = {
-  csrf: '看板会话需要刷新。请在新标签页刷新会话后回到这里重试。',
-  login: '平台登录已失效。请在新标签页登录后回到这里重试。',
-  forbidden: '当前账号没有读取库存数据的权限，请联系管理员。',
-};
+type AccessMessageKind = 'csrf' | 'login' | 'forbidden';
+
+function getAccessMessage(kind: AccessMessageKind): string {
+  switch (kind) {
+    case 'csrf':
+      return tStatic(
+        '看板会话需要刷新。请在新标签页刷新会话后回到这里重试。',
+        'Dashboard session needs refresh. Please refresh your session in a new tab, then return and retry.',
+      );
+    case 'login':
+      return tStatic(
+        '平台登录已失效。请在新标签页登录后回到这里重试。',
+        'Platform login expired. Sign in via a new tab, then return and retry.',
+      );
+    case 'forbidden':
+      return tStatic(
+        '当前账号没有读取库存数据的权限，请联系管理员。',
+        'Your account lacks permission to read inventory data. Contact an administrator.',
+      );
+  }
+}
 
 export type InventorySessionIssue = {
   kind: 'csrf' | 'login';
@@ -30,8 +47,8 @@ export type InventorySessionIssue = {
 export class InventoryReadAccessError extends Error {
   declare readonly cause: unknown;
 
-  constructor(readonly kind: keyof typeof ACCESS_MESSAGES, cause: unknown) {
-    super(ACCESS_MESSAGES[kind]);
+  constructor(readonly kind: AccessMessageKind, cause: unknown) {
+    super(getAccessMessage(kind));
     Object.defineProperty(this, 'cause', { value: cause });
   }
 }
@@ -92,14 +109,14 @@ function isPlatformCsrfError(response?: AxiosResponse<unknown>): boolean {
 
 function assertSameOriginInventoryGet(url: string): void {
   if (!INVENTORY_GET_PATHS.has(url.split('?')[0])) {
-    throw new Error('该地址不支持库存会话恢复。');
+    throw new Error(tStatic('该地址不支持库存会话恢复。', 'Session recovery is not supported for this URL.'));
   }
   if (typeof window === 'undefined') return;
 
   // getUri 按 SDK 的规则拼接根路径和平台挂载前缀，再按浏览器的基地址解析。
   const target = new URL(axiosForBackend.getUri({ url }), document.baseURI || window.location.href);
   if (target.origin !== window.location.origin || !/^https?:$/.test(target.protocol)) {
-    throw new Error('库存数据只允许通过当前站点读取。');
+    throw new Error(tStatic('库存数据只允许通过当前站点读取。', 'Inventory data can only be read from the current origin.'));
   }
 }
 
@@ -117,7 +134,10 @@ export async function readInventoryGet<T>(url: string, options?: InventoryReadOp
       meta: { autoJumpToLogin: false },
     });
     if (response.status >= 400) {
-      throw Object.assign(new Error(`库存读取失败（${response.status}）`), { response });
+      throw Object.assign(
+        new Error(tfStatic('库存读取失败（{status}）', 'Inventory read failed ({status})', { status: response.status })),
+        { response },
+      );
     }
     return response.data;
   };
@@ -130,7 +150,7 @@ export async function readInventoryGet<T>(url: string, options?: InventoryReadOp
       throw error;
     });
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      throw new Error('库存接口返回的内容无法读取，请重试。');
+      throw new Error(tStatic('库存接口返回的内容无法读取，请重试。', 'Unable to parse inventory response. Please retry.'));
     }
     // 仅由暂停后发起并成功返回的库存请求恢复探测，忽略暂停前已在途的回包。
     if (!sessionIssue || startedWhilePaused) recordSessionEvidence(readId, undefined);
@@ -156,8 +176,11 @@ export async function readInventoryGet<T>(url: string, options?: InventoryReadOp
 
 export function getInventoryRecoveryAction(issue: InventorySessionIssue) {
   return {
-    message: ACCESS_MESSAGES[issue.kind],
-    label: issue.kind === 'login' ? '在新标签页登录' : '在新标签页刷新会话',
+    message: getAccessMessage(issue.kind),
+    label:
+      issue.kind === 'login'
+        ? tStatic('在新标签页登录', 'Sign In in New Tab')
+        : tStatic('在新标签页刷新会话', 'Refresh Session in New Tab'),
   };
 }
 

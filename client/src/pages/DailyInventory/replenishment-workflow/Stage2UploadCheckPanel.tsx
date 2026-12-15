@@ -68,6 +68,7 @@ import {
   createWorkflowImageResolver,
   type WorkflowCatalogImageSource,
 } from './workflow-image-lookup';
+import { useLocale, tStatic, tfStatic } from '@/i18n';
 import {
   advanceToMolding,
   applyRemarkInstructions,
@@ -77,6 +78,7 @@ import {
   patchBatchRows,
   publishDecisionBitable,
   pullDecisionBitable,
+  translateWorkflowDynamicText,
   uploadDecisionExcel,
   type PatchDecisionRowItem,
   type ReplenishmentBatchViewDto,
@@ -111,11 +113,6 @@ type TableQuickFilter = 'all' | 'blocking' | 'warning' | 'remark';
 const VIRTUAL_ROW_HEIGHT = 60;
 const VIRTUAL_OVERSCAN = 10;
 
-const DECISION_SELECT_OPTIONS: readonly WorkflowFrostedSelectOption[] = [
-  { value: '', label: '待确认' },
-  ...DECISION_ACTION_OPTIONS.map((opt) => ({ value: opt, label: opt })),
-];
-
 function rowKey(row: Pick<ReplenishmentDecisionRowDto, 'id' | 'sku' | 'countryCode'>): string {
   return row.id || `${row.sku}__${row.countryCode}`;
 }
@@ -135,7 +132,15 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
   onAdvancedToMolding,
   writeLock,
 }: Stage2UploadCheckPanelProps) {
+  const { locale, isEn, t, tf, td } = useLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const decisionSelectOptions = useMemo<readonly WorkflowFrostedSelectOption[]>(
+    () => [
+      { value: '', label: t('待确认', 'Pending') },
+      ...DECISION_ACTION_OPTIONS.map((opt) => ({ value: opt, label: td(opt) })),
+    ],
+    [t, td],
+  );
   const [uploadResult, setUploadResult] =
     useState<DecisionUploadParseResult | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -146,7 +151,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
   const [applyingRemark, setApplyingRemark] = useState(false);
   const [roundingAll, setRoundingAll] = useState(false);
   const [advancing, setAdvancing] = useState(false);
-  const localWriteLock = useStageWriteLock('补货下单阶段②正在保存，请等待保存完成后再刷新。');
+  const localWriteLock = useStageWriteLock(
+    t(
+      '补货下单阶段②正在保存，请等待保存完成后再刷新。',
+      'Stage 2 is saving edits. Please wait before refreshing.',
+    ),
+  );
   const activeWriteLock = writeLock ?? localWriteLock;
   const writingRows = activeWriteLock.busy || savingRows || applyingRemark || roundingAll || advancing || uploading || pullingBitable || publishingBitable;
   const editLocked = isLocked || advancing || uploading || pullingBitable;
@@ -269,7 +279,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
         return;
       }
       if (isLocked) {
-        toast.info('当前批次已封存归档，不可覆盖上传');
+        toast.info(
+          tStatic(
+            '当前批次已封存归档，不可覆盖上传',
+            'This batch is archived and locked against overwrite upload.',
+          ),
+        );
         return;
       }
       const file = acceptedFiles[0];
@@ -281,15 +296,30 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
         const result = await uploadDecisionExcel(batch.id, file);
         acceptImport(result);
         toast.success(
-          `解析完成：匹配 ${result.matchedRows} 行，更新 ${result.updatedRowCount} 行` +
-            (result.addedRemarkRowCount > 0
-              ? `，备注补码新增 ${result.addedRemarkRowCount} 行`
-              : ''),
+          tfStatic(
+            '解析完成：匹配 {matched} 行，更新 {updated} 行{added}',
+            'Parsed: matched {matched} rows, updated {updated} rows{added}',
+            {
+              matched: result.matchedRows,
+              updated: result.updatedRowCount,
+              added:
+                result.addedRemarkRowCount > 0
+                  ? tfStatic(
+                      '，备注补码新增 {count} 行',
+                      ', +{count} added via remarks',
+                      { count: result.addedRemarkRowCount },
+                    )
+                  : '',
+            },
+          ),
         );
         await onDataUpdated();
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '上传并解析决策表失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('上传并解析决策表失败', 'Failed to upload & parse decision sheet'),
+          ),
         );
       } finally {
         setUploading(false);
@@ -358,9 +388,17 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
   useStageDraftGuard(
     activeWriteLock,
     dirtyCount > 0
-      ? '补货下单阶段②有未保存的编辑，请先点击「保存页面修改」或「撤销未保存」，再刷新页面。'
+      ? t(
+          '补货下单阶段②有未保存的编辑，请先点击「保存页面修改」或「撤销未保存」，再刷新页面。',
+          'Stage 2 has unsaved edits. Save or discard changes before refreshing.',
+        )
       : undefined,
-    writingRows ? '补货下单阶段②正在保存，请等待保存完成后再刷新。' : undefined,
+    writingRows
+      ? t(
+          '补货下单阶段②正在保存，请等待保存完成后再刷新。',
+          'Stage 2 is saving edits. Please wait before refreshing.',
+        )
+      : undefined,
   );
 
   const issueSkuCountrySet = useMemo(() => {
@@ -535,7 +573,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
             ? [
                 {
                   key: 'set-order',
-                  label: '快速设为「✔下单」',
+                  label: t('快速设为「✔下单」', 'Set to "✔ Order"'),
                   icon: Check,
                   iconColor: 'text-emerald-500',
                   onSelect: () =>
@@ -543,7 +581,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 },
                 {
                   key: 'set-half',
-                  label: '快速设为「⚪按50%下单」',
+                  label: t('快速设为「⚪按50%下单」', 'Set to "⚪ Order 50%"'),
                   icon: Percent,
                   iconColor: 'text-amber-500',
                   onSelect: () =>
@@ -551,7 +589,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 },
                 {
                   key: 'set-skip',
-                  label: '快速设为「×不下单」',
+                  label: t('快速设为「×不下单」', 'Set to "× Skip"'),
                   icon: Ban,
                   iconColor: 'text-rose-500',
                   onSelect: () =>
@@ -561,14 +599,20 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
             : []),
           {
             key: 'filter-spu',
-            label: `筛选同款明细 (${displaySpu})`,
+            label: tf('筛选同款明细 ({spu})', 'Filter Style Rows ({spu})', {
+              spu: displaySpu,
+            }),
             icon: Search,
             iconColor: 'text-primary',
             onSelect: () => setKeyword(displaySpu),
           },
           {
             key: 'open-rules',
-            label: `在配码规则库中查看 (${row.sku})`,
+            label: tf(
+              '在配码规则库中查看 ({sku})',
+              'View in Molding Rules ({sku})',
+              { sku: row.sku },
+            ),
             icon: Settings2,
             iconColor: 'text-indigo-500',
             onSelect: () => onOpenRulesDrawer(row.sku),
@@ -577,7 +621,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
             ? [
                 {
                   key: 'preview-image',
-                  label: '预览商品大图',
+                  label: t('预览商品大图', 'Preview Product Image'),
                   icon: Eye,
                   iconColor: 'text-blue-500',
                   onSelect: () =>
@@ -594,6 +638,8 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
       isReadOnly,
       onOpenRulesDrawer,
       openImagePreview,
+      t,
+      tf,
       updateRowDraft,
     ],
   );
@@ -609,11 +655,20 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
     setSavingRows(true);
     try {
       acceptRows(await patchBatchRows(batch.id, dirtyUpdates, false));
-      toast.success(`已保存 ${dirtyUpdates.length} 行页面编辑`);
+      toast.success(
+        tfStatic('已保存 {count} 行页面编辑', 'Saved {count} edited rows', {
+          count: dirtyUpdates.length,
+        }),
+      );
       await onDataUpdated();
       return true;
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '保存页面编辑失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('保存页面编辑失败', 'Failed to save edited rows'),
+        ),
+      );
       return false;
     } finally {
       setSavingRows(false);
@@ -637,13 +692,27 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
       toast.success(
         mode === 'apply_all'
           ? isV10Batch
-            ? '已一键应用全部备注补码指令（V10 按四国合计与日均占比拆 20 倍数分摊）'
-            : '已一键应用全部备注补码指令（含缺尺码自动补行）'
-          : '已标记忽略未应用备注指令',
+            ? tStatic(
+                '已一键应用全部备注补码指令（V10 按四国合计与日均占比拆 20 倍数分摊）',
+                'Applied all remark size directives (V10 4-country totals split in 20s by daily sales)',
+              )
+            : tStatic(
+                '已一键应用全部备注补码指令（含缺尺码自动补行）',
+                'Applied all remark size directives (auto-added missing size rows)',
+              )
+          : tStatic(
+              '已标记忽略未应用备注指令',
+              'Marked pending remark directives as ignored',
+            ),
       );
       await onDataUpdated();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '处理备注指令失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('处理备注指令失败', 'Failed to process remark directives'),
+        ),
+      );
     } finally {
       setApplyingRemark(false);
       activeWriteLock.release();
@@ -660,10 +729,20 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
     setRoundingAll(true);
     try {
       acceptRows(await patchBatchRows(batch.id, dirtyUpdates, true));
-      toast.success('已将全部非 20 倍数下单量按 20 向上取整');
+      toast.success(
+        tStatic(
+          '已将全部非 20 倍数下单量按 20 向上取整',
+          'Rounded all non-20-multiple order quantities up to multiples of 20',
+        ),
+      );
       await onDataUpdated();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '一键向上取整失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('一键向上取整失败', 'Failed to round up quantities'),
+        ),
+      );
     } finally {
       setRoundingAll(false);
       activeWriteLock.release();
@@ -676,7 +755,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
       return;
     }
     if (isLocked) {
-      toast.info('当前批次已留底锁只读，不可再覆盖拉取');
+      toast.info(
+        tStatic(
+          '当前批次已留底锁只读，不可再覆盖拉取',
+          'Batch is archived/read-only and cannot pull updates.',
+        ),
+      );
       return;
     }
     if (writingRows) return;
@@ -686,15 +770,30 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
       const result = await pullDecisionBitable(batch.id);
       acceptImport(result);
       toast.success(
-        `已从在线多维表同步：匹配 ${result.matchedRows} 行，变更 ${result.diffs.length} 项` +
-          (result.addedRemarkRowCount > 0
-            ? `，表末手增 ${result.addedRemarkRowCount} 行`
-            : ''),
+        tfStatic(
+          '已从在线多维表同步：匹配 {matched} 行，变更 {diffs} 项{added}',
+          'Synced from Bitable: {matched} matched, {diffs} diffs{added}',
+          {
+            matched: result.matchedRows,
+            diffs: result.diffs.length,
+            added:
+              result.addedRemarkRowCount > 0
+                ? tfStatic(
+                    '，表末手增 {count} 行',
+                    ', +{count} manually added rows',
+                    { count: result.addedRemarkRowCount },
+                  )
+                : '',
+          },
+        ),
       );
       await onDataUpdated();
     } catch (error) {
       toast.error(
-        extractWorkflowErrorMessage(error, '从在线多维表拉取决策失败'),
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('从在线多维表拉取决策失败', 'Failed to pull decisions from Bitable'),
+        ),
       );
     } finally {
       setPullingBitable(false);
@@ -711,10 +810,21 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
     setPublishingBitable(true);
     try {
       const res = await publishDecisionBitable(batch.id);
-      toast.success(`已发布至在线多维表「${res.table.tableName}」`);
+      toast.success(
+        tfStatic(
+          '已发布至在线多维表「{name}」',
+          'Published to online Bitable "{name}"',
+          { name: res.table.tableName },
+        ),
+      );
       await onDataUpdated();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '发布至在线多维表失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('发布至在线多维表失败', 'Failed to publish to online Bitable'),
+        ),
+      );
     } finally {
       setPublishingBitable(false);
       activeWriteLock.release();
@@ -729,7 +839,11 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
     if (isLocked || writingRows) return;
     if (validation.blockingCount > 0) {
       toast.warning(
-        `尚有 ${validation.blockingCount} 条阻断检查未解决，请先处理后再进入注塑配码`,
+        tfStatic(
+          '尚有 {count} 条阻断检查未解决，请先处理后再进入注塑配码',
+          '{count} blocking issue(s) remain. Resolve them before advancing to molding.',
+          { count: validation.blockingCount },
+        ),
       );
       return;
     }
@@ -741,16 +855,29 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
         acceptRows(await patchBatchRows(batch.id, dirtyUpdates, false));
       }
       if (editRevision.current !== revision) {
-        toast.info('保存期间有新的编辑，请核对后再进入注塑配码。');
+        toast.info(
+          tStatic(
+            '保存期间有新的编辑，请核对后再进入注塑配码。',
+            'New edits occurred while saving. Review before advancing to molding.',
+          ),
+        );
         return;
       }
       await advanceToMolding(batch.id);
-      toast.success('决策检查通过，已进入阶段③ 注塑配码');
+      toast.success(
+        tStatic(
+          '决策检查通过，已进入阶段③ 注塑配码',
+          'Checks passed. Advanced to Stage 3: Molding Allocation.',
+        ),
+      );
       await onAdvancedToMolding();
       clearSubmittedDrafts();
     } catch (error) {
       toast.error(
-        extractWorkflowErrorMessage(error, '校验未通过，无法进入注塑配码'),
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('校验未通过，无法进入注塑配码', 'Validation failed; cannot advance to molding'),
+        ),
       );
     } finally {
       setAdvancing(false);
@@ -770,41 +897,116 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
             <div className="rw-bitable-sync-head">
               <div className="rw-title-with-hint">
                 <Table2 size={16} className="rw-bitable-icon" aria-hidden="true" />
-                <strong>多维表决策直连同步（推荐）</strong>
+                <strong>
+                  {t(
+                    '多维表决策直连同步（推荐）',
+                    'Online Bitable Direct Sync (Recommended)',
+                  )}
+                </strong>
                 <WorkflowFieldHint
-                  title="在线填写 AK / AL / AM 列说明"
+                  title={t(
+                    '在线填写 AK / AL / AM 列说明',
+                    'Guide for Online Columns AK / AL / AM',
+                  )}
                   side="bottom"
                   align="start"
                 >
                   <ul className="rw-hint-list">
                     <li>
-                      <strong>确认 (AK 列)</strong>：在在线多维表直接下拉选 <code>✔下单</code>、<code>×不下单</code>、<code>⚪按50%下单</code>、<code>⭐自填</code>。
+                      <strong>{t('确认 (AK 列)', 'Confirm (Col AK)')}</strong>
+                      {t('：在在线多维表直接下拉选 ', ': Select ')}
+                      <code>✔下单</code>
+                      {isEn ? ` (${td('✔下单')})` : ''}
+                      {t('、', ', ')}
+                      <code>×不下单</code>
+                      {isEn ? ` (${td('×不下单')})` : ''}
+                      {t('、', ', ')}
+                      <code>⚪按50%下单</code>
+                      {isEn ? ` (${td('⚪按50%下单')})` : ''}
+                      {t('、', ', ')}
+                      <code>⭐自填</code>
+                      {isEn ? ` (${td('⭐自填')})` : ''}
+                      {t('。', '.')}
                     </li>
                     <li>
-                      <strong>自填数量 (AL 列)</strong>：仅当确认列为 <code>⭐自填</code> 时填写，
+                      <strong>{t('自填数量 (AL 列)', 'Custom Qty (Col AL)')}</strong>
+                      {t('：仅当确认列为 ', ': Filled only when Confirm is ')}
+                      <code>⭐自填</code>
+                      {t(' 时填写，', ', ')}
                       {isV10Batch ? (
-                        <>需 ≥0 的整数（V10 将在下游按同 SKU 四国合并后统一取整 20）。</>
+                        <>
+                          {t(
+                            '需 ≥0 的整数（V10 将在下游按同 SKU 四国合并后统一取整 20）。',
+                            'integer >= 0 (V10 merges across 4 sites and rounds up by 20 downstream).',
+                          )}
+                        </>
                       ) : (
                         <>
-                          需 ≥0 的 <strong>20 的倍数</strong>。
+                          {t('需 ≥0 的 ', 'must be >= 0 and a ')}
+                          <strong>{t('20 的倍数', 'multiple of 20')}</strong>
+                          {t('。', '.')}
                         </>
                       )}
                     </li>
                     <li>
-                      <strong>备注 (AM 列)</strong>：支持自然语言（<code>37码补下80双</code>、<code>37-40码各120双</code>）、括号斜杠（<code>36-500/37-700</code>）、多行尺码表（每行 <code>36-500</code>）、增减量（<code>39码+100</code>、<code>36码减40双</code>）与配码提示。
+                      <strong>{t('备注 (AM 列)', 'Remark (Col AM)')}</strong>
+                      {t(
+                        '：支持自然语言（',
+                        ': Supports directives (',
+                      )}
+                      <code>37码补下80双</code>
+                      {t('、', ', ')}
+                      <code>37-40码各120双</code>
+                      {t('）、括号斜杠（', '), slash syntax (')}
+                      <code>36-500/37-700</code>
+                      {t('）、多行尺码表（每行 ', '), multi-line size list (')}
+                      <code>36-500</code>
+                      {t('）、增减量（', '), deltas (')}
+                      <code>39码+100</code>
+                      {t('、', ', ')}
+                      <code>36码减40双</code>
+                      {t('）与配码提示。', '), and molding hints.')}
                     </li>
                     <li>
-                      <strong>备注写法注意</strong>：多组「尺码-数量」必须用<strong>换行、<code>/</code>、空格或逗号</strong>隔开（勿无分隔粘连）；且必须写在<strong>目标颜色所在行</strong>（按当前行款号 + 颜色匹配，不跨色新建）。
+                      <strong>{t('备注写法注意', 'Formatting Rules')}</strong>
+                      {t(
+                        '：多组「尺码-数量」必须用',
+                        ': Separate multiple size-qty pairs with ',
+                      )}
+                      <strong>
+                        {t(
+                          '换行、/、空格或逗号',
+                          'newlines, /, spaces, or commas',
+                        )}
+                      </strong>
+                      {t(
+                        '隔开（勿无分隔粘连）；且必须写在',
+                        '; enter remarks on the ',
+                      )}
+                      <strong>
+                        {t('目标颜色所在行', 'target style + color row')}
+                      </strong>
+                      {t(
+                        '（按当前行款号 + 颜色匹配，不跨色新建）。',
+                        ' (matched by current style & color; no cross-color creation). ',
+                      )}
                       {isV10Batch
-                        ? 'V10 下补码数为四国合计，按日均占比拆 20 倍数且同款同色自动去重；阶段④只读「03_SKU汇总」会自动透传此处备注留痕。'
-                        : '阶段④只读「03_SKU汇总」会自动透传此处备注留痕。'}
+                        ? t(
+                            'V10 下补码数为四国合计，按日均占比拆 20 倍数且同款同色自动去重；阶段④只读「03_SKU汇总」会自动透传此处备注留痕。',
+                            'V10 splits 4-country remark totals by daily sales in 20s and deduplicates by style-color; Stage 4 03_SKU_Summary preserves these notes.',
+                          )
+                        : t(
+                            '阶段④只读「03_SKU汇总」会自动透传此处备注留痕。',
+                            'Stage 4 03_SKU_Summary preserves these remark traces read-only.',
+                          )}
                     </li>
                   </ul>
                 </WorkflowFieldHint>
               </div>
               {batch.bitableMeta?.lastPulledAt && (
                 <span className="rw-bitable-last-pull font-mono">
-                  最近拉取：{formatDateTimeShort(batch.bitableMeta.lastPulledAt)}
+                  {t('最近拉取：', 'Last Pulled: ')}
+                  {formatDateTimeShort(batch.bitableMeta.lastPulledAt)}
                 </span>
               )}
             </div>
@@ -813,7 +1015,10 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
               <>
                 <WorkflowBitableLinkChip
                   table={decisionTable}
-                  subtitle="无需导出与上传 Excel；计划专员在线确认后，点击右侧按钮直接拉取计算 Diff 与 6 类校验"
+                  subtitle={t(
+                    '无需导出与上传 Excel；计划专员在线确认后，点击右侧按钮直接拉取计算 Diff 与 6 类校验',
+                    'No Excel export/upload needed; click below after online review to pull and run Diff & 6 validation checks',
+                  )}
                 />
                 <div className="rw-bitable-sync-actions">
                   <Button
@@ -827,7 +1032,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                     ) : (
                       <CloudDownload size={14} />
                     )}
-                    <span>从多维表拉取最新决策</span>
+                    <span>
+                      {t('从多维表拉取最新决策', 'Pull Latest Decisions from Bitable')}
+                    </span>
                   </Button>
                 </div>
               </>
@@ -835,8 +1042,14 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
               <div className="rw-bitable-empty-box">
                 <span>
                   {isBitablePruned
-                    ? '本批次已超一季度并释放多维表空间，历史数据锁定仅可查看。'
-                    : '尚未发布本批次的「01_决策表」到在线多维表，请先发布后再在线协作拉取。'}
+                    ? t(
+                        '本批次已超一季度并释放多维表空间，历史数据锁定仅可查看。',
+                        'This batch is over 1 quarter old; online Bitable tables were pruned and archived data is read-only.',
+                      )
+                    : t(
+                        '尚未发布本批次的「01_决策表」到在线多维表，请先发布后再在线协作拉取。',
+                        '"01_Decision_Sheet" is not published to online Bitable yet. Publish first to collaborate online.',
+                      )}
                 </span>
                 {!isBitablePruned && (
                   <Button
@@ -850,7 +1063,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                     ) : (
                       <Table2 size={14} />
                     )}
-                    <span>立即发布 01_决策表 至在线多维表</span>
+                    <span>
+                      {t(
+                        '立即发布 01_决策表 至在线多维表',
+                        'Publish 01_Decision_Sheet to Bitable',
+                      )}
+                    </span>
                   </Button>
                 )}
               </div>
@@ -868,7 +1086,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 ) : (
                   <ChevronRight size={13} />
                 )}
-                <span>兜底方式：上传本地回填 Excel (.xlsx / .xls)</span>
+                <span>
+                  {t(
+                    '兜底方式：上传本地回填 Excel (.xlsx / .xls)',
+                    'Fallback: Upload Local Filled Excel (.xlsx / .xls)',
+                  )}
+                </span>
               </button>
               {fallbackOpen && (
                 <div
@@ -888,11 +1111,20 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                   <div className="rw-dropzone-copy">
                     <strong>
                       {uploading
-                        ? '正在解析 41 列回填决策表…'
-                        : '拖拽或点击上传本地回填决策表 (.xlsx)'}
+                        ? t(
+                            '正在解析 41 列回填决策表…',
+                            'Parsing 41-col filled decision sheet…',
+                          )
+                        : t(
+                            '拖拽或点击上传本地回填决策表 (.xlsx)',
+                            'Drop or click to upload filled decision workbook (.xlsx)',
+                          )}
                     </strong>
                     <span>
-                      兜底通道：支持导入线下修改的 41 列 Excel 并计算变更 Diff 与 6 类异常
+                      {t(
+                        '兜底通道：支持导入线下修改的 41 列 Excel 并计算变更 Diff 与 6 类异常',
+                        'Fallback channel: import offline-edited 41-col Excel to compute diffs & 6 rule checks',
+                      )}
                     </span>
                   </div>
                 </div>
@@ -903,16 +1135,17 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
           <div className="rw-stage2-cta-box">
             <div className="rw-stage2-summary-mini font-mono">
               <span>
-                确认下单 <strong>{decisionBreakdown.order}</strong> · 按50%{' '}
-                <strong>{decisionBreakdown.half}</strong> · 自填{' '}
-                <strong>{decisionBreakdown.custom}</strong> · 不下单{' '}
-                <strong>{decisionBreakdown.skip}</strong> · 待填{' '}
-                <strong>{decisionBreakdown.empty}</strong>
+                {t('确认下单', 'Order')} <strong>{decisionBreakdown.order}</strong> ·{' '}
+                {t('按50%', '50%')} <strong>{decisionBreakdown.half}</strong> ·{' '}
+                {t('自填', 'Custom')} <strong>{decisionBreakdown.custom}</strong> ·{' '}
+                {t('不下单', 'Skip')} <strong>{decisionBreakdown.skip}</strong> ·{' '}
+                {t('待填', 'Pending')} <strong>{decisionBreakdown.empty}</strong>
               </span>
               <span>
-                当前预计下单总量：
+                {t('当前预计下单总量：', 'Current Estimated Order Total: ')}
                 <strong>
-                  {formatWorkflowInt(decisionBreakdown.totalFinalQty)} 双
+                  {formatWorkflowInt(decisionBreakdown.totalFinalQty, locale)}{' '}
+                  {td('双')}
                 </strong>
               </span>
             </div>
@@ -924,8 +1157,15 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
               onClick={handleAdvance}
               title={
                 validation.blockingCount > 0
-                  ? `存在 ${validation.blockingCount} 条阻断错误，需先修正或应用备注`
-                  : '检查通过，进入阶段③注塑配码'
+                  ? tf(
+                      '存在 {count} 条阻断错误，需先修正或应用备注',
+                      '{count} blocking error(s) remain; fix or apply remarks first',
+                      { count: validation.blockingCount },
+                    )
+                  : t(
+                      '检查通过，进入阶段③注塑配码',
+                      'Checks passed; advance to Stage 3 Molding',
+                    )
               }
             >
               {advancing ? (
@@ -933,7 +1173,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
               ) : (
                 <CheckCircle2 size={14} />
               )}
-              <span>检查通过，进入下一流程（注塑配码）</span>
+              <span>
+                {t(
+                  '检查通过，进入下一流程（注塑配码）',
+                  'Checks Passed — Advance to Molding',
+                )}
+              </span>
               <ArrowRight size={14} />
             </Button>
           </div>
@@ -941,33 +1186,54 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
       </OperationalPanel>
 
       {/* 3 块诊断面板：Diff 汇总 / 阻断与警示 / 备注指令 */}
-      <section className="rw-diagnostics-grid" aria-label="上传解析与校验诊断">
+      <section
+        className="rw-diagnostics-grid"
+        aria-label={t('上传解析与校验诊断', 'Upload Diff & Validation Diagnostics')}
+      >
         {/* 1. 变更 Diff 汇总 */}
         <OperationalPanel className="rw-panel rw-diag-card">
           <div className="rw-diag-header">
             <div className="rw-diag-title">
               <GitCompare size={15} aria-hidden="true" />
-              <span>① 变更 Diff 汇总</span>
+              <span>{t('① 变更 Diff 汇总', '1. Change Diff Summary')}</span>
             </div>
             {uploadResult ? (
               <span className="rw-diag-pill font-mono">
-                更新 {uploadResult.updatedRowCount} / 新增{' '}
-                {uploadResult.addedRemarkRowCount}
+                {tf('更新 {updated} / 新增 {added}', 'Upd {updated} / +{added}', {
+                  updated: uploadResult.updatedRowCount,
+                  added: uploadResult.addedRemarkRowCount,
+                })}
               </span>
             ) : (
-              <span className="rw-diag-pill font-mono">实时汇总</span>
+              <span className="rw-diag-pill font-mono">
+                {t('实时汇总', 'Live Summary')}
+              </span>
             )}
           </div>
 
           {uploadResult ? (
             <div className="rw-diag-body">
               <div className="rw-diff-stats font-mono">
-                <span>解析 {uploadResult.totalParsedRows} 行</span>
-                <span>匹配 {uploadResult.matchedRows} 行</span>
-                <span>变更 {uploadResult.diffs.length} 项</span>
+                <span>
+                  {tf('解析 {count} 行', 'Parsed {count}', {
+                    count: uploadResult.totalParsedRows,
+                  })}
+                </span>
+                <span>
+                  {tf('匹配 {count} 行', 'Matched {count}', {
+                    count: uploadResult.matchedRows,
+                  })}
+                </span>
+                <span>
+                  {tf('变更 {count} 项', 'Diffs {count}', {
+                    count: uploadResult.diffs.length,
+                  })}
+                </span>
                 {uploadResult.unmatchedRows.length > 0 && (
                   <span className="is-warn">
-                    未匹配 {uploadResult.unmatchedRows.length} 行
+                    {tf('未匹配 {count} 行', 'Unmatched {count}', {
+                      count: uploadResult.unmatchedRows.length,
+                    })}
                   </span>
                 )}
               </div>
@@ -984,25 +1250,34 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                         {diff.sku} ({diff.countryCode})
                       </span>
                       <span className="rw-diag-desc">
-                        {diff.prevAction || '空'} →{' '}
-                        <strong>{diff.nextAction || '空'}</strong> ·{' '}
-                        {formatWorkflowInt(diff.prevFinalQty)} →{' '}
-                        <strong>{formatWorkflowInt(diff.nextFinalQty)}</strong>
+                        {diff.prevAction ? td(diff.prevAction) : t('空', 'Empty')} →{' '}
+                        <strong>
+                          {diff.nextAction ? td(diff.nextAction) : t('空', 'Empty')}
+                        </strong>{' '}
+                        · {formatWorkflowInt(diff.prevFinalQty, locale)} →{' '}
+                        <strong>{formatWorkflowInt(diff.nextFinalQty, locale)}</strong>
                       </span>
                     </button>
                   ))}
                 </div>
               ) : (
                 <div className="rw-diag-empty">
-                  上传文件与当前工作台内容一致，无新增字段变化
+                  {t(
+                    '上传文件与当前工作台内容一致，无新增字段变化',
+                    'Uploaded sheet matches current workbench data with no changes.',
+                  )}
                 </div>
               )}
             </div>
           ) : (
             <div className="rw-diag-body">
               <div className="rw-diag-empty">
-                上传回填 `.xlsx` 后将在此展示逐行字段 Diff 与未匹配行明细；当前已载入{' '}
-                <strong className="font-mono">{rows.length}</strong> 行决策记录。
+                {t(
+                  '上传回填 `.xlsx` 后将在此展示逐行字段 Diff 与未匹配行明细；当前已载入 ',
+                  'Row-level diffs and unmatched rows appear here after pulling Bitable or uploading `.xlsx`; currently loaded ',
+                )}
+                <strong className="font-mono">{rows.length}</strong>
+                {t(' 行决策记录。', ' decision rows.')}
               </div>
             </div>
           )}
@@ -1021,7 +1296,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }
                 aria-hidden="true"
               />
-              <span>② 阻断 &amp; 警示检查</span>
+              <span>{t('② 阻断 & 警示检查', '2. Blocking & Warnings')}</span>
             </div>
             <div className="rw-diag-badges font-mono">
               <span
@@ -1029,14 +1304,18 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                   validation.blockingCount > 0 ? 'is-blocking' : 'is-clear'
                 }`}
               >
-                阻断 {validation.blockingCount}
+                {tf('阻断 {count}', 'Block {count}', {
+                  count: validation.blockingCount,
+                })}
               </span>
               <span
                 className={`rw-severity-pill ${
                   validation.warningCount > 0 ? 'is-warning' : 'is-clear'
                 }`}
               >
-                警示 {validation.warningCount}
+                {tf('警示 {count}', 'Warn {count}', {
+                  count: validation.warningCount,
+                })}
               </span>
             </div>
           </div>
@@ -1052,7 +1331,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }`}
                 onClick={() => setQuickFilter('blocking')}
               >
-                漏填确认 {validation.countsByCode.MISSING_DECISION}
+                {tf('漏填确认 {count}', 'Missing Confirm {count}', {
+                  count: validation.countsByCode.MISSING_DECISION,
+                })}
               </button>
               <button
                 type="button"
@@ -1063,7 +1344,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }`}
                 onClick={() => setQuickFilter('blocking')}
               >
-                ⭐自填无效 {validation.countsByCode.INVALID_CUSTOM_QTY}
+                {tf('⭐自填无效 {count}', 'Invalid Custom {count}', {
+                  count: validation.countsByCode.INVALID_CUSTOM_QTY,
+                })}
               </button>
               <button
                 type="button"
@@ -1074,16 +1357,21 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }`}
                 onClick={() => setQuickFilter('blocking')}
               >
-                未应用备注 {validation.countsByCode.UNAPPLIED_REMARK_INSTRUCTION}
+                {tf('未应用备注 {count}', 'Unapplied Remark {count}', {
+                  count: validation.countsByCode.UNAPPLIED_REMARK_INSTRUCTION,
+                })}
               </button>
               {isV10Batch ? (
                 <button
                   type="button"
                   className="rw-check-chip"
-                  title="V10 口径：单国保留精确整数，阶段③配码前与阶段⑤汇总时按 SKU 四国合并后向上取整 20（防虚增）"
+                  title={t(
+                    'V10 口径：单国保留精确整数，阶段③配码前与阶段⑤汇总时按 SKU 四国合并后向上取整 20（防虚增）',
+                    'V10 Rule: keeps exact per-country integers, rounding up by 20 after 4-country SKU merge in Stages 3 & 5',
+                  )}
                   onClick={() => setQuickFilter('all')}
                 >
-                  V10合并取整
+                  {t('V10合并取整', 'V10 Merge Round-20')}
                 </button>
               ) : (
                 <button
@@ -1095,7 +1383,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                   }`}
                   onClick={() => setQuickFilter('warning')}
                 >
-                  非20倍数 {validation.countsByCode.NOT_MULTIPLE_OF_20}
+                  {tf('非20倍数 {count}', 'Not Mult-20 {count}', {
+                    count: validation.countsByCode.NOT_MULTIPLE_OF_20,
+                  })}
                 </button>
               )}
               <button
@@ -1107,7 +1397,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }`}
                 onClick={() => setQuickFilter('warning')}
               >
-                非⭐填数量 {validation.countsByCode.UNEXPECTED_CUSTOM_QTY}
+                {tf('非⭐填数量 {count}', 'Unused Custom Qty {count}', {
+                  count: validation.countsByCode.UNEXPECTED_CUSTOM_QTY,
+                })}
               </button>
               <button
                 type="button"
@@ -1118,14 +1410,19 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 }`}
                 onClick={() => setQuickFilter('warning')}
               >
-                跨国混合 {validation.countsByCode.MIXED_COUNTRY_DECISION}
+                {tf('跨国混合 {count}', 'Mixed Country {count}', {
+                  count: validation.countsByCode.MIXED_COUNTRY_DECISION,
+                })}
               </button>
             </div>
 
             {validation.blockingIssues.length === 0 &&
             validation.warningIssues.length === 0 ? (
               <div className="rw-diag-empty rw-text-success">
-                全部 6 类规则检查通过，无阻断错误或警示项
+                {t(
+                  '全部 6 类规则检查通过，无阻断错误或警示项',
+                  'All 6 rule checks passed with zero blocking errors or warnings.',
+                )}
               </div>
             ) : (
               <div className="rw-diag-scroll">
@@ -1136,8 +1433,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                     className="rw-diag-item is-blocking"
                     onClick={() => setKeyword(issue.sku)}
                   >
-                    <span className="rw-diag-tag is-blocking">阻断</span>
-                    <span className="rw-diag-desc">{issue.message}</span>
+                    <span className="rw-diag-tag is-blocking">
+                      {t('阻断', 'Block')}
+                    </span>
+                    <span className="rw-diag-desc">
+                      {translateWorkflowDynamicText(issue.message, locale)}
+                    </span>
                   </button>
                 ))}
                 {validation.warningIssues.slice(0, 30).map((issue, idx) => (
@@ -1147,8 +1448,12 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                     className="rw-diag-item is-warning"
                     onClick={() => setKeyword(issue.sku)}
                   >
-                    <span className="rw-diag-tag is-warning">警示</span>
-                    <span className="rw-diag-desc">{issue.message}</span>
+                    <span className="rw-diag-tag is-warning">
+                      {t('警示', 'Warn')}
+                    </span>
+                    <span className="rw-diag-desc">
+                      {translateWorkflowDynamicText(issue.message, locale)}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -1161,33 +1466,72 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
           <div className="rw-diag-header">
             <div className="rw-diag-title">
               <MessageSquareText size={15} aria-hidden="true" />
-              <span>③ 备注补码指令 &amp; 批处理</span>
+              <span>
+                {t('③ 备注补码指令 & 批处理', '3. Remark Directives & Batch Ops')}
+              </span>
               <WorkflowFieldHint
-                title="备注补码可识别写法与注意事项"
+                title={t(
+                  '备注补码可识别写法与注意事项',
+                  'Recognized Remark Directives & Rules',
+                )}
                 side="bottom"
                 align="start"
               >
                 <ul className="rw-hint-list">
                   <li>
-                    <strong>可识别写法</strong>：<code>37码补下80双</code>、<code>37-40码各120双</code>、<code>36-500/37-700</code>、多行清单（每行 <code>36-500</code>）及增减量（<code>39码+100</code>、<code>36码减40双</code>）。
+                    <strong>{t('可识别写法', 'Supported Syntax')}</strong>
+                    {t('：', ': ')}
+                    <code>37码补下80双</code>
+                    {t('、', ', ')}
+                    <code>37-40码各120双</code>
+                    {t('、', ', ')}
+                    <code>36-500/37-700</code>
+                    {t('、多行清单（每行 ', ', multi-line list (')}
+                    <code>36-500</code>
+                    {t('）及增减量（', ') & deltas (')}
+                    <code>39码+100</code>
+                    {t('、', ', ')}
+                    <code>36码减40双</code>
+                    {t('）。', ').')}
                   </li>
                   <li>
-                    <strong>分隔符要求</strong>：多组「尺码-数量」请用<strong>换行、<code>/</code>、空格或逗号</strong>隔开，避免无分隔粘连导致无法解析。
+                    <strong>{t('分隔符要求', 'Delimiters')}</strong>
+                    {t('：多组「尺码-数量」请用', ': Separate pairs with ')}
+                    <strong>
+                      {t('换行、/、空格或逗号', 'newlines, /, spaces, or commas')}
+                    </strong>
+                    {t(
+                      '隔开，避免无分隔粘连导致无法解析。',
+                      ' so they parse accurately.',
+                    )}
                   </li>
                   <li>
-                    <strong>填在对应颜色行</strong>：系统按备注所在行的「款号 + 颜色」匹配/补行，不跨色新建。
+                    <strong>{t('填在对应颜色行', 'Same Color Row')}</strong>
+                    {t(
+                      '：系统按备注所在行的「款号 + 颜色」匹配/补行，不跨色新建。',
+                      ': Matches or adds missing sizes under the row’s Style + Color without crossing colors.',
+                    )}
                   </li>
                   <li>
-                    <strong>口径与去重</strong>：
+                    <strong>{t('口径与去重', 'Basis & Dedup')}</strong>
+                    {t('：', ': ')}
                     {isV10Batch
-                      ? 'V10 批次按四国合计依日均占比拆 20 倍数分摊，同款同色同指令自动去重；阶段④「03_SKU汇总」为只读展示，仅透传此阶段备注留痕。'
-                      : '仅更新备注所在国家，阶段④「03_SKU汇总」仅作只读备注留痕展示。'}
+                      ? t(
+                          'V10 批次按四国合计依日均占比拆 20 倍数分摊，同款同色同指令自动去重；阶段④「03_SKU汇总」为只读展示，仅透传此阶段备注留痕。',
+                          'V10 allocates 4-country totals by daily sales in 20s and deduplicates; Stage 4 03_SKU_Summary renders remarks read-only.',
+                        )
+                      : t(
+                          '仅更新备注所在国家，阶段④「03_SKU汇总」仅作只读备注留痕展示。',
+                          'Updates only the remark row’s country; Stage 4 renders notes read-only.',
+                        )}
                   </li>
                 </ul>
               </WorkflowFieldHint>
             </div>
             <span className="rw-diag-pill font-mono">
-              待应用 {unappliedRemarkCount}
+              {tf('待应用 {count}', 'Pending {count}', {
+                count: unappliedRemarkCount,
+              })}
             </span>
           </div>
 
@@ -1205,7 +1549,9 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 ) : (
                   <Sparkles size={13} />
                 )}
-                <span>一键应用全部备注补码</span>
+                <span>
+                  {t('一键应用全部备注补码', 'Apply All Remark Directives')}
+                </span>
               </Button>
               {!isV10Batch && (
                 <Button
@@ -1225,7 +1571,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                   ) : (
                     <FileSpreadsheet size={13} />
                   )}
-                  <span>一键全部向上取整 20</span>
+                  <span>{t('一键全部向上取整 20', 'Round All Up to 20s')}</span>
                 </Button>
               )}
               {unappliedRemarkCount > 0 && (
@@ -1237,14 +1583,17 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                   disabled={isLocked || writingRows}
                   onClick={() => handleApplyRemarks('ignore_all')}
                 >
-                  <span>忽略备注</span>
+                  <span>{t('忽略备注', 'Ignore Remarks')}</span>
                 </Button>
               )}
             </div>
 
             {remarkDiagnosticRows.length === 0 ? (
               <div className="rw-diag-empty">
-                当前未识别到含补码数量或配码要求指令的备注行
+                {t(
+                  '当前未识别到含补码数量或配码要求指令的备注行',
+                  'No remark rows containing quantity directives or molding hints detected.',
+                )}
               </div>
             ) : (
               <div className="rw-diag-scroll">
@@ -1270,12 +1619,14 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                                 : 'is-pending'
                             }`}
                           >
-                            {row.remarkInstructionsApplied ? '已应用' : '待应用'}
+                            {row.remarkInstructionsApplied
+                              ? t('已应用', 'Applied')
+                              : t('待应用', 'Pending')}
                             :{' '}
                             {parsed.supplementInstructions
                               .map(
                                 (ins) =>
-                                  `${formatWorkflowSizeLabel(ins.size)}${ins.mode === 'delta' ? (ins.qty > 0 ? `+${ins.qty}` : ins.qty) : `=${ins.qty}`}`,
+                                  `${td(formatWorkflowSizeLabel(ins.size))}${ins.mode === 'delta' ? (ins.qty > 0 ? `+${ins.qty}` : ins.qty) : `=${ins.qty}`}`,
                               )
                               .join(' / ')}
                           </span>
@@ -1283,7 +1634,11 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                         {parsed.moldingHints.length > 0 && (
                           <span className="rw-muted-text">
                             {' '}
-                            [配码提示: {parsed.moldingHints.join('；')}]
+                            [{t('配码提示', 'Molding Hint')}:{' '}
+                            {parsed.moldingHints
+                              .map((h) => translateWorkflowDynamicText(h, locale))
+                              .join(isEn ? '; ' : '；')}
+                            ]
                           </span>
                         )}
                       </span>
@@ -1307,28 +1662,50 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 className="rw-search-input"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="筛选 SKU / 款号 / 颜色 / 备注..."
-                aria-label="筛选阶段二明细表"
+                placeholder={t(
+                  '筛选 SKU / 款号 / 颜色 / 备注...',
+                  'Filter SKU / Style / Color / Remark...',
+                )}
+                aria-label={t('筛选阶段二明细表', 'Filter Stage 2 table')}
               />
               {keyword && (
                 <button
                   type="button"
                   className="rw-search-clear"
                   onClick={() => setKeyword('')}
-                  aria-label="清空筛选"
+                  aria-label={t('清空筛选', 'Clear filter')}
                 >
                   <X size={11} />
                 </button>
               )}
             </div>
 
-            <div className="rw-filter-pills" role="group" aria-label="问题快速过滤">
+            <div
+              className="rw-filter-pills"
+              role="group"
+              aria-label={t('问题快速过滤', 'Quick Issue Filter')}
+            >
               {(
                 [
-                  ['all', `全部 (${rows.length})`],
-                  ['blocking', `阻断 (${validation.blockingCount})`],
-                  ['warning', `警示 (${validation.warningCount})`],
-                  ['remark', `含补码备注 (${remarkDiagnosticRows.length})`],
+                  ['all', tf('全部 ({count})', 'All ({count})', { count: rows.length })],
+                  [
+                    'blocking',
+                    tf('阻断 ({count})', 'Blocking ({count})', {
+                      count: validation.blockingCount,
+                    }),
+                  ],
+                  [
+                    'warning',
+                    tf('警示 ({count})', 'Warnings ({count})', {
+                      count: validation.warningCount,
+                    }),
+                  ],
+                  [
+                    'remark',
+                    tf('含补码备注 ({count})', 'With Remarks ({count})', {
+                      count: remarkDiagnosticRows.length,
+                    }),
+                  ],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -1356,7 +1733,11 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 onClick={() => setFields({})}
               >
                 <RotateCcw size={13} />
-                <span>撤销未保存 ({dirtyCount})</span>
+                <span>
+                  {tf('撤销未保存 ({count})', 'Discard Edits ({count})', {
+                    count: dirtyCount,
+                  })}
+                </span>
               </Button>
             )}
             <Button
@@ -1372,7 +1753,11 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                 <Save size={13} />
               )}
               <span>
-                保存页面修改{dirtyCount > 0 ? ` (${dirtyCount})` : ''}
+                {dirtyCount > 0
+                  ? tf('保存页面修改 ({count})', 'Save Edits ({count})', {
+                      count: dirtyCount,
+                    })
+                  : t('保存页面修改', 'Save Edits')}
               </span>
             </Button>
           </div>
@@ -1398,94 +1783,206 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
             </colgroup>
             <thead>
               <tr>
-                <th className="text-center">图片</th>
-                <th>SKU / 款号 / 颜色·尺码</th>
-                <th className="text-center">国家</th>
-                <th className="text-right">建议量</th>
+                <th className="text-center">{t('图片', 'Image')}</th>
+                <th>{t('SKU / 款号 / 颜色·尺码', 'SKU / Style / Color · Size')}</th>
+                <th className="text-center">{t('国家', 'Site')}</th>
+                <th className="text-right">{t('建议量', 'Suggested')}</th>
                 <th>
                   <span className="rw-th-with-hint">
-                    <span>确认 (AK)</span>
+                    <span>{t('确认 (AK)', 'Confirm (AK)')}</span>
                     <WorkflowFieldHint
-                      title="确认 (AK) 填写规范"
+                      title={t('确认 (AK) 填写规范', 'Confirm (AK) Rules')}
                       side="top"
                       align="start"
                     >
                       <ul className="rw-hint-list">
-                        <li><code>✔下单</code>：按建议下单量下单</li>
-                        <li><code>×不下单</code>：下单量为 0</li>
                         <li>
-                          <code>⚪按50%下单</code>：
-                          {isV10Batch
-                            ? '建议量 ÷ 2 四舍五入（下游同 SKU 四国合并后取整 20）'
-                            : '建议量 ÷ 2 后按 20 向上取整'}
+                          <code>✔下单</code>
+                          {isEn ? ` (${td('✔下单')})` : ''}
+                          {t('：按建议下单量下单', ': Order full suggested qty')}
                         </li>
-                        <li><code>⭐自填</code>：采用「自填数量 (AL)」的值</li>
+                        <li>
+                          <code>×不下单</code>
+                          {isEn ? ` (${td('×不下单')})` : ''}
+                          {t('：下单量为 0', ': Order qty = 0')}
+                        </li>
+                        <li>
+                          <code>⚪按50%下单</code>
+                          {isEn ? ` (${td('⚪按50%下单')})` : ''}：
+                          {isV10Batch
+                            ? t(
+                                '建议量 ÷ 2 四舍五入（下游同 SKU 四国合并后取整 20）',
+                                'Suggested / 2 rounded (Stage 3 merges 4 sites by SKU and rounds up by 20)',
+                              )
+                            : t(
+                                '建议量 ÷ 2 后按 20 向上取整',
+                                'Suggested / 2 rounded up to multiple of 20',
+                              )}
+                        </li>
+                        <li>
+                          <code>⭐自填</code>
+                          {isEn ? ` (${td('⭐自填')})` : ''}
+                          {t(
+                            '：采用「自填数量 (AL)」的值',
+                            ': Uses Custom Qty (AL) value',
+                          )}
+                        </li>
                       </ul>
-                      <p>留空将触发阻断检查，无法进入阶段③注塑配码。</p>
+                      <p>
+                        {t(
+                          '留空将触发阻断检查，无法进入阶段③注塑配码。',
+                          'Blank values trigger a blocking error before Stage 3 Molding.',
+                        )}
+                      </p>
                     </WorkflowFieldHint>
                   </span>
                 </th>
                 <th className="text-right">
                   <span className="rw-th-with-hint rw-th-with-hint--right">
-                    <span>自填数量 (AL)</span>
+                    <span>{t('自填数量 (AL)', 'Custom Qty (AL)')}</span>
                     <WorkflowFieldHint
-                      title="自填数量 (AL) 填写规范"
+                      title={t('自填数量 (AL) 填写规范', 'Custom Qty (AL) Rules')}
                       side="top"
                       align="center"
                     >
                       <ul className="rw-hint-list">
-                        <li>仅当「确认 (AK)」选 <code>⭐自填</code> 时生效（选其他项填了也不会采用）。</li>
+                        <li>
+                          {t(
+                            '仅当「确认 (AK)」选 ',
+                            'Only effective when Confirm (AK) is ',
+                          )}
+                          <code>⭐自填</code>
+                          {isEn ? ` (${td('⭐自填')})` : ''}
+                          {t(
+                            ' 时生效（选其他项填了也不会采用）。',
+                            ' (ignored for other selections).',
+                          )}
+                        </li>
                         {isV10Batch ? (
-                          <li>V10 模式下单国可填 ≥ 0 精确整数（填 <code>0</code> 等同于不下），下游按同 SKU 四国合并后统一取整 20。</li>
+                          <li>
+                            {t(
+                              'V10 模式下单国可填 ≥ 0 精确整数（填 ',
+                              'V10 allows exact integers >= 0 per site (',
+                            )}
+                            <code>0</code>
+                            {t(
+                              ' 等同于不下），下游按同 SKU 四国合并后统一取整 20。',
+                              ' = no order); Stage 3 merges across 4 sites and rounds up by 20.',
+                            )}
+                          </li>
                         ) : (
                           <>
-                            <li>必须为 ≥ 0 的 <strong>20 的倍数</strong>（如 <code>80</code>、<code>120</code>；填 <code>0</code> 等同于不下）。</li>
-                            <li>非 20 倍数会触发黄字警示，可点上方「一键全部向上取整 20」修正。</li>
+                            <li>
+                              {t('必须为 ≥ 0 的 ', 'Must be >= 0 and a ')}
+                              <strong>{t('20 的倍数', 'multiple of 20')}</strong>
+                              {t('（如 ', ' (e.g. ')}
+                              <code>80</code>
+                              {t('、', ', ')}
+                              <code>120</code>
+                              {t('；填 ', '; ')}
+                              <code>0</code>
+                              {t(' 等同于不下）。', ' = skip).')}
+                            </li>
+                            <li>
+                              {t(
+                                '非 20 倍数会触发黄字警示，可点上方「一键全部向上取整 20」修正。',
+                                'Non-multiples trigger a warning; click "Round All Up to 20s" above to fix.',
+                              )}
+                            </li>
                           </>
                         )}
                       </ul>
                     </WorkflowFieldHint>
                   </span>
                 </th>
-                <th className="text-right">最终下单量</th>
-                <th className="text-right">配码后 (AO)</th>
+                <th className="text-right">{t('最终下单量', 'Final Qty')}</th>
+                <th className="text-right">{t('配码后 (AO)', 'Molded (AO)')}</th>
                 <th>
                   <span className="rw-th-with-hint">
-                    <span>备注 (AM)</span>
+                    <span>{t('备注 (AM)', 'Remark (AM)')}</span>
                     <WorkflowFieldHint
-                      title="备注 (AM) 支持 3 类智能识别格式"
+                      title={t(
+                        '备注 (AM) 支持 3 类智能识别格式',
+                        'Remark (AM) Supported Syntax',
+                      )}
                       side="top"
                       align="end"
                     >
                       <ul className="rw-hint-list">
                         <li>
-                          <strong>补码 / 设量</strong>：<code>37码补下80双</code>、<code>37-40码各120双</code>、<code>36-500/37-700</code> 或多行清单（每行 <code>36-500</code>，缺行会自动新建）。
+                          <strong>{t('补码 / 设量', 'Add / Set Qty')}</strong>
+                          {t('：', ': ')}
+                          <code>37码补下80双</code>
+                          {t('、', ', ')}
+                          <code>37-40码各120双</code>
+                          {t('、', ', ')}
+                          <code>36-500/37-700</code>
+                          {t(' 或多行清单（每行 ', ' or multi-line list (')}
+                          <code>36-500</code>
+                          {t('，缺行会自动新建）。', '; missing sizes auto-added).')}
                         </li>
                         <li>
-                          <strong>增减量</strong>：<code>39码+100</code>、<code>38和39各加100双</code>、<code>41码减200</code>。
+                          <strong>{t('增减量', 'Delta')}</strong>
+                          {t('：', ': ')}
+                          <code>39码+100</code>
+                          {t('、', ', ')}
+                          <code>38和39各加100双</code>
+                          {t('、', ', ')}
+                          <code>41码减200</code>
+                          {t('。', '.')}
                         </li>
                         <li>
-                          <strong>配码 / 状态</strong>：<code>拉其他码配码凑10模</code>、<code>月底再下</code>（仅留文字或传给配码，不改数量）。
+                          <strong>{t('配码 / 状态', 'Molding / Status')}</strong>
+                          {t('：', ': ')}
+                          <code>拉其他码配码凑10模</code>
+                          {t('、', ', ')}
+                          <code>月底再下</code>
+                          {t(
+                            '（仅留文字或传给配码，不改数量）。',
+                            ' (kept as text/hint only; no qty change).',
+                          )}
                         </li>
                         <li>
-                          <strong>分隔与范围</strong>：多组尺码-数量需用换行 / <code>/</code> / 空格 / 逗号隔开；备注需写在目标颜色所在行上。
+                          <strong>{t('分隔与范围', 'Scope & Delimiters')}</strong>
+                          {t(
+                            '：多组尺码-数量需用换行 / ',
+                            ': Separate pairs via newline / ',
+                          )}
+                          <code>/</code>
+                          {t(
+                            ' / 空格 / 逗号隔开；备注需写在目标颜色所在行上。',
+                            ' / space / comma on the target style+color row. ',
+                          )}
                           {isV10Batch
-                            ? 'V10 按四国合计及日均占比拆 20 倍数并自动去重。'
+                            ? t(
+                                'V10 按四国合计及日均占比拆 20 倍数并自动去重。',
+                                'V10 splits 4-country totals in 20s by daily sales and deduplicates.',
+                              )
                             : ''}
                         </li>
                       </ul>
-                      <p>系统会自动跳过 <code>L行号：</code> 溯源前缀，避免二次汇总重复。</p>
+                      <p>
+                        {t('系统会自动跳过 ', 'Auto-skips ')}
+                        <code>L行号：</code>
+                        {t(
+                          ' 溯源前缀，避免二次汇总重复。',
+                          ' trace prefixes to prevent duplicate rollup.',
+                        )}
+                      </p>
                     </WorkflowFieldHint>
                   </span>
                 </th>
-                <th>校验状态</th>
+                <th>{t('校验状态', 'Validation')}</th>
               </tr>
             </thead>
             <tbody>
               {filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="rw-table-empty">
-                    没有符合当前过滤条件的明细行
+                    {t(
+                      '没有符合当前过滤条件的明细行',
+                      'No rows match the current filter criteria',
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -1542,7 +2039,8 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                       );
 
                     const displaySpu = formatDisplayStyleCode(row.spu);
-                    const sizeLabel = formatWorkflowSizeLabel(row.size);
+                    const sizeLabel = td(formatWorkflowSizeLabel(row.size));
+                    const displayColor = td(row.color);
                     const imgUrl =
                       row.imageUrl ||
                       row.skuImage ||
@@ -1553,7 +2051,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                       );
                     const previewTitle = [
                       row.sku || displaySpu,
-                      row.color,
+                      displayColor,
                       sizeLabel,
                     ]
                       .filter(Boolean)
@@ -1579,7 +2077,7 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                         <td className="text-center">
                           <WorkflowSkuThumb
                             src={imgUrl}
-                            title={previewTitle || '商品图片'}
+                            title={previewTitle || t('商品图片', 'Product Image')}
                             onHoverEnter={handleImageMouseEnter}
                             onHoverMove={handleImageMouseMove}
                             onHoverLeave={handleImageMouseLeave}
@@ -1596,14 +2094,16 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                                 iconSize={10}
                               />
                               {row.isRemarkAddedRow && (
-                                <span className="rw-tag-added">备注补行</span>
+                                <span className="rw-tag-added">
+                                  {t('备注补行', 'Added by Remark')}
+                                </span>
                               )}
                             </div>
                             <div className="rw-identity-sub font-mono">
                               <span>{displaySpu}</span>
                               <span>·</span>
                               <span>
-                                {row.color} · {sizeLabel}
+                                {displayColor} · {sizeLabel}
                               </span>
                             </div>
                           </div>
@@ -1612,15 +2112,19 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                           <WorkflowCountryBadge countryCode={row.countryCode} />
                         </td>
                         <td className="text-right font-mono">
-                          {formatWorkflowInt(row.suggestedQty)}
+                          {formatWorkflowInt(row.suggestedQty, locale)}
                         </td>
                         <td>
                           <WorkflowFrostedSelect
                             value={actionValue}
-                            options={DECISION_SELECT_OPTIONS}
+                            options={decisionSelectOptions}
                             disabled={editLocked}
-                            placeholder="待确认"
-                            ariaLabel={`${row.sku} ${row.countryCode} 确认决策`}
+                            placeholder={t('待确认', 'Pending')}
+                            ariaLabel={tf(
+                              '{sku} {country} 确认决策',
+                              '{sku} {country} Decision',
+                              { sku: row.sku, country: row.countryCode },
+                            )}
                             onChange={(nextAction) => {
                               updateRowDraft(row, {
                                 decisionAction: nextAction as DecisionAction,
@@ -1637,9 +2141,15 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                             value={customQtyStr}
                             disabled={editLocked}
                             placeholder={
-                              actionValue === '⭐自填' ? '必填 >0' : '—'
+                              actionValue === '⭐自填'
+                                ? t('必填 >0', 'Req >0')
+                                : '—'
                             }
-                            aria-label={`${row.sku} ${row.countryCode} 自填数量`}
+                            aria-label={tf(
+                              '{sku} {country} 自填数量',
+                              '{sku} {country} Custom Qty',
+                              { sku: row.sku, country: row.countryCode },
+                            )}
                             onChange={(event) =>
                               updateRowDraft(row, {
                                 customQty: event.target.value,
@@ -1656,20 +2166,28 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                             }
                             title={
                               notMultiple20
-                                ? `非 20 倍数（建议取整为 ${ceilTo20(finalQty)}）`
+                                ? tf(
+                                    '非 20 倍数（建议取整为 {qty}）',
+                                    'Not a multiple of 20 (suggest {qty})',
+                                    { qty: ceilTo20(finalQty) },
+                                  )
                                 : undefined
                             }
                           >
-                            {formatWorkflowInt(finalQty)}
+                            {formatWorkflowInt(finalQty, locale)}
                           </span>
                         </td>
                         <td className="text-right font-mono">
                           {row.moldedTotalQty && row.moldedTotalQty > 0 ? (
                             <span
                               className="rw-qty-highlight"
-                              title={`配码后下单量 (AO)：${formatWorkflowInt(row.moldedTotalQty)} 双`}
+                              title={tf(
+                                '配码后下单量 (AO)：{qty} 双',
+                                'Molded Order Qty (AO): {qty} prs',
+                                { qty: formatWorkflowInt(row.moldedTotalQty, locale) },
+                              )}
                             >
-                              {formatWorkflowInt(row.moldedTotalQty)}
+                              {formatWorkflowInt(row.moldedTotalQty, locale)}
                             </span>
                           ) : (
                             <span className="rw-muted-text">—</span>
@@ -1681,8 +2199,15 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                             className="rw-inline-text"
                             value={remarkVal}
                             disabled={editLocked}
-                            placeholder="填写备注或补码指令..."
-                            aria-label={`${row.sku} ${row.countryCode} 备注`}
+                            placeholder={t(
+                              '填写备注或补码指令...',
+                              'Enter remark or size directive...',
+                            )}
+                            aria-label={tf(
+                              '{sku} {country} 备注',
+                              '{sku} {country} Remark',
+                              { sku: row.sku, country: row.countryCode },
+                            )}
                             onChange={(event) =>
                               updateRowDraft(row, {
                                 remark: event.target.value,
@@ -1693,15 +2218,15 @@ export const Stage2UploadCheckPanel = memo(function Stage2UploadCheckPanel({
                         <td>
                           {hasBlocking ? (
                             <span className="rw-status-chip is-blocking">
-                              <AlertOctagon size={12} /> 阻断
+                              <AlertOctagon size={12} /> {t('阻断', 'Block')}
                             </span>
                           ) : hasWarning ? (
                             <span className="rw-status-chip is-warning">
-                              <AlertTriangle size={12} /> 警示
+                              <AlertTriangle size={12} /> {t('警示', 'Warn')}
                             </span>
                           ) : (
                             <span className="rw-status-chip is-ok">
-                              <CheckCircle2 size={12} /> 正常
+                              <CheckCircle2 size={12} /> {t('正常', 'OK')}
                             </span>
                           )}
                         </td>

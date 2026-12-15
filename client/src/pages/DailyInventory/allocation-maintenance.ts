@@ -1,3 +1,4 @@
+import { tStatic, type AppLocale } from '@/i18n';
 import {
   normalizeProductPositionTier, normalizeSkuPositionStatus, type SpuAllocationGroup, type CountrySizeCurvePreset,
 } from '@shared/daily-inventory-v2';
@@ -15,6 +16,22 @@ export const ALLOCATION_BALANCE_LABELS = {
   'not-required': '无需配平',
   discontinued: '已停售',
 } as const;
+
+export function getAllocationBalanceLabel(
+  status: keyof typeof ALLOCATION_BALANCE_LABELS,
+  locale?: AppLocale,
+): string {
+  switch (status) {
+    case 'balanced':
+      return tStatic('已配平', 'Balanced', locale);
+    case 'unbalanced':
+      return tStatic('未配平', 'Unbalanced', locale);
+    case 'not-required':
+      return tStatic('无需配平', 'Not Required', locale);
+    case 'discontinued':
+      return tStatic('已停售', 'Discontinued', locale);
+  }
+}
 
 /** 款组的 isBalanced 同时涵盖配平和豁免；页面需要区分这两种状态。 */
 export function getAllocationBalanceStatus(group: SpuAllocationGroup): keyof typeof ALLOCATION_BALANCE_LABELS {
@@ -337,14 +354,16 @@ export function parseColorRatioInput(text: string): number | null {
 
 export function parseRatioClipboard(text: string): number[] {
   const lines = text.trim().split(/\r?\n/);
-  if (!text.trim()) throw new Error('剪贴板没有比例数据');
+  if (!text.trim()) throw new Error(tStatic('剪贴板没有比例数据', 'Clipboard contains no ratio data'));
   return lines.map((line) => {
     const value = line.trim();
     if (!/^\d+(?:\.\d+)?\s*%?$/.test(value)) {
-      throw new Error('请复制单列比例数值，例如 25.8%，不要包含表头或两列参考');
+      throw new Error(tStatic('请复制单列比例数值，例如 25.8%，不要包含表头或两列参考', 'Copy a single column of ratio values (e.g. 25.8%) without headers or reference columns'));
     }
     const ratio = Number(value.replace('%', '').trim()) / 100;
-    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) throw new Error('比例必须在 0% 到 100% 之间');
+    if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
+      throw new Error(tStatic('比例必须在 0% 到 100% 之间', 'Ratios must be between 0% and 100%'));
+    }
     return ratio;
   });
 }

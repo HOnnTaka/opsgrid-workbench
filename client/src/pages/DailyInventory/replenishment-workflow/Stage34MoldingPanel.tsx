@@ -85,6 +85,7 @@ import {
   type SkuPickerCandidate,
   type WorkflowCatalogImageSource,
 } from './workflow-image-lookup';
+import { useLocale, tStatic, tfStatic, tdStatic } from '@/i18n';
 import {
   exportDecisionExcel,
   exportMoldingExcel,
@@ -95,6 +96,7 @@ import {
   pullMoldingAdjustmentsBitable,
   publishMoldingSummaryBitable,
   runMolding,
+  translateWorkflowDynamicText,
   uploadMoldingAdjustmentsExcel,
   type MoldingManualAdjustmentItem,
   type MoldingRunDto,
@@ -153,6 +155,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
   onGoToStage5,
   writeLock,
 }: Stage34MoldingPanelProps) {
+  const { locale, isEn, t, tf, td } = useLocale();
   const detailsScrollRef = useRef<HTMLDivElement>(null);
   const [detailsScrollElement, setDetailsScrollElement] =
     useState<HTMLDivElement | null>(null);
@@ -178,7 +181,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
     'molding' | 'sku' | 'decision' | null
   >(null);
   const [syncingBitable, setSyncingBitable] = useState(false);
-  const localWriteLock = useStageWriteLock('阶段④正在保存二轮调整，请等待保存完成后再刷新。');
+  const localWriteLock = useStageWriteLock(
+    t(
+      '阶段④正在保存二轮调整，请等待保存完成后再刷新。',
+      'Stage 4 is saving round-2 adjustments. Please wait before refreshing.',
+    ),
+  );
   const activeWriteLock = writeLock ?? localWriteLock;
   const bitableTaskActive = pullingMoldingBitable || syncingBitable;
   const adjustmentBusy = activeWriteLock.busy || running || savingAdjustments || uploadingAdj || bitableTaskActive;
@@ -362,12 +370,24 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       await runMolding(batch.id, targets);
       toast.success(
         targets.length > 0
-          ? `注塑配码完成（已纳入 ${targets.length} 个补欠产批 SKU）`
-          : '注塑配码引擎计算完成，已回填第 41 列 AO',
+          ? tfStatic(
+              '注塑配码完成（已纳入 {count} 个补欠产批 SKU）',
+              'Molding calculation done (included {count} shortfall top-up SKU(s))',
+              { count: targets.length },
+            )
+          : tStatic(
+              '注塑配码引擎计算完成，已回填第 41 列 AO',
+              'Molding calculation complete; populated Column 41 (AO).',
+            ),
       );
       await onDataUpdated();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '运行注塑配码失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('运行注塑配码失败', 'Failed to run injection molding engine'),
+        ),
+      );
     } finally {
       setRunning(false);
       activeWriteLock.release();
@@ -390,7 +410,13 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       const upper = sku.trim().toUpperCase();
       if (!upper) return;
       if (adjDrafts.some((a) => a.sku.toUpperCase() === upper)) {
-        toast.info(`${upper} 已在二轮调整列表中`);
+        toast.info(
+          tfStatic(
+            '{sku} 已在二轮调整列表中',
+            '{sku} is already in round-2 adjustments',
+            { sku: upper },
+          ),
+        );
         return;
       }
       const detail = detailBySku.get(upper);
@@ -404,7 +430,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
         {
           sku: upper,
           finalOrderQty20: baseQty,
-          reason: '二轮人工微调',
+          reason: tStatic('二轮人工微调', 'Round-2 manual adjustment'),
         },
       ]);
       if (subStep === 3) {
@@ -467,7 +493,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
     }
     if (invalid20Count > 0) {
       toast.warning(
-        `有 ${invalid20Count} 项二轮调整数量不是 20 的倍数，请先点击「按20取整」修正`,
+        tfStatic(
+          '有 {count} 项二轮调整数量不是 20 的倍数，请先点击「按20取整」修正',
+          '{count} round-2 adjustment item(s) are not multiples of 20. Click "Snap to 20" first.',
+          { count: invalid20Count },
+        ),
       );
       return;
     }
@@ -478,16 +508,36 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       onMoldingSaved(res);
       acceptAdjustments();
       if (res.bitableSync.status === 'failed') {
-        toast.warning(res.bitableSync.message ?? '二轮调整已保存，但自动同步在线多维表失败。');
+        toast.warning(
+          res.bitableSync.message
+            ? tdStatic(res.bitableSync.message)
+            : tStatic(
+                '二轮调整已保存，但自动同步在线多维表失败。',
+                'Adjustments saved, but auto-sync to online Bitable failed.',
+              ),
+        );
       } else if (res.bitableSync.status === 'synced') {
-        toast.success('二轮手工调整已保存，并已同步更新第 41 列 AO 及活跃在线多维表');
+        toast.success(
+          tStatic(
+            '二轮手工调整已保存，并已同步更新第 41 列 AO 及活跃在线多维表',
+            'Round-2 adjustments saved; synced Column AO and online Bitable.',
+          ),
+        );
       } else {
-        toast.success('二轮手工调整已保存，并已更新第 41 列 AO');
+        toast.success(
+          tStatic(
+            '二轮手工调整已保存，并已更新第 41 列 AO',
+            'Round-2 adjustments saved and Column AO updated.',
+          ),
+        );
       }
       await onDataUpdated();
     } catch (error) {
       toast.error(
-        extractWorkflowErrorMessage(error, '保存二轮手工调整失败'),
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('保存二轮手工调整失败', 'Failed to save manual adjustments'),
+        ),
       );
     } finally {
       setSavingAdjustments(false);
@@ -502,11 +552,21 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
         return;
       }
       if (isLocked) {
-        toast.info('当前批次已封存归档，不可覆盖上传');
+        toast.info(
+          tStatic(
+            '当前批次已封存归档，不可覆盖上传',
+            'This batch is archived and locked against upload.',
+          ),
+        );
         return;
       }
       if (!moldingRun) {
-        toast.info('请先运行注塑配码后再上传二轮调整表');
+        toast.info(
+          tStatic(
+            '请先运行注塑配码后再上传二轮调整表',
+            'Run molding calculation before uploading adjustments.',
+          ),
+        );
         return;
       }
       const file = acceptedFiles[0];
@@ -516,20 +576,39 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       try {
         const res = await uploadMoldingAdjustmentsExcel(batch.id, file);
         setUploadAdjResult(res.uploadSummary);
-        const message =
-          `已按「${res.uploadSummary.sourceFormatLabel}」导入：变更 ${res.uploadSummary.changedCount} 项，当前共 ${res.uploadSummary.appliedAdjustmentCount} 条二轮调整并已回填 AO 列` +
-          (res.bitableSync.status === 'synced'
-            ? '，并已同步活跃在线多维表'
-            : '');
+        const message = tfStatic(
+          '已按「{format}」导入：变更 {changed} 项，当前共 {applied} 条二轮调整并已回填 AO 列{synced}',
+          'Imported via "{format}": {changed} changed, {applied} active adjustments applied to Column AO{synced}',
+          {
+            format: translateWorkflowDynamicText(
+              res.uploadSummary.sourceFormatLabel,
+            ),
+            changed: res.uploadSummary.changedCount,
+            applied: res.uploadSummary.appliedAdjustmentCount,
+            synced:
+              res.bitableSync.status === 'synced'
+                ? tStatic('，并已同步活跃在线多维表', ', and synced to online Bitable')
+                : '',
+          },
+        );
         if (res.bitableSync.status === 'failed') {
-          toast.warning(`${message}，但自动同步在线多维表失败。`);
+          toast.warning(
+            tfStatic(
+              '{message}，但自动同步在线多维表失败。',
+              '{message}, but auto-sync to Bitable failed.',
+              { message },
+            ),
+          );
         } else {
           toast.success(message);
         }
         await onDataUpdated();
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '解析二轮调整表失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('解析二轮调整表失败', 'Failed to parse adjustment sheet'),
+          ),
         );
       } finally {
         setUploadingAdj(false);
@@ -569,9 +648,16 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 batch.orderDate,
                 imageMode,
               );
-      toast.success(`已导出：${filename}`);
+      toast.success(
+        tfStatic('已导出：{name}', 'Exported: {name}', { name: filename }),
+      );
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '导出文件失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('导出文件失败', 'Failed to export file'),
+        ),
+      );
     } finally {
       setExportingType(null);
     }
@@ -584,7 +670,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       return;
     }
     if (!moldingRun) {
-      toast.info('请先运行注塑配码后再同步至多维表');
+      toast.info(
+        tStatic(
+          '请先运行注塑配码后再同步至多维表',
+          'Run molding calculation before syncing to Bitable.',
+        ),
+      );
       return;
     }
     if (!activeWriteLock.acquire()) return;
@@ -592,11 +683,19 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
     try {
       await publishMoldingSummaryBitable(batch.id);
       toast.success(
-        '已将 AO 列回写到 01_决策表，并刷新「02_注塑配码」与「03_SKU汇总」',
+        tStatic(
+          '已将 AO 列回写到 01_决策表，并刷新「02_注塑配码」与「03_SKU汇总」',
+          'Wrote Column AO back to 01_Decision_Sheet and refreshed 02_Molding & 03_SKU_Summary',
+        ),
       );
       await onDataUpdated();
     } catch (error) {
-      toast.error(extractWorkflowErrorMessage(error, '同步多维表失败'));
+      toast.error(
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('同步多维表失败', 'Failed to sync Bitable'),
+        ),
+      );
     } finally {
       setSyncingBitable(false);
       activeWriteLock.release();
@@ -610,11 +709,21 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       return;
     }
     if (!moldingRun) {
-      toast.info('请先运行注塑配码后再拉取二轮调整');
+      toast.info(
+        tStatic(
+          '请先运行注塑配码后再拉取二轮调整',
+          'Run molding calculation before pulling adjustments.',
+        ),
+      );
       return;
     }
     if (!moldingBitableTable) {
-      toast.info('请先同步生成「02_注塑配码」多维表');
+      toast.info(
+        tStatic(
+          '请先同步生成「02_注塑配码」多维表',
+          'Sync to generate "02_Molding" Bitable first.',
+        ),
+      );
       return;
     }
     if (!activeWriteLock.acquire()) return;
@@ -623,13 +732,23 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       const result = await pullMoldingAdjustmentsBitable(batch.id);
       toast.success(
         result.changedCount > 0
-          ? `已从「02_注塑配码」拉回 ${result.changedCount} 项二轮调整，并回写 AO 列`
-          : '「02_注塑配码」没有新的二轮调整',
+          ? tfStatic(
+              '已从「02_注塑配码」拉回 {count} 项二轮调整，并回写 AO 列',
+              'Pulled {count} round-2 adjustment(s) from 02_Molding and updated Column AO',
+              { count: result.changedCount },
+            )
+          : tStatic(
+              '「02_注塑配码」没有新的二轮调整',
+              'No new round-2 adjustments found in 02_Molding',
+            ),
       );
       await onDataUpdated();
     } catch (error) {
       toast.error(
-        extractWorkflowErrorMessage(error, '从注塑配码多维表拉取失败'),
+        extractWorkflowErrorMessage(
+          error,
+          tStatic('从注塑配码多维表拉取失败', 'Failed to pull from molding Bitable'),
+        ),
       );
     } finally {
       setPullingMoldingBitable(false);
@@ -670,8 +789,15 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
         ...(params.extraActions ?? []),
         {
           key: 'open-rules-sku',
-          label: `在配码规则库中查看 (${skuUpper})`,
-          desc: '核查或修改三厂模位、并组键与固定模位',
+          label: tf(
+            '在配码规则库中查看 ({sku})',
+            'View in Molding Rules ({sku})',
+            { sku: skuUpper },
+          ),
+          desc: t(
+            '核查或修改三厂模位、并组键与固定模位',
+            'Inspect or edit 3-plant mold caps, merge keys & fixed molds',
+          ),
           icon: Settings2,
           iconColor: 'text-primary',
           onSelect: () => onOpenRulesDrawer(skuUpper),
@@ -680,7 +806,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
           ? [
               {
                 key: 'open-rules-spu',
-                label: `在配码规则库中查看同款 (${displaySpu})`,
+                label: tf(
+                  '在配码规则库中查看同款 ({spu})',
+                  'View Style in Molding Rules ({spu})',
+                  { spu: displaySpu },
+                ),
                 icon: Search,
                 iconColor: 'text-indigo-500',
                 onSelect: () => onOpenRulesDrawer(displaySpu),
@@ -689,10 +819,18 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
           : []),
         {
           key: 'toggle-adjustment',
-          label: isInAdj ? '从二轮手工调整移出' : '加入二轮手工调整',
+          label: isInAdj
+            ? t('从二轮手工调整移出', 'Remove from Round-2 Adjustments')
+            : t('加入二轮手工调整', 'Add to Round-2 Adjustments'),
           desc: isInAdj
-            ? '移出二轮微调清单并恢复原配码量'
-            : '进入阶段④微调最终下单量（20倍数）',
+            ? t(
+                '移出二轮微调清单并恢复原配码量',
+                'Remove from round-2 list and restore calculated molding qty',
+              )
+            : t(
+                '进入阶段④微调最终下单量（20倍数）',
+                'Go to Stage 4 to fine-tune final qty (multiples of 20)',
+              ),
           icon: isInAdj ? Trash2 : Plus,
           iconColor: isInAdj ? 'text-rose-500' : 'text-emerald-500',
           disabled: isLocked,
@@ -707,8 +845,13 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
           ? [
               {
                 key: 'toggle-topup',
-                label: isTopupChecked ? '取消勾选补欠产批' : '勾选纳入补欠产批',
-                desc: '重跑注塑配码时纳入 1~3 模补欠产',
+                label: isTopupChecked
+                  ? t('取消勾选补欠产批', 'Uncheck Shortfall Top-up')
+                  : t('勾选纳入补欠产批', 'Include in Shortfall Top-up'),
+                desc: t(
+                  '重跑注塑配码时纳入 1~3 模补欠产',
+                  'Include 1–3 mold top-up run when recalculating molding',
+                ),
                 icon: isTopupChecked ? Square : CheckSquare,
                 iconColor: 'text-amber-500',
                 disabled: isLocked,
@@ -720,7 +863,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
           ? [
               {
                 key: 'preview-image',
-                label: '预览商品大图',
+                label: t('预览商品大图', 'Preview Product Image'),
                 icon: Eye,
                 iconColor: 'text-blue-500',
                 onSelect: () =>
@@ -756,6 +899,8 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       selectedAdjustmentSkuSet,
       selectedTopupSkus,
       subStep,
+      t,
+      tf,
       toggleTopupSku,
     ],
   );
@@ -789,8 +934,15 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
             ? [
                 {
                   key: 'open-rules-spu',
-                  label: `在配码规则库中查看 (${displaySpu})`,
-                  desc: '查看该款各色码模具上限与并组配置',
+                  label: tf(
+                    '在配码规则库中查看 ({spu})',
+                    'View in Molding Rules ({spu})',
+                    { spu: displaySpu },
+                  ),
+                  desc: t(
+                    '查看该款各色码模具上限与并组配置',
+                    'View mold caps & merge group config for all colors/sizes',
+                  ),
                   icon: Settings2,
                   iconColor: 'text-primary',
                   onSelect: () => onOpenRulesDrawer(displaySpu),
@@ -801,7 +953,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
             ? [
                 {
                   key: 'preview-image',
-                  label: '预览商品大图',
+                  label: t('预览商品大图', 'Preview Product Image'),
                   icon: Eye,
                   iconColor: 'text-blue-500',
                   onSelect: () =>
@@ -816,7 +968,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
         extraCopyItems: params.extraCopyItems,
       });
     },
-    [clearImageHover, onOpenRulesDrawer, openImagePreview],
+    [clearImageHover, onOpenRulesDrawer, openImagePreview, t, tf],
   );
 
   return (
@@ -832,11 +984,18 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
               />
               <div>
                 <AlertTitle className="rw-alert-title">
-                  注塑配码规则库为空，无法匹配鞋底模具上限
+                  {t(
+                    '注塑配码规则库为空，无法匹配鞋底模具上限',
+                    'Molding rules library is empty; unable to match sole mold caps',
+                  )}
                 </AlertTitle>
                 <AlertDescription>
-                  请先打开配码规则库抽屉，尝试从云端同步或上传{' '}
-                  <code>补货规则-注塑配码.xlsx</code> 后再运行配码。
+                  {t(
+                    '请先打开配码规则库抽屉，尝试从云端同步或上传 ',
+                    'Open the Molding Rules drawer to sync from cloud or upload ',
+                  )}
+                  <code>补货规则-注塑配码.xlsx</code>
+                  {t(' 后再运行配码。', ' before running molding allocation.')}
                 </AlertDescription>
               </div>
             </div>
@@ -847,7 +1006,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
               onClick={() => onOpenRulesDrawer()}
             >
               <Settings2 size={13} />
-              <span>打开配码规则库</span>
+              <span>{t('打开配码规则库', 'Open Molding Rules')}</span>
             </Button>
           </div>
         </Alert>
@@ -869,7 +1028,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 <Play size={14} />
               )}
               <span>
-                {moldingRun ? '重跑注塑配码' : '运行注塑配码'}
+                {moldingRun
+                  ? t('重跑注塑配码', 'Re-run Molding')
+                  : t('运行注塑配码', 'Run Molding')}
               </span>
             </Button>
 
@@ -897,7 +1058,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
               ) : (
                 <Table2 size={13} />
               )}
-              <span>同步至多维表（AO + 配码/SKU汇总）</span>
+              <span>
+                {t(
+                  '同步至多维表（AO + 配码/SKU汇总）',
+                  'Sync Bitable (AO + Molding / SKU Summary)',
+                )}
+              </span>
             </Button>
 
             <DropdownMenu>
@@ -915,12 +1081,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   )}
                   <span>
                     {exportingType === 'molding'
-                      ? '导出配码清单中…'
+                      ? t('导出配码清单中…', 'Exporting Molding List…')
                       : exportingType === 'sku'
-                        ? '导出 SKU 汇总中…'
+                        ? t('导出 SKU 汇总中…', 'Exporting SKU Summary…')
                         : exportingType === 'decision'
-                          ? '导出决策表中…'
-                          : '导出 Excel'}
+                          ? t('导出决策表中…', 'Exporting Decision Sheet…')
+                          : t('导出 Excel', 'Export Excel')}
                   </span>
                   <ChevronDown size={13} />
                 </Button>
@@ -935,7 +1101,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   className="gap-2 cursor-pointer"
                 >
                   <Download size={13} />
-                  <span>导出注塑配码清单 (.xlsx)</span>
+                  <span>{t('导出注塑配码清单 (.xlsx)', 'Export Molding Plan (.xlsx)')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!moldingRun || exportingType !== null}
@@ -943,7 +1109,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   className="gap-2 cursor-pointer"
                 >
                   <Download size={13} />
-                  <span>导出 SKU 汇总 (.xlsx)</span>
+                  <span>{t('导出 SKU 汇总 (.xlsx)', 'Export SKU Summary (.xlsx)')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!moldingRun || exportingType !== null}
@@ -951,7 +1117,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   className="gap-2 cursor-pointer"
                 >
                   <Download size={13} />
-                  <span>导出回填 AO 决策表 (.xlsx)</span>
+                  <span>{t('导出回填 AO 决策表 (.xlsx)', 'Export AO Decision Sheet (.xlsx)')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -965,7 +1131,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 disabled={!moldingRun || adjustmentBusy}
                 onClick={onGoToStage4}
               >
-                <span>进入阶段④：二轮调整与 SKU 汇总</span>
+                <span>
+                  {t(
+                    '进入阶段④：二轮调整与 SKU 汇总',
+                    'Stage 4: Round-2 Adjustments & Summary',
+                  )}
+                </span>
                 <ArrowRight size={14} />
               </Button>
             ) : (
@@ -975,7 +1146,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 disabled={!moldingRun || adjustmentBusy}
                 onClick={onGoToStage5}
               >
-                <span>前往阶段⑤：生成领导审核版</span>
+                <span>
+                  {t(
+                    '前往阶段⑤：生成领导审核版',
+                    'Stage 5: Leader Review Sheet',
+                  )}
+                </span>
                 <ArrowRight size={14} />
               </Button>
             )}
@@ -989,8 +1165,14 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
             elapsedSeconds={syncProgress.elapsedSeconds}
             fallbackTitle={
               pullingMoldingBitable
-                ? '正在从「02_注塑配码」拉取二轮调整并增量回写多维表…'
-                : '正在增量回写 AO 列并刷新「02_注塑配码 / 03_SKU汇总」…'
+                ? t(
+                    '正在从「02_注塑配码」拉取二轮调整并增量回写多维表…',
+                    'Pulling round-2 adjustments from 02_Molding and syncing Bitable…',
+                  )
+                : t(
+                    '正在增量回写 AO 列并刷新「02_注塑配码 / 03_SKU汇总」…',
+                    'Writing Column AO back and refreshing 02_Molding & 03_SKU_Summary…',
+                  )
             }
           />
         )}
@@ -1000,13 +1182,19 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
             {moldingBitableTable && (
               <WorkflowBitableLinkChip
                 table={moldingBitableTable}
-                subtitle="含「配码明细 / 按工厂分组 / 手工调整项」3 个视图；阶段④直接改「下单量(取整20)」列（或在「手工调整」列写「原因 -> 目标量」）后回拉"
+                subtitle={t(
+                  '含「配码明细 / 按工厂分组 / 手工调整项」3 个视图；阶段④直接改「下单量(取整20)」列（或在「手工调整」列写「原因 -> 目标量」）后回拉',
+                  '3 views (Details / By Plant / Manual Adjustments); edit "Order Qty (20)" or write "reason -> qty" in Stage 4, then pull back',
+                )}
               />
             )}
             {skuBitableTable && (
               <WorkflowBitableLinkChip
                 table={skuBitableTable}
-                subtitle="含「SKU汇总 / 按工艺分组 / 跨国混合确认」25 列视图（已锁只读，自动透传阶段②备注留痕）"
+                subtitle={t(
+                  '含「SKU汇总 / 按工艺分组 / 跨国混合确认」25 列视图（已锁只读，自动透传阶段②备注留痕）',
+                  '25-col read-only views (SKU Summary / By Craft / Mixed-Site Actions) preserving Stage 2 remark traces',
+                )}
               />
             )}
           </div>
@@ -1016,47 +1204,68 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
       {!moldingRun ? (
         <OperationalPanel className="rw-panel rw-empty-stage-panel">
           <div className="rw-empty-stage-box">
-            <strong>尚未运行本批次注塑配码求解</strong>
+            <strong>
+              {t('尚未运行本批次注塑配码求解', 'Molding Allocation Not Run Yet')}
+            </strong>
             <p>
-              点击上方「运行注塑配码」后，系统将按 SKU.upper()
-              关联模具规则、执行并组拉码与 10~12 模最优组合，并生成 7
-              页签结果及回填第 41 列 AO。
+              {t(
+                '点击上方「运行注塑配码」后，系统将按 SKU.upper() 关联模具规则、执行并组拉码与 10~12 模最优组合，并生成 7 页签结果及回填第 41 列 AO。',
+                'Click "Run Molding" above to match SKU mold rules, optimize 10–12 mold groups with size-pulling, generate all 7 tabs, and fill Column AO.',
+              )}
             </p>
           </div>
         </OperationalPanel>
       ) : (
         <>
-          <section className="rw-kpi-grid" aria-label="注塑配码统计">
+          <section
+            className="rw-kpi-grid"
+            aria-label={t('注塑配码统计', 'Injection Molding KPIs')}
+          >
             <HudStatCard
-              label="已配码 / 未配码 SKU"
+              label={t('已配码 / 未配码 SKU', 'Matched / Unmatched SKUs')}
               value={moldingRun.totals.matchedSkuCount}
-              unit="已配"
+              unit={t('已配', 'matched')}
               cardType="asset"
-              metaText={`未配码 ${moldingRun.totals.unmatchedSkuCount} 个 · 需求SKU ${moldingRun.totals.demandedSkuCount} 个`}
+              metaText={tf(
+                '未配码 {unmatched} 个 · 需求SKU {demanded} 个',
+                'Unmatched {unmatched} · Demanded {demanded}',
+                {
+                  unmatched: moldingRun.totals.unmatchedSkuCount,
+                  demanded: moldingRun.totals.demandedSkuCount,
+                },
+              )}
               className="rw-kpi-card"
             />
             <HudStatCard
-              label="成组排产总组数"
+              label={t('成组排产总组数', 'Total Production Groups')}
               value={moldingRun.totals.groupCount}
-              unit="组"
+              unit={t('组', 'groups')}
               cardType="ratio"
-              metaText={`每组 10~12 模 · 第 v${moldingRun.version} 轮求解`}
+              metaText={tf(
+                '每组 10~12 模 · 第 v{ver} 轮求解',
+                '10–12 molds/group · Run v{ver}',
+                { ver: moldingRun.version },
+              )}
               className="rw-kpi-card"
             />
             <HudStatCard
-              label="拉码后总需求"
+              label={t('拉码后总需求', 'Demand After Pull')}
               value={moldingRun.totals.totalDemandAfterPull}
-              unit="双"
+              unit={td('双')}
               cardType="transit"
-              metaText={`拉码补充 ${formatWorkflowInt(moldingRun.totals.totalPullQty)} 双`}
+              metaText={tf('拉码补充 {qty} 双', 'Size Pull +{qty} prs', {
+                qty: formatWorkflowInt(moldingRun.totals.totalPullQty, locale),
+              })}
               className="rw-kpi-card"
             />
             <HudStatCard
-              label="20取整下单总量"
+              label={t('20取整下单总量', 'Rounded Order Total (20s)')}
               value={moldingRun.totals.totalOrderQty20}
-              unit="双"
+              unit={td('双')}
               cardType="action"
-              metaText={`总产出 ${formatWorkflowInt(moldingRun.totals.totalOutput)} 双`}
+              metaText={tf('总产出 {qty} 双', 'Total Output {qty} prs', {
+                qty: formatWorkflowInt(moldingRun.totals.totalOutput, locale),
+              })}
               className="rw-kpi-card"
             />
           </section>
@@ -1067,11 +1276,17 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
               <div className="rw-panel-subheader">
                 <div>
                   <h3>
-                    欠产 ≥ 110 双候选补欠产批（{candidates.length} 个 SKU）
+                    {tf(
+                      '欠产 ≥ 110 双候选补欠产批（{count} 个 SKU）',
+                      'Shortfall ≥ 110 prs Top-Up Candidates ({count} SKUs)',
+                      { count: candidates.length },
+                    )}
                   </h3>
                   <p>
-                    勾选需补开的欠产 SKU 后点击「纳入补欠产批重跑」，系统将按
-                    1~3 模 × 1~3 轮重算配码与第 41 列 AO。
+                    {t(
+                      '勾选需补开的欠产 SKU 后点击「纳入补欠产批重跑」，系统将按 1~3 模 × 1~3 轮重算配码与第 41 列 AO。',
+                      'Select shortfall SKUs below and click "Re-run with Top-Up" to allocate 1–3 molds × 1–3 rounds and update Column AO.',
+                    )}
                   </p>
                 </div>
                 <div className="rw-toolbar-right">
@@ -1091,8 +1306,8 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   >
                     <span>
                       {selectedTopupSkus.length === candidates.length
-                        ? '取消全选'
-                        : '全选候选'}
+                        ? t('取消全选', 'Deselect All')
+                        : t('全选候选', 'Select All')}
                     </span>
                   </Button>
                   <Button
@@ -1108,7 +1323,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                       <Play size={13} />
                     )}
                     <span>
-                      纳入补欠产批重跑 ({selectedTopupSkus.length})
+                      {tf(
+                        '纳入补欠产批重跑 ({count})',
+                        'Re-run with Top-Up ({count})',
+                        { count: selectedTopupSkus.length },
+                      )}
                     </span>
                   </Button>
                 </div>
@@ -1118,14 +1337,15 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 {candidates.map((item) => {
                   const skuUpper = item.sku.toUpperCase();
                   const checked = selectedTopupSkus.includes(skuUpper);
-                  const sizeLabel = formatWorkflowSizeLabel(item.size);
+                  const sizeLabel = td(formatWorkflowSizeLabel(item.size));
+                  const displayColor = td(item.color);
                   const displaySpu = formatDisplayStyleCode(item.spu);
                   const imgUrl = imageResolver.resolveImageUrl(
                     skuUpper,
                     item.spu,
                     item.color,
                   );
-                  const previewTitle = `${skuUpper} · ${displaySpu} · ${item.color} · ${sizeLabel}`;
+                  const previewTitle = `${skuUpper} · ${displaySpu} · ${displayColor} · ${sizeLabel}`;
                   const handleCardKeyDown = (
                     event: KeyboardEvent<HTMLDivElement>,
                   ) => {
@@ -1179,14 +1399,23 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                         <div className="rw-topup-head font-mono">
                           <strong>{item.sku}</strong>
                           <span className="rw-topup-gap">
-                            欠 {formatWorkflowInt(item.gap)} 双
+                            {tf('欠 {gap} 双', 'Gap {gap} prs', {
+                              gap: formatWorkflowInt(item.gap, locale),
+                            })}
                           </span>
                         </div>
                         <div className="rw-topup-sub">
-                          {displaySpu} · {item.color} · {sizeLabel} · 推荐{' '}
-                          {item.recommendedFactory}{' '}
-                          {item.recommendedMolds}模×{item.recommendedRounds}轮=
-                          {formatWorkflowInt(item.recommendedQty)}双
+                          {displaySpu} · {displayColor} · {sizeLabel} ·{' '}
+                          {tf(
+                            '推荐 {factory} {molds}模×{rounds}轮={qty}双',
+                            'Rec {factory} {molds}m×{rounds}r={qty} prs',
+                            {
+                              factory: td(item.recommendedFactory),
+                              molds: item.recommendedMolds,
+                              rounds: item.recommendedRounds,
+                              qty: formatWorkflowInt(item.recommendedQty, locale),
+                            },
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1202,39 +1431,114 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
               <div className="rw-panel-subheader">
                 <div>
                   <div className="rw-title-with-hint">
-                    <h3>二轮手工加减量调整（自动校验 20 倍数并回写 AO 列）</h3>
+                    <h3>
+                      {t(
+                        '二轮手工加减量调整（自动校验 20 倍数并回写 AO 列）',
+                        'Round-2 Manual Adjustments (Auto-Validate Multiples of 20 & Sync Column AO)',
+                      )}
+                    </h3>
                     <WorkflowFieldHint
-                      title="二轮调整表上传与填写格式"
+                      title={t(
+                        '二轮调整表上传与填写格式',
+                        'Round-2 Adjustment Formats & Online Pull',
+                      )}
                       side="bottom"
                       align="start"
                     >
                       <p>
-                        支持直接在线微调，或下载后改完 Excel 拖入下方上传（自动识别 4 种格式）：
+                        {t(
+                          '支持直接在线微调，或下载后改完 Excel 拖入下方上传（自动识别 4 种格式）：',
+                          'Edit online below, pull from 02_Molding Bitable, or upload an Excel file (auto-detects 4 formats):',
+                        )}
                       </p>
                       <ul className="rw-hint-list">
                         <li>
-                          <strong>在线多维表「02_注塑配码」（在线拉回）</strong>：推荐直接修改 <code>下单量(取整20)</code> 列，<code>手工调整</code> 列填写业务依据（可留空）；若要在 <code>手工调整</code> 列同时指定目标量，请写 <code>{'-> 140'}</code>、<code>{'原因 -> 140'}</code> 或 <code>最终下单量:140</code>（纯数字不会识别为改量），完成后点击「从注塑配码多维表拉回」。
+                          <strong>
+                            {t(
+                              '在线多维表「02_注塑配码」（在线拉回）',
+                              'Online Bitable "02_Molding" (Pull)',
+                            )}
+                          </strong>
+                          {t(
+                            '：推荐直接修改 ',
+                            ': Edit ',
+                          )}
+                          <code>{t('下单量(取整20)', 'Order Qty (20)')}</code>
+                          {t(' 列，', ' directly, and write business reason in ')}
+                          <code>{t('手工调整', 'Manual Adjustment')}</code>
+                          {t(' 列填写业务依据（可留空）；若要在 ', ' (optional); to set target qty inline in ')}
+                          <code>{t('手工调整', 'Manual Adjustment')}</code>
+                          {t(' 列同时指定目标量，请写 ', ', write ')}
+                          <code>{'-> 140'}</code>
+                          {t('、', ', ')}
+                          <code>{t('原因 -> 140', 'reason -> 140')}</code>
+                          {t(' 或 ', ' or ')}
+                          <code>{t('最终下单量:140', 'Final Qty:140')}</code>
+                          {t(
+                            '（纯数字不会识别为改量），完成后点击「从注塑配码多维表拉回」。',
+                            ' (plain numbers are ignored), then click "Pull from 02_Molding Bitable".',
+                          )}
                         </li>
                         <li>
-                          <strong>注塑配码清单 (.xlsx)</strong>：改 <code>配码明细</code> 的 <code>下单量(取整20)</code>（或新增 <code>最终下单量</code> / <code>调整原因</code> 列），或直接填 <code>手工调整</code> 页签（优先级更高）。
+                          <strong>{t('注塑配码清单 (.xlsx)', 'Molding Plan (.xlsx)')}</strong>
+                          {t('：改 ', ': Edit ')}
+                          <code>{t('下单量(取整20)', 'Order Qty (20)')}</code>
+                          {t('（或新增 ', ' in Details (or add ')}
+                          <code>{t('最终下单量', 'Final Qty')}</code> /{' '}
+                          <code>{t('调整原因', 'Reason')}</code>
+                          {t(' 列），或直接填 ', '), or use the ')}
+                          <code>{t('手工调整', 'Manual Adjustments')}</code>
+                          {t(' 页签（优先级更高）。', ' tab (higher priority).')}
                         </li>
                         <li>
-                          <strong>SKU 汇总 (.xlsx)</strong>：改 <code>SKU汇总</code> 的 <code>下单量(取整20)</code>，仅提取与基准量有差异的 SKU，不误伤冷粘行。
+                          <strong>{t('SKU 汇总 (.xlsx)', 'SKU Summary (.xlsx)')}</strong>
+                          {t('：改 ', ': Edit ')}
+                          <code>{t('下单量(取整20)', 'Order Qty (20)')}</code>
+                          {t(
+                            '，仅提取与基准量有差异的 SKU，不误伤冷粘行。',
+                            ' in SKU Summary; extracts only changed SKUs without touching cold-glue rows.',
+                          )}
                         </li>
                         <li>
-                          <strong>回填 AO 决策表 (.xlsx)</strong>：改第 41 列 <code>配码后下单量(四国合计)</code>（按 SKU 首个非空值读取，无需跨国重复填）。
+                          <strong>{t('回填 AO 决策表 (.xlsx)', 'AO Decision Sheet (.xlsx)')}</strong>
+                          {t('：改第 41 列 ', ': Edit Col 41 ')}
+                          <code>{t('配码后下单量(四国合计)', 'Molded Qty (4-Site Total)')}</code>
+                          {t(
+                            '（按 SKU 首个非空值读取，无需跨国重复填）。',
+                            ' (reads first non-empty value per SKU).',
+                          )}
                         </li>
                         <li>
-                          <strong>精简调整表 (.xlsx)</strong>：只需含 <code>SKU</code> + <code>最终下单量</code>（或 <code>二轮确认量</code> / <code>调整量</code>）+ 可选 <code>调整原因</code> 列。
+                          <strong>{t('精简调整表 (.xlsx)', 'Compact Sheet (.xlsx)')}</strong>
+                          {t('：只需含 ', ': Only needs ')}
+                          <code>SKU</code> + <code>{t('最终下单量', 'Final Qty')}</code>
+                          {t('（或 ', ' (or ')}
+                          <code>{t('二轮确认量', 'Round-2 Qty')}</code> /{' '}
+                          <code>{t('调整量', 'Adjusted Qty')}</code>
+                          {t('）+ 可选 ', ') + optional ')}
+                          <code>{t('调整原因', 'Reason')}</code>
+                          {t(' 列。', ' column.')}
                         </li>
                       </ul>
                       <p>
-                        非 20 倍数将自动向上取整 20；改回原配码量会自动移出调整；上传即同步更新 AO 列。
+                        {t(
+                          '非 20 倍数将自动向上取整 20；改回原配码量会自动移出调整；上传即同步更新 AO 列。',
+                          'Non-multiples of 20 auto-round up; restoring original qty removes the override; uploads sync Column AO.',
+                        )}
                       </p>
                     </WorkflowFieldHint>
                   </div>
                   <p>
-                    在「02_注塑配码」多维表直接修改「下单量(取整20)」列（或在「手工调整」列写 <code>{'原因 -> 140'}</code> / <code>最终下单量:140</code>），点击右侧「从注塑配码多维表拉回」；也可上传调整后的 Excel。导出 SKU 汇总与领导审核版将采用此处确认量。
+                    {t(
+                      '在「02_注塑配码」多维表直接修改「下单量(取整20)」列（或在「手工调整」列写 ',
+                      'Edit "Order Qty (20)" directly in 02_Molding Bitable (or write ',
+                    )}
+                    <code>{t('原因 -> 140', 'reason -> 140')}</code> /{' '}
+                    <code>{t('最终下单量:140', 'Final Qty:140')}</code>
+                    {t(
+                      '），点击右侧「从注塑配码多维表拉回」；也可上传调整后的 Excel。导出 SKU 汇总与领导审核版将采用此处确认量。',
+                      ') then click "Pull from 02_Molding Bitable", or upload edited Excel. Downstream SKU summaries and Leader Review use these confirmed quantities.',
+                    )}
                   </p>
                 </div>
                 <div className="rw-toolbar-right">
@@ -1259,7 +1563,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                     ) : (
                       <CloudDownload size={13} />
                     )}
-                    <span>从注塑配码多维表拉回</span>
+                    <span>
+                      {t('从注塑配码多维表拉回', 'Pull from 02_Molding Bitable')}
+                    </span>
                   </Button>
                   <WorkflowSkuFrostedPicker
                     candidates={pickerCandidates}
@@ -1283,7 +1589,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                     ) : (
                       <Save size={13} />
                     )}
-                    <span>保存二轮调整 ({adjDrafts.length})</span>
+                    <span>
+                      {tf('保存二轮调整 ({count})', 'Save Adjustments ({count})', {
+                        count: adjDrafts.length,
+                      })}
+                    </span>
                   </Button>
                 </div>
               </div>
@@ -1299,15 +1609,26 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                       />
                       <div>
                         <AlertTitle className="rw-alert-title">
-                          以下调整已在服务端删除，请先核对本地草稿
+                          {t(
+                            '以下调整已在服务端删除，请先核对本地草稿',
+                            'The following adjustments were deleted on the server; review your local draft',
+                          )}
                         </AlertTitle>
                         <AlertDescription>
-                          <p>确认后将丢弃以下冲突草稿，并保留其他 SKU 的本地修改。</p>
+                          <p>
+                            {t(
+                              '确认后将丢弃以下冲突草稿，并保留其他 SKU 的本地修改。',
+                              'Confirming discards these conflicting drafts while keeping local edits for other SKUs.',
+                            )}
+                          </p>
                           <ul className="rw-hint-list">
                             {deletedEdits.map((item) => (
                               <li key={item.sku}>
-                                <code>{item.sku}</code> · {item.finalOrderQty20} 双 ·{' '}
-                                {item.reason || '未填原因'}
+                                <code>{item.sku}</code> · {item.finalOrderQty20}{' '}
+                                {td('双')} ·{' '}
+                                {item.reason
+                                  ? translateWorkflowDynamicText(item.reason, locale)
+                                  : t('未填原因', 'No reason')}
                               </li>
                             ))}
                           </ul>
@@ -1322,7 +1643,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                       disabled={adjustmentBusy}
                       onClick={adoptDeletions}
                     >
-                      <span>接受删除并丢弃以上草稿</span>
+                      <span>
+                        {t('接受删除并丢弃以上草稿', 'Accept & Discard Conflicts')}
+                      </span>
                     </Button>
                   </div>
                 </Alert>
@@ -1339,7 +1662,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                     ) : (
                       <ChevronRight size={13} />
                     )}
-                    <span>离线 Excel 二轮调整表导入（兜底，兼容 4 种格式）</span>
+                    <span>
+                      {t(
+                        '离线 Excel 二轮调整表导入（兜底，兼容 4 种格式）',
+                        'Offline Excel Adjustment Import (Fallback, 4 Formats)',
+                      )}
+                    </span>
                   </button>
                   {fallbackExcelOpen && (
                     <div
@@ -1359,11 +1687,20 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                       <div className="rw-dropzone-copy">
                         <strong>
                           {uploadingAdj
-                            ? '正在解析二轮调整表并回填 AO 列…'
-                            : '拖拽或点击上传二轮调整表 (.xlsx)'}
+                            ? t(
+                                '正在解析二轮调整表并回填 AO 列…',
+                                'Parsing adjustment sheet & updating Column AO…',
+                              )
+                            : t(
+                                '拖拽或点击上传二轮调整表 (.xlsx)',
+                                'Drop or click to upload adjustment workbook (.xlsx)',
+                              )}
                         </strong>
                         <span>
-                          支持导出的注塑配码清单 / SKU汇总 / 回填AO决策表，或含「SKU」「最终下单量」列的精简表
+                          {t(
+                            '支持导出的注塑配码清单 / SKU汇总 / 回填AO决策表，或含「SKU」「最终下单量」列的精简表',
+                            'Supports exported Molding Plan, SKU Summary, AO Decision Sheet, or compact SKU + Final Qty sheets',
+                          )}
                         </span>
                       </div>
                     </div>
@@ -1380,35 +1717,47 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                           aria-hidden="true"
                         />
                         <span className="rw-diag-pill">
-                          {uploadAdjResult.sourceFormatLabel}
+                          {translateWorkflowDynamicText(
+                            uploadAdjResult.sourceFormatLabel,
+                            locale,
+                          )}
                         </span>
                         <span className="font-mono">
-                          匹配 {uploadAdjResult.matchedSkuCount} 个 SKU · 变更{' '}
-                          <strong>{uploadAdjResult.changedCount}</strong> 项 ·
-                          当前生效{' '}
+                          {tf('匹配 {count} 个 SKU', 'Matched {count} SKUs', {
+                            count: uploadAdjResult.matchedSkuCount,
+                          })}{' '}
+                          · {t('变更', 'Changed')}{' '}
+                          <strong>{uploadAdjResult.changedCount}</strong>{' '}
+                          {t('项', 'items')} · {t('当前生效', 'Active')}{' '}
                           <strong>{uploadAdjResult.appliedAdjustmentCount}</strong>{' '}
-                          条
+                          {t('条', 'rows')}
                         </span>
                         {uploadAdjResult.removedCount > 0 && (
                           <span className="rw-diag-pill font-mono">
-                            恢复原量移出 {uploadAdjResult.removedCount} 项
+                            {tf('恢复原量移出 {count} 项', 'Restored {count} items', {
+                              count: uploadAdjResult.removedCount,
+                            })}
                           </span>
                         )}
                         {uploadAdjResult.roundedTo20Count > 0 && (
                           <span className="rw-severity-pill is-warning font-mono">
-                            已自动取整20：{uploadAdjResult.roundedTo20Count} 项
+                            {tf('已自动取整20：{count} 项', 'Auto-rounded to 20: {count}', {
+                              count: uploadAdjResult.roundedTo20Count,
+                            })}
                           </span>
                         )}
                         {uploadAdjResult.unmatchedRows.length > 0 && (
                           <span className="rw-severity-pill is-blocking font-mono">
-                            未匹配/异常 {uploadAdjResult.unmatchedRows.length} 行
+                            {tf('未匹配/异常 {count} 行', 'Unmatched/Error: {count}', {
+                              count: uploadAdjResult.unmatchedRows.length,
+                            })}
                           </span>
                         )}
                       </div>
                       <button
                         type="button"
                         className="rw-adj-upload-close"
-                        aria-label="关闭导入结果提示"
+                        aria-label={t('关闭导入结果提示', 'Close import summary')}
                         onClick={() => setUploadAdjResult(null)}
                       >
                         <X size={13} />
@@ -1422,8 +1771,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                             <span
                               key={`${item.sheetName}_${item.rowNumber}_${idx}`}
                             >
-                              [{item.sheetName} 第 {item.rowNumber} 行]{' '}
-                              {item.sku}：{item.reason}
+                              {tf(
+                                '[{sheet} 第 {row} 行]',
+                                '[{sheet} Row {row}]',
+                                { sheet: item.sheetName, row: item.rowNumber },
+                              )}{' '}
+                              {item.sku}：{translateWorkflowDynamicText(item.reason, locale)}
                             </span>
                           ))}
                       </div>
@@ -1434,21 +1787,24 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
 
               {adjDrafts.length === 0 ? (
                 <div className="rw-adj-empty">
-                  暂无手工调整项；可通过选择器加入、在下方「配码明细」点击「调整」或展开离线 Excel 导入。
+                  {t(
+                    '暂无手工调整项；可通过选择器加入、在下方「配码明细」点击「调整」或展开离线 Excel 导入。',
+                    'No manual adjustments yet. Use the picker above, click "Adjust" in Details below, or import an Excel file.',
+                  )}
                 </div>
               ) : (
                 <div className="rw-subtable-wrap">
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
                         <th>SKU</th>
-                        <th>款号 / 色码</th>
-                        <th className="text-right">原20取整量</th>
-                        <th className="text-right">二轮确认量 (20倍数)</th>
-                        <th className="text-right">变化</th>
-                        <th>调整原因</th>
-                        <th className="text-center">操作</th>
+                        <th>{t('款号 / 色码', 'Style / Color · Size')}</th>
+                        <th className="text-right">{t('原20取整量', 'Original Qty (20s)')}</th>
+                        <th className="text-right">{t('二轮确认量 (20倍数)', 'Round-2 Qty (20s)')}</th>
+                        <th className="text-right">{t('变化', 'Delta')}</th>
+                        <th>{t('调整原因', 'Reason')}</th>
+                        <th className="text-center">{t('操作', 'Action')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1468,8 +1824,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                             ? formatDisplayStyleCode(meta.spu)
                             : '';
                         const colorVal = detail?.color ?? meta?.color ?? '';
+                        const displayColor = td(colorVal);
                         const sizeVal = detail?.size ?? meta?.size ?? '';
-                        const sizeLabel = formatWorkflowSizeLabel(sizeVal);
+                        const sizeLabel = td(formatWorkflowSizeLabel(sizeVal));
                         const imgUrl = imageResolver.resolveImageUrl(
                           skuUpper,
                           detail?.spu ?? meta?.spu,
@@ -1478,7 +1835,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                         const previewTitle = [
                           skuUpper,
                           displaySpu,
-                          colorVal,
+                          displayColor,
                           sizeLabel,
                         ]
                           .filter(Boolean)
@@ -1518,11 +1875,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                             </td>
                             <td>
                               {detail || meta
-                                ? `${displaySpu} · ${colorVal} · ${sizeLabel}`
+                                ? `${displaySpu} · ${displayColor} · ${sizeLabel}`
                                 : '—'}
                             </td>
                             <td className="text-right font-mono">
-                              {formatWorkflowInt(origQty)}
+                              {formatWorkflowInt(origQty, locale)}
                             </td>
                             <td className="text-right">
                               <div className="rw-qty-stepper-wrap">
@@ -1588,7 +1945,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                       })
                                     }
                                   >
-                                    按20取整
+                                    {t('按20取整', 'Snap 20')}
                                   </button>
                                 )}
                               </div>
@@ -1610,7 +1967,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 className="rw-inline-text"
                                 value={adj.reason}
                                 disabled={isLocked || savingAdjustments}
-                                placeholder="填写调整原因..."
+                                placeholder={t('填写调整原因...', 'Enter reason...')}
                                 onChange={(event) =>
                                   handleUpdateAdjustment(skuUpper, {
                                     reason: event.target.value,
@@ -1625,7 +1982,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 size="icon"
                                 className="rw-icon-btn-sm"
                                 disabled={isLocked || savingAdjustments}
-                                aria-label={`移除 ${skuUpper} 调整`}
+                                aria-label={tf('移除 {sku} 调整', 'Remove {sku} adjustment', {
+                                  sku: skuUpper,
+                                })}
                                 onClick={() => handleRemoveAdjustment(skuUpper)}
                               >
                                 <Trash2 size={13} />
@@ -1647,39 +2006,42 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
             onValueChange={(val) => setActiveTab(val as MoldingTabKey)}
             className="rw-tabs-root"
           >
-            <Tabs.List className="rw-tabs-list" aria-label="注塑配码 7 页签预览">
+            <Tabs.List
+              className="rw-tabs-list"
+              aria-label={t('注塑配码 7 页签预览', 'Molding 7-Tab Preview')}
+            >
               <Tabs.Trigger value="summary" className="rw-tab-trigger">
-                配码汇总
+                {t('配码汇总', 'Group Summary')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.summary.length}
                 </span>
               </Tabs.Trigger>
               <Tabs.Trigger value="details" className="rw-tab-trigger">
-                配码明细
+                {t('配码明细', 'SKU Details')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.details.length}
                 </span>
               </Tabs.Trigger>
               <Tabs.Trigger value="unmatched" className="rw-tab-trigger">
-                未配码
+                {t('未配码', 'Unmatched')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.unmatched.length}
                 </span>
               </Tabs.Trigger>
               <Tabs.Trigger value="ruleNotes" className="rw-tab-trigger">
-                口径说明
+                {t('口径说明', 'Rule Notes')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.ruleNotes.length}
                 </span>
               </Tabs.Trigger>
               <Tabs.Trigger value="pullLogs" className="rw-tab-trigger">
-                拉码记录
+                {t('拉码记录', 'Size Pulls')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.pullLogs.length}
                 </span>
               </Tabs.Trigger>
               <Tabs.Trigger value="rebalanceLogs" className="rw-tab-trigger">
-                超产调剂
+                {t('超产调剂', 'Rebalance Logs')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.rebalanceLogs.length}
                 </span>
@@ -1688,7 +2050,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                 value="manualAdjustments"
                 className="rw-tab-trigger"
               >
-                手工调整
+                {t('手工调整', 'Manual Adjustments')}
                 <span className="rw-tab-count font-mono">
                   {moldingRun.manualAdjustments.length}
                 </span>
@@ -1702,25 +2064,25 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">序号</th>
-                        <th className="text-center">图片</th>
-                        <th>款号</th>
-                        <th>并组 / 颜色</th>
-                        <th>工厂</th>
-                        <th>模位组合</th>
-                        <th className="text-right">模数</th>
-                        <th className="text-right">轮次</th>
-                        <th className="text-right">需求</th>
-                        <th className="text-right">产出</th>
-                        <th className="text-right">差额</th>
-                        <th>涉及国家</th>
+                        <th className="text-center">{t('序号', '#')}</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('并组 / 颜色', 'Group / Color')}</th>
+                        <th>{t('工厂', 'Plant')}</th>
+                        <th>{t('模位组合', 'Mold Combo')}</th>
+                        <th className="text-right">{t('模数', 'Molds')}</th>
+                        <th className="text-right">{t('轮次', 'Rounds')}</th>
+                        <th className="text-right">{t('需求', 'Demand')}</th>
+                        <th className="text-right">{t('产出', 'Output')}</th>
+                        <th className="text-right">{t('差额', 'Diff')}</th>
+                        <th>{t('涉及国家', 'Sites')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.summary.length === 0 ? (
                         <tr>
                           <td colSpan={12} className="rw-table-empty">
-                            暂无配码成组结果
+                            {t('暂无配码成组结果', 'No grouped molding results')}
                           </td>
                         </tr>
                       ) : (
@@ -1730,7 +2092,12 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                             row.spu,
                             row.color,
                           );
-                          const previewTitle = `${row.spu} · ${row.color}`;
+                          const displayColor = td(row.color);
+                          const previewTitle = `${row.spu} · ${displayColor}`;
+                          const moldComboText = translateWorkflowDynamicText(
+                            row.moldCombo,
+                            locale,
+                          );
                           return (
                             <tr
                               key={`${row.seq}_${row.groupKey}_${row.groupNo}`}
@@ -1744,7 +2111,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                     ? [
                                         {
                                           key: 'copy-mold-combo',
-                                          label: `复制模位组合 (${row.moldCombo})`,
+                                          label: tf(
+                                            '复制模位组合 ({combo})',
+                                            'Copy Mold Combo ({combo})',
+                                            { combo: moldComboText },
+                                          ),
                                           value: row.moldCombo,
                                         },
                                       ]
@@ -1766,12 +2137,14 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               <td className="font-mono">
                                 {row.spu}
                                 {row.isTopup && (
-                                  <span className="rw-tag-topup">补欠产</span>
+                                  <span className="rw-tag-topup">
+                                    {t('补欠产', 'Top-Up')}
+                                  </span>
                                 )}
                               </td>
-                              <td>{row.color}</td>
-                              <td>{row.factory}</td>
-                              <td className="font-mono">{row.moldCombo}</td>
+                              <td>{displayColor}</td>
+                              <td>{td(row.factory)}</td>
+                              <td className="font-mono">{moldComboText}</td>
                               <td className="text-right font-mono">
                                 {row.moldCount}
                               </td>
@@ -1779,10 +2152,10 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 {row.rounds}
                               </td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(row.demand)}
+                                {formatWorkflowInt(row.demand, locale)}
                               </td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(row.output)}
+                                {formatWorkflowInt(row.output, locale)}
                               </td>
                               <td
                                 className={`text-right font-mono ${
@@ -1795,7 +2168,14 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               >
                                 {row.diff > 0 ? `+${row.diff}` : row.diff}
                               </td>
-                              <td>{row.countryNames || '—'}</td>
+                              <td>
+                                {row.countryNames
+                                  ? translateWorkflowDynamicText(
+                                      row.countryNames,
+                                      locale,
+                                    )
+                                  : '—'}
+                              </td>
                             </tr>
                           );
                         })
@@ -1832,26 +2212,26 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                     </colgroup>
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
                         <th>SKU</th>
-                        <th>款号</th>
-                        <th>颜色</th>
-                        <th>尺码</th>
-                        <th>工厂</th>
-                        <th className="text-right">需求</th>
-                        <th className="text-right">总模</th>
-                        <th className="text-center">轮次</th>
-                        <th className="text-right">总产出</th>
-                        <th className="text-right">差额</th>
-                        <th className="text-right">20取整量</th>
-                        <th className="text-center">操作</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('颜色', 'Color')}</th>
+                        <th>{t('尺码', 'Size')}</th>
+                        <th>{t('工厂', 'Plant')}</th>
+                        <th className="text-right">{t('需求', 'Demand')}</th>
+                        <th className="text-right">{t('总模', 'Molds')}</th>
+                        <th className="text-center">{t('轮次', 'Rounds')}</th>
+                        <th className="text-right">{t('总产出', 'Output')}</th>
+                        <th className="text-right">{t('差额', 'Diff')}</th>
+                        <th className="text-right">{t('20取整量', 'Qty (20s)')}</th>
+                        <th className="text-center">{t('操作', 'Action')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {detailsList.length === 0 ? (
                         <tr>
                           <td colSpan={13} className="rw-table-empty">
-                            暂无配码明细
+                            {t('暂无配码明细', 'No molding details')}
                           </td>
                         </tr>
                       ) : (
@@ -1872,8 +2252,9 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               item.spu,
                               item.color,
                             );
-                            const sizeLabel = formatWorkflowSizeLabel(item.size);
-                            const previewTitle = `${item.sku} · ${item.color} · ${sizeLabel}`;
+                            const displayColor = td(item.color);
+                            const sizeLabel = td(formatWorkflowSizeLabel(item.size));
+                            const previewTitle = `${item.sku} · ${displayColor} · ${sizeLabel}`;
                             return (
                               <tr
                                 key={item.sku}
@@ -1909,12 +2290,17 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 </td>
                                 <td className="font-mono">{item.spu}</td>
                                 <td className="rw-cell-ellipsis">
-                                  {item.color}
+                                  {displayColor}
                                 </td>
                                 <td className="font-mono">{sizeLabel}</td>
-                                <td>{item.factories}</td>
+                                <td>
+                                  {translateWorkflowDynamicText(
+                                    item.factories,
+                                    locale,
+                                  )}
+                                </td>
                                 <td className="text-right font-mono">
-                                  {formatWorkflowInt(item.demand)}
+                                  {formatWorkflowInt(item.demand, locale)}
                                 </td>
                                 <td className="text-right font-mono">
                                   {item.totalMolds}
@@ -1923,7 +2309,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                   {item.roundsDisplay}
                                 </td>
                                 <td className="text-right font-mono">
-                                  {formatWorkflowInt(item.totalOutput)}
+                                  {formatWorkflowInt(item.totalOutput, locale)}
                                 </td>
                                 <td
                                   className={`text-right font-mono ${
@@ -1937,7 +2323,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                   {item.diff > 0 ? `+${item.diff}` : item.diff}
                                 </td>
                                 <td className="text-right font-mono rw-qty-highlight">
-                                  {formatWorkflowInt(item.orderQty20)}
+                                  {formatWorkflowInt(item.orderQty20, locale)}
                                 </td>
                                 <td className="text-center">
                                   <button
@@ -1949,7 +2335,7 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                       onGoToStage4();
                                     }}
                                   >
-                                    <Plus size={11} /> 调整
+                                    <Plus size={11} /> {t('调整', 'Adjust')}
                                   </button>
                                 </td>
                               </tr>
@@ -1978,31 +2364,35 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
                         <th>SKU</th>
-                        <th>款号</th>
-                        <th>颜色</th>
-                        <th>尺码</th>
-                        <th className="text-right">需求</th>
-                        <th>未配码原因</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('颜色', 'Color')}</th>
+                        <th>{t('尺码', 'Size')}</th>
+                        <th className="text-right">{t('需求', 'Demand')}</th>
+                        <th>{t('未配码原因', 'Unmatched Reason')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.unmatched.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="rw-table-empty">
-                            全部注塑 SKU 均已配码成功
+                            {t(
+                              '全部注塑 SKU 均已配码成功',
+                              'All molded SKUs matched successfully',
+                            )}
                           </td>
                         </tr>
                       ) : (
                         moldingRun.unmatched.map((u) => {
-                          const sizeLabel = formatWorkflowSizeLabel(u.size);
+                          const displayColor = td(u.color);
+                          const sizeLabel = td(formatWorkflowSizeLabel(u.size));
                           const imgUrl = imageResolver.resolveImageUrl(
                             u.sku,
                             u.spu,
                             u.color,
                           );
-                          const previewTitle = `${u.sku} · ${u.color} · ${sizeLabel}`;
+                          const previewTitle = `${u.sku} · ${displayColor} · ${sizeLabel}`;
                           return (
                             <tr
                               key={u.sku}
@@ -2018,7 +2408,10 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                     ? [
                                         {
                                           key: 'copy-unmatched-reason',
-                                          label: '复制未配码原因',
+                                          label: t(
+                                            '复制未配码原因',
+                                            'Copy Unmatched Reason',
+                                          ),
                                           value: u.reason,
                                         },
                                       ]
@@ -2038,12 +2431,14 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               </td>
                               <td className="font-mono">{u.sku}</td>
                               <td className="font-mono">{u.spu}</td>
-                              <td>{u.color}</td>
+                              <td>{displayColor}</td>
                               <td className="font-mono">{sizeLabel}</td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(u.demand)}
+                                {formatWorkflowInt(u.demand, locale)}
                               </td>
-                              <td className="rw-note-text">{u.reason}</td>
+                              <td className="rw-note-text">
+                                {translateWorkflowDynamicText(u.reason, locale)}
+                              </td>
                             </tr>
                           );
                         })
@@ -2061,22 +2456,29 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th>规则键</th>
-                        <th>配码规则说明</th>
+                        <th>{t('规则键', 'Rule Key')}</th>
+                        <th>{t('配码规则说明', 'Rule Description')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.ruleNotes.length === 0 ? (
                         <tr>
                           <td colSpan={2} className="rw-table-empty">
-                            暂无规则口径说明
+                            {t('暂无规则口径说明', 'No rule notes')}
                           </td>
                         </tr>
                       ) : (
                         moldingRun.ruleNotes.map((note, idx) => (
                           <tr key={`${note.key}_${idx}`}>
-                            <td className="font-mono">{note.key}</td>
-                            <td>{note.description}</td>
+                            <td className="font-mono">
+                              {translateWorkflowDynamicText(note.key, locale)}
+                            </td>
+                            <td>
+                              {translateWorkflowDynamicText(
+                                note.description,
+                                locale,
+                              )}
+                            </td>
                           </tr>
                         ))
                       )}
@@ -2093,32 +2495,36 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
-                        <th>款号</th>
-                        <th>颜色</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('颜色', 'Color')}</th>
                         <th>SKU</th>
-                        <th>尺码</th>
-                        <th>工厂</th>
-                        <th className="text-right">拉码补充</th>
-                        <th>原因</th>
+                        <th>{t('尺码', 'Size')}</th>
+                        <th>{t('工厂', 'Plant')}</th>
+                        <th className="text-right">{t('拉码补充', 'Pulled Qty')}</th>
+                        <th>{t('原因', 'Reason')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.pullLogs.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="rw-table-empty">
-                            本次配码未触发自动拉码
+                            {t(
+                              '本次配码未触发自动拉码',
+                              'No auto size-pull triggered in this run',
+                            )}
                           </td>
                         </tr>
                       ) : (
                         moldingRun.pullLogs.map((log, idx) => {
-                          const sizeLabel = formatWorkflowSizeLabel(log.size);
+                          const displayColor = td(log.color);
+                          const sizeLabel = td(formatWorkflowSizeLabel(log.size));
                           const imgUrl = imageResolver.resolveImageUrl(
                             log.sku,
                             log.spu,
                             log.color,
                           );
-                          const previewTitle = `${log.sku} · ${log.color} · ${sizeLabel}`;
+                          const previewTitle = `${log.sku} · ${displayColor} · ${sizeLabel}`;
                           return (
                             <tr
                               key={`${log.sku}_${idx}`}
@@ -2144,14 +2550,16 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 />
                               </td>
                               <td className="font-mono">{log.spu}</td>
-                              <td>{log.color}</td>
+                              <td>{displayColor}</td>
                               <td className="font-mono">{log.sku}</td>
                               <td className="font-mono">{sizeLabel}</td>
-                              <td>{log.factory}</td>
+                              <td>{td(log.factory)}</td>
                               <td className="text-right font-mono">
-                                +{formatWorkflowInt(log.qty)}
+                                +{formatWorkflowInt(log.qty, locale)}
                               </td>
-                              <td>{log.reason}</td>
+                              <td>
+                                {translateWorkflowDynamicText(log.reason, locale)}
+                              </td>
                             </tr>
                           );
                         })
@@ -2169,31 +2577,35 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
-                        <th>款号</th>
-                        <th>颜色</th>
-                        <th>工厂 / 组</th>
-                        <th>让渡尺码</th>
-                        <th>补入尺码</th>
-                        <th className="text-right">调剂双数</th>
-                        <th>说明</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('颜色', 'Color')}</th>
+                        <th>{t('工厂 / 组', 'Plant / Group')}</th>
+                        <th>{t('让渡尺码', 'Donor Size')}</th>
+                        <th>{t('补入尺码', 'Recipient Size')}</th>
+                        <th className="text-right">{t('调剂双数', 'Transfer Qty')}</th>
+                        <th>{t('说明', 'Note')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.rebalanceLogs.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="rw-table-empty">
-                            本次配码未发生超产调剂
+                            {t(
+                              '本次配码未发生超产调剂',
+                              'No overproduction rebalancing occurred in this run',
+                            )}
                           </td>
                         </tr>
                       ) : (
                         moldingRun.rebalanceLogs.map((log, idx) => {
+                          const displayColor = td(log.color);
                           const imgUrl = imageResolver.resolveImageUrl(
                             log.fromSku || log.toSku,
                             log.spu,
                             log.color,
                           );
-                          const previewTitle = `${log.spu} · ${log.color}`;
+                          const previewTitle = `${log.spu} · ${displayColor}`;
                           return (
                             <tr
                               key={`${log.fromSku}_${log.toSize}_${idx}`}
@@ -2209,7 +2621,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                       ? [
                                           {
                                             key: 'copy-from-sku',
-                                            label: `复制让渡 SKU (${log.fromSku})`,
+                                            label: tf(
+                                              '复制让渡 SKU ({sku})',
+                                              'Copy Donor SKU ({sku})',
+                                              { sku: log.fromSku },
+                                            ),
                                             value: log.fromSku,
                                           },
                                         ]
@@ -2218,7 +2634,11 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                       ? [
                                           {
                                             key: 'copy-to-sku',
-                                            label: `复制补入 SKU (${log.toSku})`,
+                                            label: tf(
+                                              '复制补入 SKU ({sku})',
+                                              'Copy Recipient SKU ({sku})',
+                                              { sku: log.toSku },
+                                            ),
                                             value: log.toSku,
                                           },
                                         ]
@@ -2238,22 +2658,25 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                                 />
                               </td>
                               <td className="font-mono">{log.spu}</td>
-                              <td>{log.color}</td>
+                              <td>{displayColor}</td>
                               <td>
-                                {log.factory} · 组{log.groupNo}
+                                {td(log.factory)} ·{' '}
+                                {tf('组{no}', 'Group {no}', { no: log.groupNo })}
                               </td>
                               <td className="font-mono">
-                                {formatWorkflowSizeLabel(log.fromSize)} (
+                                {td(formatWorkflowSizeLabel(log.fromSize))} (
                                 {log.fromSku})
                               </td>
                               <td className="font-mono">
-                                {formatWorkflowSizeLabel(log.toSize)}{' '}
+                                {td(formatWorkflowSizeLabel(log.toSize))}{' '}
                                 {log.toSku ? `(${log.toSku})` : ''}
                               </td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(log.transferQty)}
+                                {formatWorkflowInt(log.transferQty, locale)}
                               </td>
-                              <td>{log.reason}</td>
+                              <td>
+                                {translateWorkflowDynamicText(log.reason, locale)}
+                              </td>
                             </tr>
                           );
                         })
@@ -2271,34 +2694,38 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                   <table className="rw-table rw-table--compact">
                     <thead>
                       <tr>
-                        <th className="text-center">图片</th>
+                        <th className="text-center">{t('图片', 'Image')}</th>
                         <th>SKU</th>
-                        <th>款号</th>
-                        <th>颜色</th>
-                        <th>尺码</th>
-                        <th className="text-right">原需求</th>
-                        <th className="text-right">原20取整量</th>
-                        <th className="text-right">二轮确认量</th>
-                        <th className="text-right">差额</th>
-                        <th>原因</th>
+                        <th>{t('款号', 'Style')}</th>
+                        <th>{t('颜色', 'Color')}</th>
+                        <th>{t('尺码', 'Size')}</th>
+                        <th className="text-right">{t('原需求', 'Orig Demand')}</th>
+                        <th className="text-right">{t('原20取整量', 'Orig Qty (20s)')}</th>
+                        <th className="text-right">{t('二轮确认量', 'Round-2 Qty')}</th>
+                        <th className="text-right">{t('差额', 'Diff')}</th>
+                        <th>{t('原因', 'Reason')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {moldingRun.manualAdjustments.length === 0 ? (
                         <tr>
                           <td colSpan={10} className="rw-table-empty">
-                            暂无已保存的二轮手工调整记录
+                            {t(
+                              '暂无已保存的二轮手工调整记录',
+                              'No saved round-2 manual adjustments',
+                            )}
                           </td>
                         </tr>
                       ) : (
                         moldingRun.manualAdjustments.map((adj) => {
-                          const sizeLabel = formatWorkflowSizeLabel(adj.size);
+                          const displayColor = td(adj.color);
+                          const sizeLabel = td(formatWorkflowSizeLabel(adj.size));
                           const imgUrl = imageResolver.resolveImageUrl(
                             adj.sku,
                             adj.spu,
                             adj.color,
                           );
-                          const previewTitle = `${adj.sku} · ${adj.color} · ${sizeLabel}`;
+                          const previewTitle = `${adj.sku} · ${displayColor} · ${sizeLabel}`;
                           return (
                             <tr
                               key={adj.sku}
@@ -2325,16 +2752,16 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               </td>
                               <td className="font-mono">{adj.sku}</td>
                               <td className="font-mono">{adj.spu}</td>
-                              <td>{adj.color}</td>
+                              <td>{displayColor}</td>
                               <td className="font-mono">{sizeLabel}</td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(adj.demand)}
+                                {formatWorkflowInt(adj.demand, locale)}
                               </td>
                               <td className="text-right font-mono">
-                                {formatWorkflowInt(adj.originalOrderQty20)}
+                                {formatWorkflowInt(adj.originalOrderQty20, locale)}
                               </td>
                               <td className="text-right font-mono rw-qty-highlight">
-                                {formatWorkflowInt(adj.finalOrderQty20)}
+                                {formatWorkflowInt(adj.finalOrderQty20, locale)}
                               </td>
                               <td
                                 className={`text-right font-mono ${
@@ -2347,7 +2774,14 @@ export const Stage34MoldingPanel = memo(function Stage34MoldingPanel({
                               >
                                 {adj.delta > 0 ? `+${adj.delta}` : adj.delta}
                               </td>
-                              <td>{adj.reason || '—'}</td>
+                              <td>
+                                {adj.reason
+                                  ? translateWorkflowDynamicText(
+                                      adj.reason,
+                                      locale,
+                                    )
+                                  : '—'}
+                              </td>
                             </tr>
                           );
                         })

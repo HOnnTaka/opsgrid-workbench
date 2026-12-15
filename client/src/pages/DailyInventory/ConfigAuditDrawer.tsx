@@ -52,6 +52,7 @@ import {
   exportAuditLogsToCsv,
 } from './allocation-config-service';
 import { toast } from 'sonner';
+import { tStatic, tdStatic, tfStatic, useLocale } from '@/i18n';
 import { parseActorIdentity } from '@/lib/user-id';
 import { ApprovalUserAvatar, ApprovalUserName } from './ApprovalUserAvatar';
 
@@ -87,6 +88,72 @@ const COUNTRY_CONFIGS = [
   { key: 'vietnam', name: '越南', flag: '🇻🇳' },
 ] as const;
 
+const AUDIT_FIELD_EN: Record<string, string> = {
+  月度目标: 'Monthly Target',
+  月度目标销量: 'Monthly Target Sales',
+  款色确认比例: 'Color Confirmed Ratio',
+  '旧 SKU 迁移历史': 'Legacy SKU History',
+  历史人工覆盖比例: 'Legacy Manual Ratio',
+  人工覆盖比例: 'Manual Override Ratio',
+  SKU返单分摊: 'SKU Allocation Ratio',
+  单SKU定位: 'Single-SKU Tier',
+  单SKU产品定位: 'Single-SKU Color Status',
+  款色产品定位: 'Style-Color Status',
+  SPU款式定位: 'SPU Style Tier',
+  计算配置: 'Calculation Config',
+  配置参数: 'Config Parameter',
+  '款式/产品定位': 'Style / Color Positioning',
+  月度销售目标调整: 'Monthly sales target adjustment',
+  款色定位配置保存: 'Saved style/color positioning',
+  计算参数配置保存: 'Saved calculation parameters',
+  批量分摊配置保存: 'Saved batch allocation config',
+  人工覆盖比例变更: 'Manual override ratio update',
+  恢复主表日均动销自动算: 'Reverted to daily sales auto-ratio',
+  款色确认比例变更历史审计: 'Color Confirmed Ratio Audit History',
+  配置变更审计与修改历史: 'Config Audit & Change History',
+  设为默认: 'Set Default',
+  未设置: 'Unset',
+  已清除: 'Cleared',
+  自动: 'Auto',
+  恢复自动: 'Reset to Auto',
+  配置项: 'Config Item',
+};
+
+function translateAuditText(
+  val: string | null | undefined,
+  isEn: boolean,
+  tdFn: (s: string) => string,
+): string {
+  if (!val) return '';
+  if (!isEn) return val;
+  const trimmed = val.trim();
+  if (AUDIT_FIELD_EN[trimmed]) return AUDIT_FIELD_EN[trimmed];
+  const monthSalesMatch = trimmed.match(/^(.+?)\s+目标销量$/);
+  if (monthSalesMatch) {
+    return `${monthSalesMatch[1]} Target Sales`;
+  }
+  const pcsMatch = trimmed.match(/^([\d,]+)\s*件$/);
+  if (pcsMatch) {
+    return `${pcsMatch[1]} pcs`;
+  }
+  const curveSummaryMatch = trimmed.match(/^(启用|停用)(\s*\|\s*(.+))?$/);
+  if (curveSummaryMatch) {
+    const statusEn = curveSummaryMatch[1] === '启用' ? 'Enabled' : 'Disabled';
+    if (!curveSummaryMatch[3]) return statusEn;
+    const sizesEn = curveSummaryMatch[3]
+      .replace(/(\d+(?:\.\d+)?W?)码:/g, 'Size $1:')
+      .replace(/均码:/g, 'One Size:');
+    return `${statusEn} | ${sizesEn}`;
+  }
+  const tplActionMatch = trimmed.match(/^(.+?)\s*·\s*(.+)$/);
+  if (tplActionMatch) {
+    const left = tdFn(tplActionMatch[1]);
+    const right = AUDIT_FIELD_EN[tplActionMatch[2]] ?? tdFn(tplActionMatch[2]);
+    return `${left} · ${right}`;
+  }
+  return tdFn(trimmed);
+}
+
 function AuditOperatorChip({
   operator,
   nameClassName,
@@ -94,9 +161,10 @@ function AuditOperatorChip({
   operator: string;
   nameClassName?: string;
 }) {
-  const identity = parseActorIdentity(operator, '系统操作人');
+  const { t, td } = useLocale();
+  const identity = parseActorIdentity(operator, t('系统操作人', 'System Operator'));
   return (
-    <div className="flex items-center gap-1.5 min-w-0" title={operator || '系统操作人'}>
+    <div className="flex items-center gap-1.5 min-w-0" title={operator || t('系统操作人', 'System Operator')}>
       <ApprovalUserAvatar
         userId={identity.userId}
         userName={identity.userName}
@@ -114,7 +182,7 @@ function AuditOperatorChip({
           variant="outline"
           className="text-[10px] h-4 px-1.5 font-normal bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
         >
-          {identity.tag}
+          {td(identity.tag)}
         </Badge>
       )}
     </div>
@@ -320,11 +388,12 @@ const PositionTag: React.FC<{
   tier: string;
   isOld?: boolean;
 }> = ({ tier, isOld = false }) => {
+  const { t, td } = useLocale();
   const isEliminated = tier === '淘汰';
   const isRetained = tier === '保留';
   const isNone = tier === '无';
   const isUnset = tier === '未设置' || tier === '-' || !tier;
-  const label = isUnset ? '未设置' : tier;
+  const label = isUnset ? t('未设置', 'Unset') : td(tier);
 
   if (isOld) {
     return (
@@ -346,7 +415,7 @@ const PositionTag: React.FC<{
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 shadow-2xs">
         <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-        淘汰
+        {td('淘汰')}
       </span>
     );
   }
@@ -355,7 +424,7 @@ const PositionTag: React.FC<{
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 shadow-2xs">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-        保留
+        {td('保留')}
       </span>
     );
   }
@@ -363,7 +432,7 @@ const PositionTag: React.FC<{
   if (isNone) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-muted/60 text-muted-foreground border border-border/60">
-        无
+        {td('无')}
       </span>
     );
   }
@@ -381,6 +450,7 @@ const StylePositionDiffViewer: React.FC<{
   rawDetails?: Record<string, unknown> | null;
   meta?: { spu?: string | null; sku?: string | null; color?: string | null; remark?: string | null; action?: string };
 }> = ({ oldVal, newVal, rawDetails, meta }) => {
+  const { t, tc, td } = useLocale();
   const { changedItems, unchangedItems, hasAnySetting, statusDiff } = useMemo(
     () => parsePositionDiffs(oldVal, newVal, rawDetails, meta),
     [oldVal, newVal, rawDetails, meta?.spu, meta?.sku, meta?.color, meta?.remark, meta?.action],
@@ -389,7 +459,7 @@ const StylePositionDiffViewer: React.FC<{
   if (!hasAnySetting && !statusDiff) {
     return (
       <div className="text-xs text-muted-foreground/75 py-1 px-2 rounded bg-muted/20 border border-border/40 font-mono">
-        暂无国家定位明细
+        {t('暂无国家定位明细', 'No country positioning details')}
       </div>
     );
   }
@@ -398,10 +468,10 @@ const StylePositionDiffViewer: React.FC<{
     <div className="flex flex-col gap-1 w-full">
       {statusDiff && (
         <div className="flex items-center justify-between px-2 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 shadow-2xs text-xs">
-          <span className="font-semibold text-foreground">商品状态</span>
+          <span className="font-semibold text-foreground">{t('商品状态', 'Product Status')}</span>
           <div className="flex items-center gap-1.5">
             <span className="px-1.5 py-0.5 rounded text-[11px] font-mono line-through text-muted-foreground/80 bg-muted/40">
-              {statusDiff.old}
+              {td(statusDiff.old)}
             </span>
             <ArrowRight className="w-3 h-3 text-muted-foreground/60 shrink-0" />
             <span
@@ -411,7 +481,7 @@ const StylePositionDiffViewer: React.FC<{
                   : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
               }`}
             >
-              {statusDiff.new}
+              {td(statusDiff.new)}
             </span>
           </div>
         </div>
@@ -427,7 +497,7 @@ const StylePositionDiffViewer: React.FC<{
               <div className="flex items-center gap-1 shrink-0">
                 <span className="text-xs leading-none">{item.flag}</span>
                 <span className="text-[11px] font-semibold text-foreground">
-                  {item.name}
+                  {tc(item.name)}
                 </span>
               </div>
               <div className="flex items-center gap-1">
@@ -440,21 +510,21 @@ const StylePositionDiffViewer: React.FC<{
         </div>
       ) : !statusDiff ? (
         <div className="text-xs text-muted-foreground/75 py-1 px-2 rounded bg-muted/20 border border-border/40">
-          全量覆盖保持一致
+          {t('全量覆盖保持一致', 'Unchanged across all markets')}
         </div>
       ) : null}
 
       {unchangedItems.length > 0 && (
         <div className="flex items-center gap-1 text-[10px] text-muted-foreground/70 flex-wrap px-0.5">
-          <span className="text-muted-foreground/50">不变:</span>
+          <span className="text-muted-foreground/50">{t('不变:', 'Unchanged:')}</span>
           {unchangedItems.map((item) => (
             <span
               key={item.key}
               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted/40 border border-border/40 text-[10px]"
             >
               <span>{item.flag}</span>
-              <span>{item.name}</span>
-              <span className="font-semibold text-foreground/80">{item.newTier}</span>
+              <span>{tc(item.name)}</span>
+              <span className="font-semibold text-foreground/80">{td(item.newTier)}</span>
             </span>
           ))}
         </div>
@@ -500,11 +570,13 @@ function parseItemIdentifier(
   const isAllocation = log.domain === 'reorder-allocation';
   const isPosition = log.domain === 'style-position';
   const displaySpuOrSkc = skcInfo?.hasColorCode ? skcInfo.displayCode : log.spu;
+  const spuLabel = tStatic('款号', 'Style');
+  const itemLabel = tStatic('配置项', 'Config Item');
 
   if (isTarget) {
     return {
-      title: `${log.spu || log.sku || '款号'}${log.fieldName ? ` (${log.fieldName})` : ''}`,
-      typeBadge: '月度目标',
+      title: `${log.spu || log.sku || spuLabel}${log.fieldName ? ` (${translateAuditText(log.fieldName, tStatic('a', 'b') === 'b', tdStatic)})` : ''}`,
+      typeBadge: tStatic('月度目标', 'Monthly Target'),
       typeBadgeVariant: 'secondary' as const,
     };
   }
@@ -512,9 +584,11 @@ function parseItemIdentifier(
   if (isAllocation) {
     return {
       title: log.color
-        ? `${displaySpuOrSkc || '款号'} / ${log.color}`
-        : log.sku || log.spu || log.fieldName || '配置项',
-      typeBadge: log.color ? '款色确认比例' : '旧 SKU 迁移历史',
+        ? `${displaySpuOrSkc || spuLabel} / ${log.color}`
+        : log.sku || log.spu || log.fieldName || itemLabel,
+      typeBadge: log.color
+        ? tStatic('款色确认比例', 'Color Confirmed Ratio')
+        : tStatic('旧 SKU 迁移历史', 'Legacy SKU History'),
       typeBadgeVariant: 'secondary' as const,
     };
   }
@@ -530,40 +604,42 @@ function parseItemIdentifier(
       const skuTitle =
         log.spu && isEffectiveColor(log.color) && log.sku
           ? `${displaySpuOrSkc || log.spu} / ${log.color} · ${log.sku}`
-          : log.sku || log.spu || log.fieldName || '配置项';
+          : log.sku || log.spu || log.fieldName || itemLabel;
       return {
         title: skuTitle,
-        typeBadge: '单SKU定位',
+        typeBadge: tStatic('单SKU定位', 'Single-SKU Tier'),
         typeBadgeVariant: 'default' as const,
       };
     }
     if (scope === 'color') {
       return {
         title: isEffectiveColor(log.color)
-          ? `${displaySpuOrSkc || '款号'} / ${log.color}`
-          : log.spu || log.fieldName || '配置项',
-        typeBadge: '产品定位',
+          ? `${displaySpuOrSkc || spuLabel} / ${log.color}`
+          : log.spu || log.fieldName || itemLabel,
+        typeBadge: tStatic('产品定位', 'Color Positioning'),
         typeBadgeVariant: 'default' as const,
       };
     }
     return {
-      title: log.spu || log.fieldName || '配置项',
-      typeBadge: '款式定位',
+      title: log.spu || log.fieldName || itemLabel,
+      typeBadge: tStatic('款式定位', 'Style Tier'),
       typeBadgeVariant: 'outline' as const,
     };
   }
 
   if (log.domain === 'size-curve') {
     return {
-      title: log.fieldName || log.spu || '尺码曲线模板',
-      typeBadge: log.rawDetails?.source === 'bitable_sync' ? '多维表同步' : '尺码曲线',
+      title: tdStatic(log.fieldName) || log.spu || tStatic('尺码曲线模板', 'Size Curve Template'),
+      typeBadge: log.rawDetails?.source === 'bitable_sync'
+        ? tStatic('多维表同步', 'Cloud Sheet Sync')
+        : tStatic('尺码曲线', 'Size Curve'),
       typeBadgeVariant: 'secondary' as const,
     };
   }
 
   return {
-    title: log.sku || log.spu || log.fieldName || '配置项',
-    typeBadge: log.domainName,
+    title: log.sku || log.spu || log.fieldName || itemLabel,
+    typeBadge: tdStatic(log.domainName),
     typeBadgeVariant: 'outline' as const,
   };
 }
@@ -577,14 +653,19 @@ const AuditItemCard: React.FC<{
   onImageHover?: (event: React.MouseEvent<HTMLElement>, imageUrl: string, title: string) => void;
   onImageHoverEnd?: () => void;
 }> = ({ log, skcInfo, imageUrl, onPreviewImage, onImageHover, onImageHoverEnd }) => {
+  const { isEn, t, tf, td, tc } = useLocale();
   const isTarget = log.domain === 'target-monthly';
   const isAllocation = log.domain === 'reorder-allocation';
   const isPosition = log.domain === 'style-position';
 
   const { title, typeBadge, typeBadgeVariant } = parseItemIdentifier(log, skcInfo);
-  const oldLabel = log.oldValue ?? (log.color ? '未确认' : isTarget ? '未设置' : isAllocation ? '自动' : '-');
-  const newLabel = log.newValue ?? (log.color ? '未确认' : isTarget ? '已清除' : isAllocation ? '恢复自动' : '-');
-  const imageTitle = `${title} 鞋图`;
+  const oldLabel = log.oldValue != null
+    ? translateAuditText(String(log.oldValue), isEn, td)
+    : (log.color ? t('未确认', 'Unconfirmed') : isTarget ? t('未设置', 'Unset') : isAllocation ? t('自动', 'Auto') : '-');
+  const newLabel = log.newValue != null
+    ? translateAuditText(String(log.newValue), isEn, td)
+    : (log.color ? t('未确认', 'Unconfirmed') : isTarget ? t('已清除', 'Cleared') : isAllocation ? t('恢复自动', 'Reset to Auto') : '-');
+  const imageTitle = tf('{title} 鞋图', '{title} Image', { title });
 
   return (
     <div className="flex items-start gap-2 p-2 rounded-lg border border-border/80 bg-card hover:border-border transition-colors shadow-2xs">
@@ -610,8 +691,8 @@ const AuditItemCard: React.FC<{
           ) : (
             <div
               className="w-10 h-10 rounded-md border border-dashed border-border/70 bg-muted/20 flex items-center justify-center"
-              title="暂无鞋图"
-              aria-label="暂无鞋图"
+              title={t('暂无鞋图', 'No image')}
+              aria-label={t('暂无鞋图', 'No image')}
             >
               <Package className="w-4 h-4 text-muted-foreground/40" aria-hidden="true" />
             </div>
@@ -639,7 +720,7 @@ const AuditItemCard: React.FC<{
                 variant="secondary"
                 className="text-[10px] h-4 px-1.5 font-normal shrink-0"
               >
-                {log.country}
+                {tc(log.country)}
               </Badge>
             )}
           </div>
@@ -650,21 +731,21 @@ const AuditItemCard: React.FC<{
                 variant="outline"
                 className="text-[10px] h-4 px-1.5 font-normal bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
               >
-                新增
+                {t('新增', 'Created')}
               </Badge>
             ) : log.changeType === 'delete' ? (
               <Badge
                 variant="outline"
                 className="text-[10px] h-4 px-1.5 font-normal bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
               >
-                清除
+                {t('清除', 'Cleared')}
               </Badge>
             ) : (
               <Badge
                 variant="outline"
                 className="text-[10px] h-4 px-1.5 font-normal bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800"
               >
-                修改覆盖
+                {t('修改覆盖', 'Updated')}
               </Badge>
             )}
           </div>
@@ -685,7 +766,7 @@ const AuditItemCard: React.FC<{
           />
         ) : (
           <GenericFieldDiffViewer
-            fieldName={log.fieldName || '配置项'}
+            fieldName={translateAuditText(log.fieldName, isEn, td) || t('配置项', 'Config Item')}
             oldLabel={String(oldLabel)}
             newLabel={String(newLabel)}
           />
@@ -694,7 +775,9 @@ const AuditItemCard: React.FC<{
         {log.remark && (
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground/80 pt-0.5">
             <FileText className="w-3 h-3 text-muted-foreground/60 shrink-0" />
-            <span className="truncate" title={log.remark}>{log.remark}</span>
+            <span className="truncate" title={translateAuditText(log.remark, isEn, td)}>
+              {translateAuditText(log.remark, isEn, td)}
+            </span>
           </div>
         )}
       </div>
@@ -777,6 +860,10 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
     onImageHover,
     onImageHoverEnd,
   }) => {
+    const { isEn, t, tf, td, tc } = useLocale();
+    const resolvedTitle = title === '配置变更审计与修改历史'
+      ? t('配置变更审计与修改历史', 'Config Audit & Change History')
+      : translateAuditText(title, isEn, td);
     const [logs, setLogs] = useState<EnrichedConfigAuditLogEntry[]>(() =>
       getAuditLogs(),
     );
@@ -827,11 +914,11 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
         }
 
         const sourceLabelForTargetType = (targetType: string | undefined): string => {
-          if (!targetType) return '通用维护日志';
-          if (targetType === 'color_ratio') return '颜色比例';
-          if (targetType === 'size_curve') return '尺码曲线';
-          if (targetType === 'sku_allocation_ratio') return 'SKU配比';
-          if (targetType === 'sku_allocation') return '旧版SKU配比';
+          if (!targetType) return tStatic('通用维护日志', 'General Maintenance Log');
+          if (targetType === 'color_ratio') return tStatic('颜色比例', 'Color Ratios');
+          if (targetType === 'size_curve') return tStatic('尺码曲线', 'Size Curves');
+          if (targetType === 'sku_allocation_ratio') return tStatic('SKU配比', 'SKU Ratios');
+          if (targetType === 'sku_allocation') return tStatic('旧版SKU配比', 'Legacy SKU Ratios');
           return targetType;
         };
 
@@ -859,11 +946,13 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
           }
         });
         if (responses.length === 0) {
-          throw new Error('服务端审计记录响应无效或读取失败');
+          throw new Error(tStatic('服务端审计记录响应无效或读取失败', 'Invalid server audit response or load failed'));
         }
         if (failedLabels.length > 0) {
           setPartialSourceWarning(
-            `部分审计来源加载失败（${failedLabels.join('、')}），当前已保留其余来源记录。`,
+            tfStatic('部分审计来源加载失败（{sources}），当前已保留其余来源记录。', 'Failed to load some audit sources ({sources}); showing remaining records.', {
+              sources: failedLabels.join(tStatic('、', ', ')),
+            }),
           );
         }
         {
@@ -1132,7 +1221,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
       } catch (err) {
         if (version !== requestVersion.current) return;
         logger.warn('拉取服务端审计日志失败', err);
-        setLoadError('审计记录加载失败，请重试；当前保留上次读取结果，不能据此判断没有修改记录。');
+        setLoadError(tStatic('审计记录加载失败，请重试；当前保留上次读取结果，不能据此判断没有修改记录。', 'Failed to load audit logs. Showing previous results; retry to verify latest edits.'));
       } finally {
         if (version === requestVersion.current) {
           loadingRef.current = false;
@@ -1207,22 +1296,22 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
         link.setAttribute('href', url);
         link.setAttribute(
           'download',
-          `库销配置变更审计记录_${formatShanghaiDate()}.csv`,
+          `${t('库销配置变更审计记录', 'inventory-config-audit-logs')}_${formatShanghaiDate()}.csv`,
         );
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        toast.success('审计日志 CSV 已成功导出');
+        toast.success(t('审计日志 CSV 已成功导出', 'Audit logs CSV exported successfully'));
       } catch {
-        toast.error('导出审计日志失败');
+        toast.error(t('导出审计日志失败', 'Failed to export audit logs'));
       }
-    }, [logs]);
+    }, [logs, t]);
 
     const handleClearLogs = useCallback(() => {
       clearAuditLogs(selectedDomain === 'all' ? undefined : selectedDomain);
       refreshLogs();
-      toast.success('本地审计记录已清空');
-    }, [selectedDomain, refreshLogs]);
+      toast.success(t('本地审计记录已清空', 'Local audit logs cleared'));
+    }, [selectedDomain, refreshLogs, t]);
 
     const filteredLogs = useMemo(() => {
       const term = searchTerm.trim().toLowerCase();
@@ -1423,14 +1512,14 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
               <div>
                 <div className="flex items-center gap-2">
                   <h2 id="config-audit-drawer-title" className="text-sm font-semibold text-foreground m-0">
-                    {title}
+                    {resolvedTitle}
                   </h2>
                   <Badge variant="secondary" className="text-[10px] font-mono h-4.5 px-1.5">
-                    共 {filteredLogs.length} 条
+                    {tf('共 {count} 条', '{count} entries', { count: filteredLogs.length })}
                   </Badge>
                 </div>
                 <p className="text-[11px] text-muted-foreground m-0 mt-0.5">
-                  详细记录多维配置变更前后的精准字段差异与操作轨迹
+                  {t('详细记录多维配置变更前后的精准字段差异与操作轨迹', 'Detailed before/after field diffs and operator audit trail')}
                 </p>
               </div>
               {loading && (
@@ -1444,7 +1533,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                 e.stopPropagation();
                 handleClose();
               }}
-              aria-label="关闭抽屉"
+              aria-label={t('关闭抽屉', 'Close drawer')}
               className="h-7 w-7 text-muted-foreground hover:text-foreground"
             >
               <X className="w-4 h-4" />
@@ -1453,15 +1542,15 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
 
           {/* 2. 抽屉主体 */}
           <div className="aw-drawer-body" ref={setDrawerBodyEl} onScroll={handleBodyScroll}>
-            {loadError && <p role="alert" className="text-xs text-destructive">{loadError}</p>}
+            {loadError && <p role="alert" className="text-xs text-destructive">{td(loadError)}</p>}
             {partialSourceWarning && (
-              <p role="status" className="text-xs text-warning">{partialSourceWarning}</p>
+              <p role="status" className="text-xs text-warning">{td(partialSourceWarning)}</p>
             )}
             <p className="text-xs text-muted-foreground">
               {dataSource === 'server'
-                ? '数据来源：服务端审计流水，同权限账号可跨浏览器查询。'
-                : '数据来源：当前浏览器缓存，尚未完成服务端核验。'}
-              {hasMore && ' 当前仅展示已加载记录，向下滚动将自动加载较早记录。'}
+                ? t('数据来源：服务端审计流水，同权限账号可跨浏览器查询。', 'Source: Server audit logs (shared across browsers for authorized users).')
+                : t('数据来源：当前浏览器缓存，尚未完成服务端核验。', 'Source: Local browser cache (pending server verification).')}
+              {hasMore && t(' 当前仅展示已加载记录，向下滚动将自动加载较早记录。', ' Showing loaded entries only; scroll down to load older records.')}
             </p>
             {/* 工具过滤栏 */}
             <div className="flex flex-col gap-2 p-2.5 bg-muted/30 border border-border rounded-lg">
@@ -1472,7 +1561,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="搜索款号、SKC、颜色、SKU、操作人、备注..."
+                    placeholder={t('搜索款号、SKC、颜色、SKU、操作人、备注...', 'Search style, SKC, color, SKU, operator, note...')}
                     className="w-full text-xs bg-transparent border-0 outline-none p-0 text-foreground placeholder:text-muted-foreground"
                   />
                   {searchTerm && (
@@ -1484,8 +1573,8 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                       }}
                       onClick={() => setSearchTerm('')}
                       className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-full shrink-0 p-0.5"
-                      aria-label="清空搜索"
-                      title="清空搜索"
+                      aria-label={t('清空搜索', 'Clear search')}
+                      title={t('清空搜索', 'Clear search')}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1501,7 +1590,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                   <RefreshCw
                     className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
                   />
-                  刷新
+                  {t('刷新', 'Refresh')}
                 </Button>
                 <Button
                   variant="outline"
@@ -1510,14 +1599,14 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                   className="h-8 text-xs px-3 gap-1.5 rounded-md shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  导出 CSV
+                  {t('导出 CSV', 'Export CSV')}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handleClearLogs}
                   className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive rounded-md shrink-0"
-                  title="清空本地历史"
+                  title={t('清空本地历史', 'Clear local history')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>
@@ -1529,15 +1618,15 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                     value={selectedCountry}
                     onChange={setSelectedCountry}
                     label=""
-                    title="操作国家筛选"
+                    title={t('操作国家筛选', 'Filter by Market')}
                     portalContainer={popoverContainer}
                     options={[
-                      { key: 'all', label: '全部国家' },
-                      { key: '泰国', label: '泰国' },
-                      { key: '菲律宾', label: '菲律宾' },
-                      { key: '印度尼西亚', label: '印度尼西亚' },
-                      { key: '马来西亚', label: '马来西亚' },
-                      { key: '越南', label: '越南' },
+                      { key: 'all', label: t('全部国家', 'All Countries') },
+                      { key: '泰国', label: tc('泰国') },
+                      { key: '菲律宾', label: tc('菲律宾') },
+                      { key: '印度尼西亚', label: tc('印度尼西亚') },
+                      { key: '马来西亚', label: tc('马来西亚') },
+                      { key: '越南', label: tc('越南') },
                     ]}
                     allKey="all"
                   />
@@ -1547,17 +1636,19 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                     value={selectedChangeType}
                     portalContainer={popoverContainer}
                     options={[
-                      { key: 'all', label: '全部操作类型', shortLabel: '全部操作类型' },
-                      { key: 'update', label: '仅修改 (更新)', shortLabel: '修改覆盖' },
-                      { key: 'create', label: '仅新增', shortLabel: '新增覆盖' },
+                      { key: 'all', label: t('全部操作类型', 'All Actions'), shortLabel: t('全部操作类型', 'All Actions') },
+                      { key: 'update', label: t('仅修改 (更新)', 'Updates Only'), shortLabel: t('修改覆盖', 'Updated') },
+                      { key: 'create', label: t('仅新增', 'Created Only'), shortLabel: t('新增覆盖', 'Created') },
                       {
-                      key: 'delete',
-                      label: '仅删除/清空',
-                      shortLabel: selectedDomain === 'target-monthly' ? '清除月度目标' : '清除恢复自动',
-                    },
+                        key: 'delete',
+                        label: t('仅删除/清空', 'Cleared Only'),
+                        shortLabel: selectedDomain === 'target-monthly'
+                          ? t('清除月度目标', 'Target Cleared')
+                          : t('清除恢复自动', 'Reset to Auto'),
+                      },
                     ]}
                     onChange={setSelectedChangeType}
-                    title="操作类型筛选"
+                    title={t('操作类型筛选', 'Filter by Action Type')}
                     allKey="all"
                   />
 
@@ -1569,10 +1660,10 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                         setSelectedChangeType('all');
                       }}
                       className="spu-v2-reset-filters-btn font-mono"
-                      title="重置筛选条件"
+                      title={t('重置筛选条件', 'Reset filters')}
                     >
                       <RotateCcw size={12} />
-                      <span>重置</span>
+                      <span>{t('重置', 'Reset')}</span>
                     </button>
                   )}
                 </div>
@@ -1584,14 +1675,14 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                     onClick={() => setViewMode('batch')}
                     className={`aw-segment-btn ${viewMode === 'batch' ? 'is-active' : ''}`}
                   >
-                    按批次
+                    {t('按批次', 'By Batch')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setViewMode('flat')}
                     className={`aw-segment-btn ${viewMode === 'flat' ? 'is-active' : ''}`}
                   >
-                    平铺明细
+                    {t('平铺明细', 'Flat List')}
                   </button>
                 </div>
               </div>
@@ -1602,15 +1693,18 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
               {viewMode === 'batch' && batchedLogs.length > 0 && (
                 <div className="flex items-center justify-between text-xs px-1 text-muted-foreground">
                   <span>
-                    共 <strong className="text-foreground">{batchedLogs.length}</strong> 个操作批次，
-                    <strong className="text-foreground">{filteredLogs.length}</strong> 项变更明细
+                    {t('共 ', '')}
+                    <strong className="text-foreground">{batchedLogs.length}</strong>{' '}
+                    {t('个操作批次，', 'batches, ')}
+                    <strong className="text-foreground">{filteredLogs.length}</strong>{' '}
+                    {t('项变更明细', 'changes')}
                   </span>
                   <button
                     type="button"
                     onClick={toggleAllBatches}
                     className="text-primary hover:underline font-medium text-xs flex items-center gap-1 cursor-pointer"
                   >
-                    {allBatchesExpanded ? '全部折叠' : '全部展开'}
+                    {allBatchesExpanded ? t('全部折叠', 'Collapse All') : t('全部展开', 'Expand All')}
                   </button>
                 </div>
               )}
@@ -1618,7 +1712,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
               {filteredLogs.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground text-xs">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p>{loading ? '正在加载审计记录…' : loadError ? '服务端记录尚未读取成功' : '暂无符合筛选条件的配置变更记录'}</p>
+                  <p>{loading ? t('正在加载审计记录…', 'Loading audit records…') : loadError ? t('服务端记录尚未读取成功', 'Failed to load server records') : t('暂无符合筛选条件的配置变更记录', 'No matching audit records found')}</p>
                 </div>
               ) : viewMode === 'batch' ? (
                 batchedLogs.map((batch) => {
@@ -1644,7 +1738,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                             variant="outline"
                             className="text-[10px] h-4 px-1.5 font-normal bg-background text-muted-foreground border-border/80"
                           >
-                            {batch.domainName}
+                            {translateAuditText(batch.domainName, isEn, td)}
                           </Badge>
 
                           {batch.country && (
@@ -1652,15 +1746,15 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                               variant="secondary"
                               className="text-[10px] h-4 px-1 font-normal"
                             >
-                              {batch.country}
+                              {tc(batch.country)}
                             </Badge>
                           )}
                           <span className="text-[11px] text-muted-foreground">
-                            修改了{' '}
+                            {t('修改了 ', 'Updated ')}
                             <strong className="text-foreground">
                               {batch.items.length}
                             </strong>{' '}
-                            项
+                            {t('项', 'items')}
                           </span>
                         </div>
 
@@ -1705,11 +1799,11 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                             nameClassName="font-semibold text-foreground"
                           />
                           <Badge variant="outline" className="text-[10px] h-4.5 px-1 font-normal">
-                            {log.domainName}
+                            {translateAuditText(log.domainName, isEn, td)}
                           </Badge>
                           {log.country && (
                             <Badge variant="secondary" className="text-[10px] h-4.5 px-1 font-normal">
-                              {log.country}
+                              {tc(log.country)}
                             </Badge>
                           )}
                         </div>
@@ -1749,10 +1843,10 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
                   {loadingOlder ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      正在加载较早记录...
+                      {t('正在加载较早记录...', 'Loading older records...')}
                     </>
                   ) : (
-                    '加载较早记录'
+                    t('加载较早记录', 'Load Older Records')
                   )}
                 </Button>
               </div>
@@ -1763,7 +1857,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
           <div className="aw-drawer-footer">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>审计流水由系统在保存时自动落盘，支持按操作批次与单项差异追溯</span>
+              <span>{t('审计流水由系统在保存时自动落盘，支持按操作批次与单项差异追溯', 'Audit logs are persisted automatically on save with batch and item traceability')}</span>
             </div>
             <Button
               variant="outline"
@@ -1774,7 +1868,7 @@ export const ConfigAuditDrawer: React.FC<ConfigAuditDrawerProps> = memo(
               }}
               className="h-8 text-xs px-4"
             >
-              关闭
+              {t('关闭', 'Close')}
             </Button>
           </div>
         </div>

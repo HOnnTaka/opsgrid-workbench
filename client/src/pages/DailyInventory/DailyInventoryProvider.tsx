@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import { axiosForBackend } from '@/platform-kit/utils/getAxiosForBackend';
 import { logger } from '@/platform-kit/logger';
+import { tStatic, tdStatic, useLocale } from '@/i18n';
 import type { DecisionRowV2 } from '@shared/daily-inventory-v2';
 import {
   type GlobalFilterState,
@@ -254,6 +255,7 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
     'idle' | 'refreshing' | 'ready' | 'pending' | 'error'
   >('idle');
 
+  const { locale, t } = useLocale();
   // SKU 跨页定位总线
   const {
     contextValue: skuFocus,
@@ -355,7 +357,12 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
           setFourCountryReplenishment(undefined);
           setFourCountryFailure(
             stored.status === 'failed'
-              ? { message: '四国补货数据此前生成失败，请点击重试加载或等待新快照。' }
+              ? {
+                  message: tStatic(
+                    '四国补货数据此前生成失败，请点击重试加载或等待新快照。',
+                    '4-country replenishment generation failed earlier. Click retry or wait for a new snapshot.',
+                  ),
+                }
               : undefined,
           );
         }
@@ -395,7 +402,12 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
         if (snapshotVersionRef.current === targetVersion && fcrRequestIdRef.current === requestId) {
           if (loaded.status === 'failed') {
             setFourCountryReplenishment(undefined);
-            setFourCountryFailure({ message: '四国补货数据此前生成失败，请点击重试加载或等待新快照。' });
+            setFourCountryFailure({
+              message: tStatic(
+                '四国补货数据此前生成失败，请点击重试加载或等待新快照。',
+                '4-country replenishment generation failed earlier. Click retry or wait for a new snapshot.',
+              ),
+            });
             return undefined;
           }
           setFourCountryReplenishment(loaded);
@@ -423,10 +435,10 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
           }
         }
         const message = stale
-          ? '当前快照版本已更新或正在同步，请稍后刷新重试。'
+          ? tStatic('当前快照版本已更新或正在同步，请稍后刷新重试。', 'The snapshot version has updated or is syncing. Refresh and retry shortly.')
           : err instanceof Error
-            ? err.message
-            : '加载四国补货数据失败，请重试。';
+            ? tdStatic(err.message)
+            : tStatic('加载四国补货数据失败，请重试。', 'Failed to load 4-country replenishment data. Please retry.');
         if (isCurrentRequest()) {
           setFourCountryFailure({
             message,
@@ -485,12 +497,12 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
         return;
       }
       const { message, label } = getInventoryRecoveryAction(issue);
-      toast.warning(message, {
+      toast.warning(tdStatic(message), {
         id: toastId,
         duration: Infinity,
         dismissible: false,
         action: {
-          label,
+          label: tdStatic(label),
           onClick: (event) => {
             event.preventDefault();
             openInventorySessionRecovery(issue);
@@ -498,7 +510,7 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
         },
         cancel: (
           <button type="button" data-button data-cancel onClick={() => { void retrySnapshotSession(); }}>
-            恢复后重试
+            {t('恢复后重试', 'Retry After Recovery')}
           </button>
         ),
       });
@@ -510,7 +522,7 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
       unsubscribe();
       toast.dismiss(toastId);
     };
-  }, [retrySnapshotSession]);
+  }, [locale, retrySnapshotSession, t]);
 
   const handleRequestNotificationPermission = useCallback(async () => {
     await requestNotificationPermission();
@@ -528,11 +540,13 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
         reconcileSelection(visibleSheet?.items || []);
       } catch (requestError: unknown) {
         const message =
-          requestError instanceof Error ? requestError.message : '无法读取原始宽表。';
+          requestError instanceof Error
+            ? tdStatic(requestError.message)
+            : tStatic('无法读取原始宽表。', 'Unable to load raw sheet table.');
         logger.error('Sheet API load failed', message);
         loadedKeywordRef.current = '';
         setLoadedKeyword('');
-        toast.error('原始宽表加载失败，请稍后重试。');
+        toast.error(tStatic('原始宽表加载失败，请稍后重试。', 'Failed to load raw table. Please retry later.'));
       } finally {
         setSheetLoading(false);
       }
@@ -579,7 +593,9 @@ export function DailyInventoryProvider({ children }: { children: ReactNode }) {
 
   const loadLiveConfigs = useCallback(async () => {
     const { data } = await axiosForBackend.get<Config[]>('/api/daily-inventory/config');
-    if (!Array.isArray(data)) throw new Error('配置接口返回格式异常，请重试。');
+    if (!Array.isArray(data)) {
+      throw new Error(tStatic('配置接口返回格式异常，请重试。', 'Invalid config API response format. Please retry.'));
+    }
     setConfigs(data);
   }, []);
 

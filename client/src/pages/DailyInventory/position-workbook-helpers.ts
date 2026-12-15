@@ -48,9 +48,10 @@ export function flattenPositionGroupsToRows(
 export function parseColorStatusToken(raw: string): ColorStatus | null {
   const normalized = raw.trim();
   if (!normalized) return null;
-  if (normalized === '保留' || normalized === '保') return '保留';
-  if (normalized === '淘汰' || normalized === '淘') return '淘汰';
-  if (normalized === '无' || normalized === '-') return '无';
+  const lower = normalized.toLowerCase();
+  if (normalized === '保留' || normalized === '保' || lower === 'retain' || lower === 'keep') return '保留';
+  if (normalized === '淘汰' || normalized === '淘' || lower === 'obsolete' || lower === 'obs' || lower === 'obs.') return '淘汰';
+  if (normalized === '无' || normalized === '-' || lower === 'none' || lower === 'n/a') return '无';
   return null;
 }
 
@@ -59,15 +60,20 @@ export function parsePositionTierToken(raw: string): PositionTier | null {
   const upper = trimmed.toUpperCase();
   if (!upper) return null;
   if (upper === 'T0' || upper === 'T1' || upper === 'T2') return upper;
-  if (trimmed === '新品') return '新品';
-  if (trimmed === '礼品') return '礼品';
-  if (trimmed === '淘汰') return '淘汰';
+  if (trimmed === '新品' || upper === 'NEW' || upper === 'NEW ARRIVAL') return '新品';
+  if (trimmed === '礼品' || upper === 'GIFT') return '礼品';
+  if (trimmed === '淘汰' || upper === 'OBSOLETE' || upper === 'OBS' || upper === 'OBS.') return '淘汰';
   return null;
 }
 
 export function parseProductStatusToken(raw: string): string | null | undefined {
   const trimmed = raw.trim();
-  if (trimmed === '' || trimmed === '在售') return trimmed === '' ? null : '在售';
+  const lower = trimmed.toLowerCase();
+  if (trimmed === '' || trimmed === '在售' || lower === 'on sale') return trimmed === '' ? null : '在售';
+  if (lower === 'discontinued') return '停售';
+  if (lower === 'pending launch') return '待上架';
+  if (lower === 'clearance') return '清货中';
+  if (lower === 'obsolete') return '淘汰';
   if (PRODUCT_STATUSES.includes(trimmed as (typeof PRODUCT_STATUSES)[number])) return trimmed;
   return undefined;
 }

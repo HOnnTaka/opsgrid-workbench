@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { tStatic, tfStatic, useLocale } from '@/i18n';
 import {
   createTableCellRange,
   normalizeTableCellRange,
@@ -18,6 +19,7 @@ export function AllocationReferenceActions(props: {
   cellProps?: (column: number) => React.HTMLAttributes<HTMLSpanElement>;
 }) {
   const { ratio7d, ratio30d, ratio90d, cellProps } = props;
+  const { tf } = useLocale();
   const periods = [
     { label: '7d', ratio: ratio7d },
     { label: '30d', ratio: ratio30d },
@@ -31,7 +33,11 @@ export function AllocationReferenceActions(props: {
           key={label}
           {...cellProps?.(index)}
           className={`block text-right truncate px-0.5 py-0.5 rounded-sm select-text ${cellProps?.(index)?.className || ''}`}
-          title={ratio !== undefined ? `${label}销量参考比例: ${(ratio * 100).toFixed(2)}%` : `${label}: 无参考`}
+          title={
+            ratio !== undefined
+              ? tf('{label}销量参考比例: {pct}%', '{label} sales ref ratio: {pct}%', { label, pct: (ratio * 100).toFixed(2) })
+              : tf('{label}: 无参考', '{label}: No ref', { label })
+          }
         >
           {ratio !== undefined ? (
             <span className="text-primary/90 font-medium">
@@ -145,7 +151,7 @@ export function useAllocationTableSelection({ rowKeys, values, onPaste }: {
         if (lines.length === 0) return;
         event.preventDefault();
         event.clipboardData.setData('text/plain', lines.join('\n'));
-        toast.success(`已复制 ${lines.length} 行比例`);
+        toast.success(tfStatic('已复制 {count} 行比例', 'Copied {count} ratio row(s)', { count: lines.length }));
       },
       onPasteCapture: (event: React.ClipboardEvent<HTMLElement>) => {
         const target = event.target as HTMLElement | null;
@@ -160,7 +166,10 @@ export function useAllocationTableSelection({ rowKeys, values, onPaste }: {
         const column = cell ? Number(cell.dataset.allocationColumn) : bounds?.minColumn;
         if (row === undefined || column === undefined || Number.isNaN(row) || Number.isNaN(column)) return;
         event.preventDefault();
-        if (bounds && bounds.minColumn !== bounds.maxColumn) { toast.error('请选择单列颜色比例作为粘贴目标'); return; }
+        if (bounds && bounds.minColumn !== bounds.maxColumn) {
+          toast.error(tStatic('请选择单列颜色比例作为粘贴目标', 'Please select a single color-ratio column to paste into'));
+          return;
+        }
         try {
           onPaste(event.clipboardData.getData('text/plain'), row, column, bounds ? bounds.maxRow - bounds.minRow + 1 : 1);
         } catch (error) { toast.error((error as Error).message); }

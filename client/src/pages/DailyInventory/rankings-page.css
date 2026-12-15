@@ -372,7 +372,7 @@
 
 .rankings-table-scroll {
   overflow: auto;
-  max-height: clamp(420px, calc(100vh - 340px), 760px);
+  max-height: clamp(420px, calc(var(--app-vh) - 340px), 760px);
   min-height: 140px;
   overscroll-behavior: contain;
 }
@@ -857,7 +857,7 @@ table.rankings-table {
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .rankings-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

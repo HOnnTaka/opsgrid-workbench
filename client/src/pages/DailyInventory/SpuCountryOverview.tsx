@@ -1,8 +1,8 @@
 import React from 'react';
+import { useLocale } from '@/i18n';
 import HudStatusBadge from '@client/src/components/ui/HudStatusBadge';
 import { PositionBadge } from './SkuCountryComparisonDrawer';
 import { normalizeProductPosition } from './sku-country-comparison-types';
-import { num } from './types';
 
 export type CountryOverviewScope = 'thai' | 'philippines' | 'indonesia' | 'malaysia' | 'vietnam';
 export type CountryOverviewStatusScope = Exclude<CountryOverviewScope, 'vietnam'>;
@@ -57,6 +57,7 @@ export const SpuCountryOverview = React.memo(function SpuCountryOverview({
   variant,
   statusLabel,
 }: SpuCountryOverviewProps) {
+  const { t, tf, td, tc, nf } = useLocale();
   const isCompact = variant === 'compact';
   const hasAnyPosition = COUNTRY_OVERVIEW_ITEMS.some(
     ({ scope }) => normalizeProductPosition(spu.countryPositions[scope]) !== '-',
@@ -70,14 +71,22 @@ export const SpuCountryOverview = React.memo(function SpuCountryOverview({
             const available = spu[availableField];
             const position = normalizeProductPosition(spu.countryPositions[scope]);
             const hasPosition = position !== '-';
+            const displayLabel = tc(label);
+            const displayShort = tc(shortLabel, true);
             return (
               <span
                 key={scope}
                 className="country-chip-item"
-                title={`${label} - 可用库存: ${num(available)}${hasPosition ? ` | 款定位: ${position}` : ''}`}
+                title={tf('{country} - 可用库存: {avail}{posPart}', '{country} - Avail Stock: {avail}{posPart}', {
+                  country: displayLabel,
+                  avail: nf(available),
+                  posPart: hasPosition
+                    ? tf(' | 款定位: {pos}', ' | Tier: {pos}', { pos: td(position) })
+                    : '',
+                })}
               >
-                <span className="country-tag">{shortLabel}</span>
-                <b>{num(available)}</b>
+                <span className="country-tag">{displayShort}</span>
+                <b>{nf(available)}</b>
                 {hasPosition ? (
                   <PositionBadge
                     tier={position}
@@ -99,19 +108,20 @@ export const SpuCountryOverview = React.memo(function SpuCountryOverview({
       </div>
 
       {!isCompact && statusLabel && (
-        <div className="country-status-bar" aria-label="五国补货状态">
+        <div className="country-status-bar" aria-label={t('五国补货状态', '5-Site Replenishment Status')}>
           {COUNTRY_STATUS_ITEMS.map(({ scope, shortLabel }) => {
             const rawStatus = spu.countryStatuses[scope];
             const displayStatus = statusLabel(rawStatus);
+            const displayShort = tc(shortLabel, true);
             const tooltip = spu.countryStatusTooltips[scope];
             return (
               <span
                 key={scope}
                 className="country-status-item"
                 title={tooltip}
-                aria-label={`${shortLabel} ${displayStatus}`}
+                aria-label={`${displayShort} ${displayStatus}`}
               >
-                <small className="country-status-code">{shortLabel}</small>
+                <small className="country-status-code">{displayShort}</small>
                 <HudStatusBadge
                   status={rawStatus}
                   title={tooltip}
@@ -124,11 +134,11 @@ export const SpuCountryOverview = React.memo(function SpuCountryOverview({
           })}
           <span
             className="country-status-item is-untracked"
-            title="越南站点暂不参与四国补货测算"
-            aria-label="越 暂不参算"
+            title={t('越南站点暂不参与四国补货测算', 'Vietnam site is excluded from 4-site replenishment calculation')}
+            aria-label={t('越 暂不参算', 'VN Excluded')}
           >
-            <small className="country-status-code">越</small>
-            <span className="country-status-muted">暂不参算</span>
+            <small className="country-status-code">{tc('越', true)}</small>
+            <span className="country-status-muted">{t('暂不参算', 'Excluded')}</span>
           </span>
         </div>
       )}

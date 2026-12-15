@@ -354,8 +354,7 @@ html:root.theme-modern body.theme-modern .lt-sidebar {
   background: var(--glass-shell-bg, var(--sidebar));
   border-right: 1px solid var(--glass-border-color, var(--sidebar-border));
   box-shadow: none;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;

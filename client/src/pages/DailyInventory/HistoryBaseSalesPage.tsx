@@ -39,33 +39,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useLocale, type AppLocale } from '@/i18n';
 import './history-base-sales-page.css';
 
 interface HistoryBaseSalesPageProps {
   isActive?: boolean;
 }
 
-const PRESENCE_TEXT: Record<'both' | 'primary_only' | 'compare_only', string> = {
-  both: '双期均有',
-  primary_only: '仅主期',
-  compare_only: '仅对比期',
+const PRESENCE_TEXT: Record<'both' | 'primary_only' | 'compare_only', { zh: string; en: string }> = {
+  both: { zh: '双期均有', en: 'Both' },
+  primary_only: { zh: '仅主期', en: 'Primary Only' },
+  compare_only: { zh: '仅对比期', en: 'Compare Only' },
 };
 
-function formatMetric(value: number | null | undefined, digits = 0): string {
+function formatMetric(value: number | null | undefined, digits = 0, locale: AppLocale = 'zh-CN'): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  const tag = locale === 'en' ? 'en-US' : 'zh-CN';
   return digits > 0
-    ? value.toLocaleString('zh-CN', {
+    ? value.toLocaleString(tag, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       })
-    : Math.round(value).toLocaleString('zh-CN');
+    : Math.round(value).toLocaleString(tag);
 }
 
-function formatDelta(value: number | null | undefined): string {
+function formatDelta(value: number | null | undefined, locale: AppLocale = 'zh-CN'): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '';
   if (value === 0) return '0';
   const sign = value > 0 ? '+' : '';
-  return `${sign}${Math.round(value).toLocaleString('zh-CN')}`;
+  return `${sign}${Math.round(value).toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN')}`;
 }
 
 function deltaToneClass(value: number | null | undefined): string {
@@ -73,38 +75,47 @@ function deltaToneClass(value: number | null | undefined): string {
   return value > 0 ? 'is-up' : 'is-down';
 }
 
-function formatOptionLabel(option: HistoryBaseSnapshotOption, dateType: HistoryBaseDateType): string {
+function formatOptionLabel(
+  option: HistoryBaseSnapshotOption,
+  dateType: HistoryBaseDateType,
+  t: (zh: string, en: string) => string,
+): string {
   const primaryDate = dateType === 'archive' ? option.archiveDate : option.snapshotDate;
-  const secondaryDate = dateType === 'archive' ? `业务 ${option.snapshotDate}` : `归档 ${option.archiveDate}`;
-  const stateTag = option.hasBaseRows ? '结构化就绪' : '待回填';
-  const activeTag = option.isActive ? ' · 当前生效' : '';
-  return `${primaryDate}（${secondaryDate} · ${stateTag}${activeTag}）`;
+  const secondaryDate =
+    dateType === 'archive'
+      ? t(`业务 ${option.snapshotDate}`, `Biz ${option.snapshotDate}`)
+      : t(`归档 ${option.archiveDate}`, `Archive ${option.archiveDate}`);
+  const stateTag = option.hasBaseRows ? t('结构化就绪', 'Indexed') : t('待回填', 'Pending Backfill');
+  const activeTag = option.isActive ? t(' · 当前生效', ' · Active') : '';
+  return `${primaryDate} (${secondaryDate} · ${stateTag}${activeTag})`;
 }
 
 const SORTABLE_COLUMNS: ReadonlyArray<{
   key: BaseHistorySortField;
-  label: string;
+  zhLabel: string;
+  enLabel: string;
   compareOnly?: boolean;
   numeric?: boolean;
 }> = [
-  { key: 'sku', label: 'SKU / 规格', numeric: false },
-  { key: 'spu', label: 'SPU', numeric: false },
-  { key: 'availableStock', label: '可用库存', numeric: true },
-  { key: 'deltaAvailableStock', label: '可用变化', compareOnly: true, numeric: true },
-  { key: 'totalInventory', label: '总库存', numeric: true },
-  { key: 'deltaTotalInventory', label: '总库变化', compareOnly: true, numeric: true },
-  { key: 'salesYesterday', label: '昨日销量', numeric: true },
-  { key: 'sales7d', label: '近7天销量', numeric: true },
-  { key: 'deltaSales7d', label: '7D变化', compareOnly: true, numeric: true },
-  { key: 'sales30d', label: '近30天销量', numeric: true },
-  { key: 'deltaSales30d', label: '30D变化', compareOnly: true, numeric: true },
-  { key: 'sales90d', label: '近90天销量', numeric: true },
-  { key: 'price30d', label: '30D客单价', numeric: true },
+  { key: 'sku', zhLabel: 'SKU / 规格', enLabel: 'SKU / Spec', numeric: false },
+  { key: 'spu', zhLabel: 'SPU', enLabel: 'SPU', numeric: false },
+  { key: 'availableStock', zhLabel: '可用库存', enLabel: 'Avail Stock', numeric: true },
+  { key: 'deltaAvailableStock', zhLabel: '可用变化', enLabel: 'Avail Δ', compareOnly: true, numeric: true },
+  { key: 'totalInventory', zhLabel: '总库存', enLabel: 'Total Stock', numeric: true },
+  { key: 'deltaTotalInventory', zhLabel: '总库变化', enLabel: 'Total Δ', compareOnly: true, numeric: true },
+  { key: 'salesYesterday', zhLabel: '昨日销量', enLabel: 'Yesterday', numeric: true },
+  { key: 'sales7d', zhLabel: '近7天销量', enLabel: '7D Sales', numeric: true },
+  { key: 'deltaSales7d', zhLabel: '7D变化', enLabel: '7D Δ', compareOnly: true, numeric: true },
+  { key: 'sales30d', zhLabel: '近30天销量', enLabel: '30D Sales', numeric: true },
+  { key: 'deltaSales30d', zhLabel: '30D变化', enLabel: '30D Δ', compareOnly: true, numeric: true },
+  { key: 'sales90d', zhLabel: '近90天销量', enLabel: '90D Sales', numeric: true },
+  { key: 'price30d', zhLabel: '30D客单价', enLabel: '30D ASP', numeric: true },
 ];
 
 export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
   isActive = true,
 }: HistoryBaseSalesPageProps) {
+  const { locale, t, tf, td, tc } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialVersionParam = searchParams.get('version')?.trim() || '';
@@ -173,11 +184,15 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
       });
     } catch (error) {
       if (signal?.aborted) return;
-      setDatesError(error instanceof Error ? error.message : '加载历史快照日期失败');
+      setDatesError(
+        error instanceof Error
+          ? td(error.message)
+          : t('加载历史快照日期失败', 'Failed to load historical snapshot dates'),
+      );
     } finally {
       if (!signal?.aborted) setDatesLoading(false);
     }
-  }, [initialDateParam]);
+  }, [initialDateParam, t, td]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -221,16 +236,24 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
         const data = await fetchHistoryBaseSales(payload, signal);
         setResponse(data);
         setStatusAnnouncement(
-          `已加载 ${data.snapshot.snapshotDate} ${data.scopeLabel}口径共 ${data.totalMatched} 个 SKU`,
+          tf('已加载 {date} {scope}口径共 {total} 个 SKU', 'Loaded {date} {scope} ({total} SKUs)', {
+            date: data.snapshot.snapshotDate,
+            scope: tc(data.scopeLabel),
+            total: data.totalMatched,
+          }),
         );
       } catch (error) {
         if (signal?.aborted) return;
-        setQueryError(error instanceof Error ? error.message : '查询历史基础库销数据失败');
+        setQueryError(
+          error instanceof Error
+            ? td(error.message)
+            : t('查询历史基础库销数据失败', 'Failed to query historical stock & sales'),
+        );
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [],
+    [t, tc, td, tf],
   );
 
   useEffect(() => {
@@ -249,9 +272,14 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
       setSortBy(field);
       setSortDir(nextDir);
       setOffset(0);
-      setStatusAnnouncement(`已按 ${field} ${nextDir === 'asc' ? '升序' : '降序'}排列`);
+      setStatusAnnouncement(
+        tf('已按 {field} {dir}排列', 'Sorted by {field} ({dir})', {
+          field,
+          dir: nextDir === 'asc' ? t('升序', 'asc') : t('降序', 'desc'),
+        }),
+      );
     },
-    [sortBy, sortDir],
+    [sortBy, sortDir, t, tf],
   );
 
   const handleSelectPrimaryVersion = useCallback(
@@ -280,21 +308,37 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
         limit: 10_000,
         export: true,
       });
-      downloadHistoryBaseCsv(exportRes);
+      downloadHistoryBaseCsv(exportRes, locale);
       if (exportRes.hasMore) {
         setExportNotice(
-          `命中 ${exportRes.totalMatched} 条记录，受单次导出上限限制仅导出前 ${exportRes.items.length} 条；请缩小搜索或口径范围后分批导出。`,
+          tf(
+            '命中 {matched} 条记录，受单次导出上限限制仅导出前 {exported} 条；请缩小搜索或口径范围后分批导出。',
+            '{matched} records matched; exported first {exported} due to export limit. Narrow filters to export in batches.',
+            { matched: exportRes.totalMatched, exported: exportRes.items.length },
+          ),
         );
       } else {
-        setExportNotice(`已导出全部 ${exportRes.items.length} 条记录至 CSV。`);
+        setExportNotice(
+          tf('已导出全部 {count} 条记录至 CSV。', 'Exported all {count} records to CSV.', {
+            count: exportRes.items.length,
+          }),
+        );
       }
-      setStatusAnnouncement(`已导出 ${exportRes.items.length} 行 CSV`);
+      setStatusAnnouncement(
+        tf('已导出 {count} 行 CSV', 'Exported {count} CSV rows', {
+          count: exportRes.items.length,
+        }),
+      );
     } catch (error) {
-      setQueryError(error instanceof Error ? error.message : '导出历史 CSV 失败');
+      setQueryError(
+        error instanceof Error
+          ? td(error.message)
+          : t('导出历史 CSV 失败', 'Failed to export historical CSV'),
+      );
     } finally {
       setExporting(false);
     }
-  }, [queryPayload, exporting]);
+  }, [queryPayload, exporting, locale, t, td, tf]);
 
   const totalMatched = response?.totalMatched ?? 0;
   const pageIndex = Math.floor(offset / limit) + 1;
@@ -306,18 +350,21 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
         {statusAnnouncement}
       </div>
 
-      <section className="history-header-card" aria-label="历史快照页面说明与操作">
+      <section className="history-header-card" aria-label={t('历史快照页面说明与操作', 'Historical snapshot overview and actions')}>
         <div className="history-header-title-group">
           <div className="history-title-row">
             <History size={20} aria-hidden="true" />
-            <h1>历史基础库销快照</h1>
+            <h1>{t('历史基础库销快照', 'Historical Base Stock & Sales')}</h1>
             <span className="history-readonly-badge">
               <Lock size={12} aria-hidden="true" />
-              只读隔离
+              {t('只读隔离', 'Read-Only')}
             </span>
           </div>
           <p className="history-subtitle">
-            独立查询与对比历史各日的基础库存（可用/海外在途/生产在途/总库存）及销量数据；不会切换或改动当前补货工作台状态。
+            {t(
+              '独立查询与对比历史各日的基础库存（可用/海外在途/生产在途/总库存）及销量数据；不会切换或改动当前补货工作台状态。',
+              'Query and compare daily historical base inventory (available / overseas transit / production pool / total) and sales without altering the live workbench.',
+            )}
           </p>
         </div>
         <div className="history-header-actions">
@@ -331,7 +378,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
             }}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            刷新
+            {t('刷新', 'Refresh')}
           </button>
           <button
             type="button"
@@ -340,47 +387,47 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
             onClick={() => void handleExportCsv()}
           >
             <Download size={14} aria-hidden="true" />
-            {exporting ? '正在导出…' : '导出当前筛选 CSV'}
+            {exporting ? t('正在导出…', 'Exporting…') : t('导出当前筛选 CSV', 'Export Filtered CSV')}
           </button>
         </div>
       </section>
 
-      <section className="history-controls-card" aria-label="历史快照筛选条件">
+      <section className="history-controls-card" aria-label={t('历史快照筛选条件', 'Historical snapshot filters')}>
         <div className="history-controls-row">
           <div className="history-field">
-            <label>日期口径</label>
-            <div className="history-date-type-toggle" role="group" aria-label="日期口径">
+            <label>{t('日期口径', 'Date Basis')}</label>
+            <div className="history-date-type-toggle" role="group" aria-label={t('日期口径', 'Date basis')}>
               <button
                 type="button"
                 className={`history-date-type-btn ${dateType === 'snapshot' ? 'is-active' : ''}`}
                 onClick={() => setDateType('snapshot')}
               >
-                按业务日期
+                {t('按业务日期', 'By Biz Date')}
               </button>
               <button
                 type="button"
                 className={`history-date-type-btn ${dateType === 'archive' ? 'is-active' : ''}`}
                 onClick={() => setDateType('archive')}
               >
-                按归档日期
+                {t('按归档日期', 'By Archive Date')}
               </button>
             </div>
           </div>
 
           <div className="history-field history-field--wide">
-            <label htmlFor="history-primary-select">主查询日期 / 版本</label>
+            <label htmlFor="history-primary-select">{t('主查询日期 / 版本', 'Primary Date / Version')}</label>
             <Select
               disabled={datesLoading || !dateOptions.length}
               value={selectedVersion}
               onValueChange={handleSelectPrimaryVersion}
             >
               <SelectTrigger id="history-primary-select" className="history-select w-full">
-                <SelectValue placeholder="暂无可用历史快照" />
+                <SelectValue placeholder={t('暂无可用历史快照', 'No snapshots available')} />
               </SelectTrigger>
               <SelectContent className="frosted-popover">
                 {dateOptions.map((option) => (
                   <SelectItem key={option.storageVersion} value={option.storageVersion}>
-                    {formatOptionLabel(option, dateType)}
+                    {formatOptionLabel(option, dateType, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -388,7 +435,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
           </div>
 
           <div className="history-field history-field--wide">
-            <label htmlFor="history-compare-select">双日对比快照（可选）</label>
+            <label htmlFor="history-compare-select">{t('双日对比快照（可选）', 'Compare Snapshot (Optional)')}</label>
             <Select
               disabled={datesLoading}
               value={compareVersion}
@@ -398,15 +445,15 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
               }}
             >
               <SelectTrigger id="history-compare-select" className="history-select w-full">
-                <SelectValue placeholder="不开启对比（单日视图）" />
+                <SelectValue placeholder={t('不开启对比（单日视图）', 'No Comparison (Single Day)')} />
               </SelectTrigger>
               <SelectContent className="frosted-popover">
-                <SelectItem value="">不开启对比（单日视图）</SelectItem>
+                <SelectItem value="">{t('不开启对比（单日视图）', 'No Comparison (Single Day)')}</SelectItem>
                 {dateOptions
                   .filter((option) => option.storageVersion !== selectedVersion)
                   .map((option) => (
                     <SelectItem key={option.storageVersion} value={option.storageVersion}>
-                      {formatOptionLabel(option, dateType)}
+                      {formatOptionLabel(option, dateType, t)}
                     </SelectItem>
                   ))}
               </SelectContent>
@@ -414,14 +461,14 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
           </div>
 
           <div className="history-field history-field--wide">
-            <label htmlFor="history-keyword-input">关键字搜索（SKU / SPU / 颜色 / 品类）</label>
+            <label htmlFor="history-keyword-input">{t('关键字搜索（SKU / SPU / 颜色 / 品类）', 'Keyword (SKU / SPU / Color / Category)')}</label>
             <div className="history-search-wrap">
               <Search size={14} className="history-search-icon" aria-hidden="true" />
               <input
                 id="history-keyword-input"
                 type="search"
                 className="history-input"
-                placeholder="输入 SKU、SPU、颜色或品类…"
+                placeholder={t('输入 SKU、SPU、颜色或品类…', 'Search SKU, SPU, color, or category...')}
                 value={keywordInput}
                 onChange={(e) => setKeywordInput(e.target.value)}
               />
@@ -429,7 +476,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
                 <button
                   type="button"
                   className="history-clear-btn"
-                  aria-label="清空搜索"
+                  aria-label={t('清空搜索', 'Clear search')}
                   onClick={() => {
                     setKeywordInput('');
                     setDebouncedKeyword('');
@@ -443,7 +490,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
           </div>
         </div>
 
-        <div className="history-scope-tabs" role="group" aria-label="统计口径">
+        <div className="history-scope-tabs" role="group" aria-label={t('统计口径', 'Market scope')}>
           {BASE_INVENTORY_SCOPES.map((itemScope) => (
             <button
               key={itemScope}
@@ -455,7 +502,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
                 setOffset(0);
               }}
             >
-              {BASE_INVENTORY_SCOPE_LABELS[itemScope]}
+              {tc(BASE_INVENTORY_SCOPE_LABELS[itemScope])}
             </button>
           ))}
         </div>
@@ -479,89 +526,94 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
               className="hud-btn hud-btn-ghost"
               onClick={() => void loadData(queryPayload)}
             >
-              重试
+              {t('重试', 'Retry')}
             </button>
           )}
         </div>
       )}
 
       {response && (
-        <section className="history-kpi-grid" aria-label="命中范围汇总指标">
+        <section className="history-kpi-grid" aria-label={t('命中范围汇总指标', 'Matched summary metrics')}>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">命中 SKU 数</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.matchedSkus)}</strong>
+            <span className="history-kpi-label">{t('命中 SKU 数', 'Matched SKUs')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.matchedSkus, 0, locale)}</strong>
             {hasCompare && (
               <span className="history-kpi-delta">
-                主期 {response.summary.primaryMatchedSkus} / 对比 {response.summary.compareMatchedSkus}
+                {tf('主期 {p} / 对比 {c}', 'Primary {p} / Compare {c}', {
+                  p: response.summary.primaryMatchedSkus,
+                  c: response.summary.compareMatchedSkus,
+                })}
               </span>
             )}
           </div>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">可用库存合计</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.availableStock)}</strong>
+            <span className="history-kpi-label">{t('可用库存合计', 'Total Available Stock')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.availableStock, 0, locale)}</strong>
             {hasCompare && (
               <span className={`history-kpi-delta ${deltaToneClass(response.summary.deltaAvailableStock)}`}>
-                较对比期 {formatDelta(response.summary.deltaAvailableStock)}
+                {t('较对比期', 'vs Compare')} {formatDelta(response.summary.deltaAvailableStock, locale)}
               </span>
             )}
           </div>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">总库存合计</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.totalInventory)}</strong>
+            <span className="history-kpi-label">{t('总库存合计', 'Total Inventory')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.totalInventory, 0, locale)}</strong>
             {hasCompare && (
               <span className={`history-kpi-delta ${deltaToneClass(response.summary.deltaTotalInventory)}`}>
-                较对比期 {formatDelta(response.summary.deltaTotalInventory)}
+                {t('较对比期', 'vs Compare')} {formatDelta(response.summary.deltaTotalInventory, locale)}
               </span>
             )}
           </div>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">昨日销量合计</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.salesYesterday)}</strong>
+            <span className="history-kpi-label">{t('昨日销量合计', 'Yesterday Sales')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.salesYesterday, 0, locale)}</strong>
             {hasCompare && (
               <span className={`history-kpi-delta ${deltaToneClass(response.summary.deltaSalesYesterday)}`}>
-                较对比期 {formatDelta(response.summary.deltaSalesYesterday)}
+                {t('较对比期', 'vs Compare')} {formatDelta(response.summary.deltaSalesYesterday, locale)}
               </span>
             )}
           </div>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">近7天销量合计</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.sales7d)}</strong>
+            <span className="history-kpi-label">{t('近7天销量合计', '7D Sales Total')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.sales7d, 0, locale)}</strong>
             {hasCompare && (
               <span className={`history-kpi-delta ${deltaToneClass(response.summary.deltaSales7d)}`}>
-                较对比期 {formatDelta(response.summary.deltaSales7d)}
+                {t('较对比期', 'vs Compare')} {formatDelta(response.summary.deltaSales7d, locale)}
               </span>
             )}
           </div>
           <div className="history-kpi-card">
-            <span className="history-kpi-label">近30天销量合计</span>
-            <strong className="history-kpi-value">{formatMetric(response.summary.sales30d)}</strong>
+            <span className="history-kpi-label">{t('近30天销量合计', '30D Sales Total')}</span>
+            <strong className="history-kpi-value">{formatMetric(response.summary.sales30d, 0, locale)}</strong>
             {hasCompare && (
               <span className={`history-kpi-delta ${deltaToneClass(response.summary.deltaSales30d)}`}>
-                较对比期 {formatDelta(response.summary.deltaSales30d)}
+                {t('较对比期', 'vs Compare')} {formatDelta(response.summary.deltaSales30d, locale)}
               </span>
             )}
           </div>
         </section>
       )}
 
-      <section className="history-table-card" aria-label="历史基础库销明细">
+      <section className="history-table-card" aria-label={t('历史基础库销明细', 'Historical base stock & sales details')}>
         {response && (
           <div className="history-table-meta">
             <div>
               <span>
-                主快照：<strong>{response.snapshot.snapshotDate}</strong>（版本{' '}
-                <code>{response.snapshot.manifestVersion}</code>）
+                {t('主快照：', 'Primary: ')}<strong>{response.snapshot.snapshotDate}</strong> ({t('版本', 'Ver')}{' '}
+                <code>{response.snapshot.manifestVersion}</code>)
               </span>
               {response.compareSnapshot && (
                 <span>
                   {' '}
-                  · 对比快照：<strong>{response.compareSnapshot.snapshotDate}</strong>（版本{' '}
-                  <code>{response.compareSnapshot.manifestVersion}</code>）
+                  · {t('对比快照：', 'Compare: ')}<strong>{response.compareSnapshot.snapshotDate}</strong> ({t('版本', 'Ver')}{' '}
+                  <code>{response.compareSnapshot.manifestVersion}</code>)
                 </span>
               )}
             </div>
             <span className="history-source-pill">
-              {response.source === 'base_table' ? '结构化历史表直查' : '按需回退读取（后台同步构建索引）'}
+              {response.source === 'base_table'
+                ? t('结构化历史表直查', 'Indexed History Table')
+                : t('按需回退读取（后台同步构建索引）', 'On-Demand Fallback (Indexing in Background)')}
             </span>
           </div>
         )}
@@ -575,8 +627,11 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
           <table className="history-data-table">
             <caption id="history-table-caption">
               {response
-                ? `${response.snapshot.snapshotDate} ${response.scopeLabel}历史基础库存与销量明细`
-                : '历史基础库存与销量明细'}
+                ? tf('{date} {scope}历史基础库存与销量明细', '{date} {scope} Historical Base Stock & Sales', {
+                    date: response.snapshot.snapshotDate,
+                    scope: tc(response.scopeLabel),
+                  })
+                : t('历史基础库存与销量明细', 'Historical Base Stock & Sales Details')}
             </caption>
             <thead>
               <tr>
@@ -594,29 +649,29 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
                         className="history-sort-btn"
                         onClick={() => handleSort(col.key)}
                       >
-                        <span>{col.label}</span>
+                        <span>{t(col.zhLabel, col.enLabel)}</span>
                         <ArrowUpDown size={12} className="history-sort-icon" aria-hidden="true" />
                       </button>
                     </th>
                   );
                 })}
-                <th scope="col">海外在途</th>
-                <th scope="col">生产在途</th>
-                <th scope="col">品类</th>
-                {hasCompare && <th scope="col">对比状态</th>}
+                <th scope="col">{t('海外在途', 'Overseas Transit')}</th>
+                <th scope="col">{t('生产在途', 'Production Pool')}</th>
+                <th scope="col">{t('品类', 'Category')}</th>
+                {hasCompare && <th scope="col">{t('对比状态', 'Presence')}</th>}
               </tr>
             </thead>
             <tbody>
               {loading && !response?.items.length ? (
                 <tr>
                   <td colSpan={hasCompare ? 17 : 12} className="history-empty-state">
-                    正在加载历史基础库销数据…
+                    {t('正在加载历史基础库销数据…', 'Loading historical stock & sales data…')}
                   </td>
                 </tr>
               ) : !response || response.items.length === 0 ? (
                 <tr>
                   <td colSpan={hasCompare ? 17 : 12} className="history-empty-state">
-                    当前筛选条件下无匹配的历史 SKU 数据
+                    {t('当前筛选条件下无匹配的历史 SKU 数据', 'No matching historical SKU records')}
                   </td>
                 </tr>
               ) : (
@@ -626,69 +681,75 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
                       <div className="history-sku-stack">
                         <span>{row.sku}</span>
                         <span className="history-sku-sub">
-                          {[row.color, row.size, row.productStatus].filter(Boolean).join(' · ') || '—'}
+                          {[
+                            row.color ? td(row.color) : '',
+                            row.size ? td(row.size) : '',
+                            row.productStatus ? td(row.productStatus) : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
                         </span>
                       </div>
                     </th>
                     <td data-label="SPU">{row.spu || '—'}</td>
-                    <td data-label="可用库存" className="history-num-cell">
-                      {formatMetric(row.availableStock)}
+                    <td data-label={t('可用库存', 'Avail Stock')} className="history-num-cell">
+                      {formatMetric(row.availableStock, 0, locale)}
                     </td>
                     {hasCompare && (
-                      <td data-label="可用变化" className="history-num-cell">
+                      <td data-label={t('可用变化', 'Avail Δ')} className="history-num-cell">
                         <span className={`history-delta-badge ${deltaToneClass(row.deltaAvailableStock)}`}>
-                          {formatDelta(row.deltaAvailableStock) || '—'}
+                          {formatDelta(row.deltaAvailableStock, locale) || '—'}
                         </span>
                       </td>
                     )}
-                    <td data-label="总库存" className="history-num-cell">
-                      {formatMetric(row.totalInventory)}
+                    <td data-label={t('总库存', 'Total Stock')} className="history-num-cell">
+                      {formatMetric(row.totalInventory, 0, locale)}
                     </td>
                     {hasCompare && (
-                      <td data-label="总库变化" className="history-num-cell">
+                      <td data-label={t('总库变化', 'Total Δ')} className="history-num-cell">
                         <span className={`history-delta-badge ${deltaToneClass(row.deltaTotalInventory)}`}>
-                          {formatDelta(row.deltaTotalInventory) || '—'}
+                          {formatDelta(row.deltaTotalInventory, locale) || '—'}
                         </span>
                       </td>
                     )}
-                    <td data-label="昨日销量" className="history-num-cell">
-                      {formatMetric(row.salesYesterday)}
+                    <td data-label={t('昨日销量', 'Yesterday')} className="history-num-cell">
+                      {formatMetric(row.salesYesterday, 0, locale)}
                     </td>
-                    <td data-label="近7天销量" className="history-num-cell">
-                      {formatMetric(row.sales7d)}
+                    <td data-label={t('近7天销量', '7D Sales')} className="history-num-cell">
+                      {formatMetric(row.sales7d, 0, locale)}
                     </td>
                     {hasCompare && (
-                      <td data-label="7D变化" className="history-num-cell">
+                      <td data-label={t('7D变化', '7D Δ')} className="history-num-cell">
                         <span className={`history-delta-badge ${deltaToneClass(row.deltaSales7d)}`}>
-                          {formatDelta(row.deltaSales7d) || '—'}
+                          {formatDelta(row.deltaSales7d, locale) || '—'}
                         </span>
                       </td>
                     )}
-                    <td data-label="近30天销量" className="history-num-cell">
-                      {formatMetric(row.sales30d)}
+                    <td data-label={t('近30天销量', '30D Sales')} className="history-num-cell">
+                      {formatMetric(row.sales30d, 0, locale)}
                     </td>
                     {hasCompare && (
-                      <td data-label="30D变化" className="history-num-cell">
+                      <td data-label={t('30D变化', '30D Δ')} className="history-num-cell">
                         <span className={`history-delta-badge ${deltaToneClass(row.deltaSales30d)}`}>
-                          {formatDelta(row.deltaSales30d) || '—'}
+                          {formatDelta(row.deltaSales30d, locale) || '—'}
                         </span>
                       </td>
                     )}
-                    <td data-label="近90天销量" className="history-num-cell">
-                      {formatMetric(row.sales90d)}
+                    <td data-label={t('近90天销量', '90D Sales')} className="history-num-cell">
+                      {formatMetric(row.sales90d, 0, locale)}
                     </td>
-                    <td data-label="30D客单价" className="history-num-cell">
-                      {formatMetric(row.price30d, 2)}
+                    <td data-label={t('30D客单价', '30D ASP')} className="history-num-cell">
+                      {formatMetric(row.price30d, 2, locale)}
                     </td>
-                    <td data-label="海外在途" className="history-num-cell">
-                      {formatMetric(row.overseasInTransit)}
+                    <td data-label={t('海外在途', 'Overseas Transit')} className="history-num-cell">
+                      {formatMetric(row.overseasInTransit, 0, locale)}
                     </td>
-                    <td data-label="生产在途" className="history-num-cell">
-                      {formatMetric(row.productionInTransit)}
+                    <td data-label={t('生产在途', 'Production Pool')} className="history-num-cell">
+                      {formatMetric(row.productionInTransit, 0, locale)}
                     </td>
-                    <td data-label="品类">{row.category || '—'}</td>
+                    <td data-label={t('品类', 'Category')}>{row.category ? td(row.category) : '—'}</td>
                     {hasCompare && (
-                      <td data-label="对比状态">
+                      <td data-label={t('对比状态', 'Presence')}>
                         <span
                           className={`history-presence-tag ${
                             row.presenceStatus === 'primary_only'
@@ -698,7 +759,10 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
                                 : ''
                           }`}
                         >
-                          {PRESENCE_TEXT[row.presenceStatus]}
+                          {t(
+                            PRESENCE_TEXT[row.presenceStatus].zh,
+                            PRESENCE_TEXT[row.presenceStatus].en,
+                          )}
                         </span>
                       </td>
                     )}
@@ -711,11 +775,15 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
 
         <div className="history-pagination-bar">
           <span>
-            第 {pageIndex} / {totalPages} 页 · 共 {totalMatched} 条
+            {tf('第 {page} / {pages} 页 · 共 {total} 条', 'Page {page} / {pages} · {total} items', {
+              page: pageIndex,
+              pages: totalPages,
+              total: totalMatched,
+            })}
           </span>
           <div className="history-pagination-controls">
             <label htmlFor="history-limit-select" style={{ fontSize: 12 }}>
-              每页
+              {t('每页', 'Per page')}
             </label>
             <Select
               value={String(limit)}
@@ -739,7 +807,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
               disabled={loading || offset === 0}
               onClick={() => setOffset(0)}
             >
-              首页
+              {t('首页', 'First')}
             </button>
             <button
               type="button"
@@ -747,7 +815,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
               disabled={loading || offset === 0}
               onClick={() => setOffset((prev) => Math.max(0, prev - limit))}
             >
-              上一页
+              {t('上一页', 'Prev')}
             </button>
             <button
               type="button"
@@ -755,7 +823,7 @@ export const HistoryBaseSalesPage = memo(function HistoryBaseSalesPage({
               disabled={loading || !response?.hasMore}
               onClick={() => setOffset((prev) => prev + limit)}
             >
-              下一页
+              {t('下一页', 'Next')}
             </button>
           </div>
         </div>

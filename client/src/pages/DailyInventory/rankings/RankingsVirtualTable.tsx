@@ -17,8 +17,9 @@ import ImagePreviewModal, {
 } from '../ImagePreviewModal';
 import { PositionBadge } from '../SkuCountryComparisonDrawer';
 import { DECISION_ALERT_CATEGORY_LABELS } from '../decision-alerts';
-import { num, type Item } from '../types';
+import { type Item } from '../types';
 import type { RankingsTab } from './RankingsToolbar';
+import { useLocale } from '@/i18n';
 
 const VIRTUAL_ROW_HEIGHT = 64;
 const COMPACT_MOBILE_ROW_HEIGHT = 48;
@@ -92,12 +93,15 @@ function alertCategoryVariant(
   return 'order';
 }
 
-function formatUnitCost(value: number): string {
+function formatUnitCost(
+  value: number,
+  nf: (value: number, options?: Intl.NumberFormatOptions) => string,
+): string {
   if (!Number.isFinite(value) || value <= 0) return '—';
-  return new Intl.NumberFormat('zh-CN', {
+  return nf(value, {
     minimumFractionDigits: value % 1 === 0 ? 0 : 1,
     maximumFractionDigits: 2,
-  }).format(value);
+  });
 }
 
 interface RankingsThumbCellProps {
@@ -117,6 +121,7 @@ const RankingsThumbCell = memo(function RankingsThumbCell({
   onHoverLeave,
   onPreview,
 }: RankingsThumbCellProps) {
+  const { t, tf } = useLocale();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -127,7 +132,7 @@ const RankingsThumbCell = memo(function RankingsThumbCell({
     return (
       <div
         className="rankings-thumb-placeholder"
-        title={title ? `${title}（暂无图片）` : '暂无图片'}
+        title={title ? tf('{title}（暂无图片）', '{title} (No image)', { title }) : t('暂无图片', 'No image')}
         onClick={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.stopPropagation()}
       >
@@ -140,8 +145,8 @@ const RankingsThumbCell = memo(function RankingsThumbCell({
     <button
       type="button"
       className="rankings-thumb-btn"
-      aria-label={`查看大图：${title}`}
-      title="点击放大查看图片"
+      aria-label={tf('查看大图：{title}', 'View large image: {title}', { title })}
+      title={t('点击放大查看图片', 'Click to zoom image')}
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
@@ -167,10 +172,19 @@ const RankingsIdentityCell = memo(function RankingsIdentityCell({
 }: {
   entry: RankingsBaseEntry;
 }) {
-  const normalizedSize = entry.size
-    ? `${String(entry.size).replace(/码$/, '')}码`
+  const { isEn, t, td } = useLocale();
+  const trimmedSize = String(entry.size || '').trim();
+  const normalizedSize = trimmedSize
+    ? isEn
+      ? trimmedSize === '均码'
+        ? 'One Size'
+        : trimmedSize.endsWith('码') || /^\d/.test(trimmedSize)
+          ? `Size ${trimmedSize.replace(/码$/, '')}`
+          : td(trimmedSize)
+      : `${trimmedSize.replace(/码$/, '')}码`
     : '';
-  const variantText = [entry.color || '默认色', normalizedSize]
+  const colorDisplay = entry.color ? td(entry.color) : t('默认色', 'Default Color');
+  const variantText = [colorDisplay, normalizedSize]
     .filter(Boolean)
     .join(' · ');
 
@@ -194,7 +208,7 @@ const RankingsIdentityCell = memo(function RankingsIdentityCell({
         {entry.spuCode && (
           <CopyableCode
             code={entry.spuCode}
-            label="款号"
+            label={t('款号', 'Style')}
             inline
             iconSize={10}
             className="rankings-spu-copy"
@@ -225,6 +239,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
   onOpenRowContextMenu,
   onResetFilters,
 }: RankingsVirtualTableProps) {
+  const { locale, t, tf, td, nf } = useLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isCompactMobile, setIsCompactMobile] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -347,10 +362,10 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
           <div className="rankings-empty-inner">
             <p className="rankings-empty-title">
               {hasActiveFilters
-                ? '没有符合当前筛选条件的 SKU'
+                ? t('没有符合当前筛选条件的 SKU', 'No SKUs match the current filters')
                 : mode === 'risk'
-                  ? '当前国家范围暂无断货预警 SKU'
-                  : '当前国家范围暂无滞销沉淀资金 SKU（鞋类）'}
+                  ? t('当前国家范围暂无断货预警 SKU', 'No at-risk stockout SKUs in current site scope')
+                  : t('当前国家范围暂无滞销沉淀资金 SKU（鞋类）', 'No slow-moving footwear SKUs with tied capital in current site scope')}
             </p>
             {hasActiveFilters && (
               <button
@@ -358,7 +373,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                 className="rankings-empty-reset-btn"
                 onClick={onResetFilters}
               >
-                清空筛选条件
+                {t('清空筛选条件', 'Clear Filters')}
               </button>
             )}
           </div>
@@ -391,27 +406,27 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
           <thead>
             {mode === 'risk' ? (
               <tr>
-                <th className="text-center">排名</th>
-                <th className="text-center">图片</th>
-                <th>SKU / 款号 / 颜色·尺码</th>
-                <th>品类</th>
-                <th className="text-right">可用库存</th>
-                <th className="text-right">30d 销量</th>
-                <th>预警分类</th>
-                <th className="text-right">建议下单</th>
-                <th className="text-center">操作</th>
+                <th className="text-center">{t('排名', 'Rank')}</th>
+                <th className="text-center">{t('图片', 'Image')}</th>
+                <th>{t('SKU / 款号 / 颜色·尺码', 'SKU / Style / Color·Size')}</th>
+                <th>{t('品类', 'Category')}</th>
+                <th className="text-right">{t('可用库存', 'Available')}</th>
+                <th className="text-right">{t('30d 销量', '30D Sales')}</th>
+                <th>{t('预警分类', 'Alert Type')}</th>
+                <th className="text-right">{t('建议下单', 'Suggested Order')}</th>
+                <th className="text-center">{t('操作', 'Actions')}</th>
               </tr>
             ) : (
               <tr>
-                <th className="text-center">排名</th>
-                <th className="text-center">图片</th>
-                <th>SKU / 款号 / 颜色·尺码</th>
-                <th>品类</th>
-                <th className="text-right">存货件数</th>
-                <th className="text-right">30d 销量</th>
-                <th className="text-right">估算单价</th>
-                <th className="text-right">积压采购资金</th>
-                <th className="text-center">操作</th>
+                <th className="text-center">{t('排名', 'Rank')}</th>
+                <th className="text-center">{t('图片', 'Image')}</th>
+                <th>{t('SKU / 款号 / 颜色·尺码', 'SKU / Style / Color·Size')}</th>
+                <th>{t('品类', 'Category')}</th>
+                <th className="text-right">{t('存货件数', 'On-Hand Qty')}</th>
+                <th className="text-right">{t('30d 销量', '30D Sales')}</th>
+                <th className="text-right">{t('估算单价', 'Est. Unit Cost')}</th>
+                <th className="text-right">{t('积压采购资金', 'Tied Capital')}</th>
+                <th className="text-center">{t('操作', 'Actions')}</th>
               </tr>
             )}
           </thead>
@@ -432,11 +447,19 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                 ];
                 const alertTitle =
                   entry.alerts.length > 0
-                    ? entry.alerts.map((alert) => alert.reason).join('；')
-                    : entry.inventoryStatus || '预警';
-                const previewTitle = [entry.skuCode || entry.spuCode, entry.color, entry.size]
+                    ? entry.alerts.map((alert) => td(alert.reason)).join(locale === 'en' ? '; ' : '；')
+                    : entry.inventoryStatus
+                      ? td(entry.inventoryStatus)
+                      : t('预警', 'Alert');
+                const previewTitle = [
+                  entry.skuCode || entry.spuCode,
+                  entry.color ? td(entry.color) : '',
+                  entry.size,
+                ]
                   .filter(Boolean)
                   .join(' · ');
+                const categoryTitle = entry.category === '未分类' ? t('未分类', 'Uncategorized') : td(entry.category);
+                const leafCatDisplay = entry.leafCategory === '未分类' ? t('未分类', 'Uncategorized') : td(entry.leafCategory);
 
                 return (
                   <tr
@@ -454,7 +477,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                     >
                       <RankingsThumbCell
                         src={entry.imageUrl}
-                        title={previewTitle || '商品图片'}
+                        title={previewTitle || t('商品图片', 'Product Image')}
                         onHoverEnter={handleImageMouseEnter}
                         onHoverMove={handleImageMouseMove}
                         onHoverLeave={handleImageMouseLeave}
@@ -464,19 +487,22 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                     <td>
                       <RankingsIdentityCell entry={entry} />
                     </td>
-                    <td className="rankings-category-cell" title={entry.category}>
-                      <span className="rankings-category-text">{entry.leafCategory}</span>
+                    <td className="rankings-category-cell" title={categoryTitle}>
+                      <span className="rankings-category-text">{leafCatDisplay}</span>
                     </td>
                     <td className="text-right rankings-stock-cell">
                       <span className="rankings-cell-primary font-mono">
-                        {num(entry.available)}
+                        {nf(entry.available)}
                       </span>
                       <span className="rankings-cell-sub font-mono">
-                        在途 {num(entry.overseasTransit)} · 生产 {num(entry.productionTransit)}
+                        {tf('在途 {transit} · 生产 {prod}', 'Transit {transit} · Prod {prod}', {
+                          transit: nf(entry.overseasTransit),
+                          prod: nf(entry.productionTransit),
+                        })}
                       </span>
                     </td>
                     <td className="text-right font-mono rankings-sales-cell">
-                      {num(entry.sales30d)}
+                      {nf(entry.sales30d)}
                     </td>
                     <td className="rankings-alert-cell" title={alertTitle}>
                       <div className="rankings-alert-stack">
@@ -487,25 +513,25 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                                 key={category}
                                 variant={alertCategoryVariant(category, entry.alerts)}
                               >
-                                {DECISION_ALERT_CATEGORY_LABELS[category]}
+                                {td(DECISION_ALERT_CATEGORY_LABELS[category])}
                               </HudStatusBadge>
                             ))
                           ) : (
                             <HudStatusBadge
-                              status={entry.inventoryStatus || '预警'}
-                              variant={getStatusVariant(entry.inventoryStatus || '预警')}
+                              status={entry.inventoryStatus || t('预警', 'Alert')}
+                              variant={getStatusVariant(entry.inventoryStatus || '库存预警')}
                             />
                           )}
                         </div>
                         {entry.stockoutDate && (
                           <span className="rankings-cell-sub font-mono">
-                            首断 {entry.stockoutDate}
+                            {tf('首断 {date}', '1st Out {date}', { date: entry.stockoutDate })}
                           </span>
                         )}
                       </div>
                     </td>
                     <td className="text-right rankings-order font-mono">
-                      {num(entry.order)}
+                      {nf(entry.order)}
                     </td>
                     <td
                       className="text-center rankings-action-cell"
@@ -520,7 +546,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                             onOpenDetail(entry.row);
                           }}
                         >
-                          详情
+                          {t('详情', 'Details')}
                         </button>
                         {onOpenRowContextMenu && (
                           <button
@@ -528,8 +554,10 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                             className="rankings-inline-more-btn"
                             aria-haspopup="menu"
                             aria-expanded={activeContextRowId === entry.row.id}
-                            aria-label={`更多操作：${entry.skuCode || entry.spuCode || '当前行'}`}
-                            title="更多操作（也可在行内右键）"
+                            aria-label={tf('更多操作：{target}', 'More actions: {target}', {
+                              target: entry.skuCode || entry.spuCode || t('当前行', 'current row'),
+                            })}
+                            title={t('更多操作（也可在行内右键）', 'More actions (or right-click row)')}
                             onClick={(event) => {
                               event.stopPropagation();
                               const rect = event.currentTarget.getBoundingClientRect();
@@ -547,9 +575,15 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
 
               const entry = tiedEntries[index];
               if (!entry) return null;
-              const previewTitle = [entry.skuCode || entry.spuCode, entry.color, entry.size]
+              const previewTitle = [
+                entry.skuCode || entry.spuCode,
+                entry.color ? td(entry.color) : '',
+                entry.size,
+              ]
                 .filter(Boolean)
                 .join(' · ');
+              const categoryTitle = entry.category === '未分类' ? t('未分类', 'Uncategorized') : td(entry.category);
+              const leafCatDisplay = entry.leafCategory === '未分类' ? t('未分类', 'Uncategorized') : td(entry.leafCategory);
 
               return (
                 <tr
@@ -567,7 +601,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                   >
                     <RankingsThumbCell
                       src={entry.imageUrl}
-                      title={previewTitle || '商品图片'}
+                      title={previewTitle || t('商品图片', 'Product Image')}
                       onHoverEnter={handleImageMouseEnter}
                       onHoverMove={handleImageMouseMove}
                       onHoverLeave={handleImageMouseLeave}
@@ -577,20 +611,20 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                   <td>
                     <RankingsIdentityCell entry={entry} />
                   </td>
-                  <td className="rankings-category-cell" title={entry.category}>
-                    <span className="rankings-category-text">{entry.leafCategory}</span>
+                  <td className="rankings-category-cell" title={categoryTitle}>
+                    <span className="rankings-category-text">{leafCatDisplay}</span>
                   </td>
                   <td className="text-right font-mono rankings-stock-cell">
-                    {num(entry.available)}
+                    {nf(entry.available)}
                   </td>
                   <td className="text-right font-mono rankings-sales-cell">
-                    {num(entry.sales)}
+                    {nf(entry.sales)}
                   </td>
                   <td className="text-right font-mono rankings-cost-cell">
-                    ¥{formatUnitCost(entry.cost)}
+                    ¥{formatUnitCost(entry.cost, nf)}
                   </td>
                   <td className="text-right rankings-value font-mono">
-                    ¥{num(Math.round(entry.tiedValue))}
+                    ¥{nf(Math.round(entry.tiedValue))}
                   </td>
                   <td
                     className="text-center rankings-action-cell"
@@ -605,7 +639,7 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                           onOpenDetail(entry.row);
                         }}
                       >
-                        详情
+                        {t('详情', 'Details')}
                       </button>
                       {onOpenRowContextMenu && (
                         <button
@@ -613,8 +647,10 @@ export const RankingsVirtualTable = memo(function RankingsVirtualTable({
                           className="rankings-inline-more-btn"
                           aria-haspopup="menu"
                           aria-expanded={activeContextRowId === entry.row.id}
-                          aria-label={`更多操作：${entry.skuCode || entry.spuCode || '当前行'}`}
-                          title="更多操作（也可在行内右键）"
+                          aria-label={tf('更多操作：{target}', 'More actions: {target}', {
+                            target: entry.skuCode || entry.spuCode || t('当前行', 'current row'),
+                          })}
+                          title={t('更多操作（也可在行内右键）', 'More actions (or right-click row)')}
                           onClick={(event) => {
                             event.stopPropagation();
                             const rect = event.currentTarget.getBoundingClientRect();

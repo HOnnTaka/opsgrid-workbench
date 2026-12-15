@@ -11,6 +11,7 @@ import { UniversalLink } from '@/platform-kit/components/UniversalLink';
 import type { DataFreshness, DegradedSource } from '@shared/api.interface';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatDataSyncTime } from './types';
+import { useLocale } from '@/i18n';
 
 export const DAILY_INVENTORY_BITABLE_URL =
   'https://example.invalid/opsgrid/sources/daily-inventory';
@@ -50,21 +51,22 @@ export function SnapshotFreshnessPopoverBody({
   onCheckUpdate,
   onNavigate,
 }: SnapshotFreshnessPopoverBodyProps) {
+  const { t, td } = useLocale();
   const hasDegraded = degradedSources.length > 0;
   const rows = [
-    { label: '业务数据期', value: snapshotDate },
+    { label: t('业务数据期', 'Data Date'), value: snapshotDate },
     {
-      label: '多维表快照时间',
+      label: t('多维表快照时间', 'Source Snapshot'),
       value: formatDataSyncTime(
         freshness?.sourceSnapshotAt || freshness?.snapshotDate,
       ),
     },
     {
-      label: '源数据同步时间',
+      label: t('源数据同步时间', 'Latest Source Sync'),
       value: formatDataSyncTime(freshness?.latestSourceSyncAt),
     },
     {
-      label: '看板计算时间',
+      label: t('看板计算时间', 'Calculated At'),
       value: formatDataSyncTime(freshness?.generatedAt),
     },
   ];
@@ -74,7 +76,7 @@ export function SnapshotFreshnessPopoverBody({
       <div className="snapshot-freshness-popover__header">
         <span className="snapshot-freshness-popover__title">
           <Clock size={13} aria-hidden="true" />
-          <span>数据时间与快照详情</span>
+          <span>{t('数据时间与快照详情', 'Data Freshness & Snapshot')}</span>
         </span>
         <div className="snapshot-freshness-popover__header-actions">
           <span
@@ -82,7 +84,7 @@ export function SnapshotFreshnessPopoverBody({
               hasDegraded ? 'is-degraded' : 'is-synced'
             }`}
           >
-            {hasDegraded ? '部分降级' : '已同步'}
+            {hasDegraded ? t('部分降级', 'Degraded') : t('已同步', 'Synced')}
           </span>
           {onCheckUpdate && (
             <button
@@ -96,7 +98,7 @@ export function SnapshotFreshnessPopoverBody({
                 className={checkingUpdate ? 'animate-spin' : undefined}
                 aria-hidden="true"
               />
-              <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
+              <span>{checkingUpdate ? t('检查中…', 'Checking…') : t('检查更新', 'Check Update')}</span>
             </button>
           )}
         </div>
@@ -115,16 +117,21 @@ export function SnapshotFreshnessPopoverBody({
         <div className="snapshot-freshness-popover__degraded" role="status">
           <div className="snapshot-freshness-popover__degraded-title">
             <AlertTriangle size={12} aria-hidden="true" />
-            <span>部分数据源沿用历史批次</span>
+            <span>{t('部分数据源沿用历史批次', 'Some sources using fallback batch')}</span>
           </div>
           <ul>
             {degradedSources.map((source) => (
               <li key={`${source.name}-${source.dataDate}`}>
-                {source.name}：{source.dataDate}
+                {td(source.name)}：{source.dataDate}
               </li>
             ))}
           </ul>
-          <p>其余数据源为最新批次；滞后来源完成同步后会自动补齐。</p>
+          <p>
+            {t(
+              '其余数据源为最新批次；滞后来源完成同步后会自动补齐。',
+              'Other sources are current; delayed feeds will backfill automatically.',
+            )}
+          </p>
         </div>
       )}
 
@@ -139,8 +146,8 @@ export function SnapshotFreshnessPopoverBody({
           <span className="snapshot-freshness-bitable-left">
             <Table2 size={14} className="snapshot-freshness-bitable-icon" aria-hidden="true" />
             <span className="snapshot-freshness-bitable-text">
-              <span className="snapshot-freshness-bitable-title">库销数据多维表</span>
-              <span className="snapshot-freshness-bitable-sub">前往在线多维表格查看底层数据</span>
+              <span className="snapshot-freshness-bitable-title">{t('库销数据多维表', 'Source Data Sheet')}</span>
+              <span className="snapshot-freshness-bitable-sub">{t('前往在线多维表格查看底层数据', 'Open source tables in online sheet')}</span>
             </span>
           </span>
           <ExternalLink size={13} className="snapshot-freshness-bitable-ext" aria-hidden="true" />
@@ -157,6 +164,7 @@ export function SnapshotFreshness({
   onCheckUpdate,
   className,
 }: SnapshotFreshnessProps) {
+  const { t, tf } = useLocale();
   const snapshotDate = freshness?.snapshotDate || fallbackSnapshotDate || '—';
   const clock = formatClock(freshness?.sourceSnapshotAt || freshness?.generatedAt);
   const value = clock ? `${snapshotDate} ${clock}` : snapshotDate;
@@ -239,21 +247,27 @@ export function SnapshotFreshness({
             ]
               .filter(Boolean)
               .join(' ')}
-            aria-label={`业务数据期 ${snapshotDate}${clock ? `，数据时间 ${clock}` : ''}${
-              degradedSources.length > 0 ? '；存在数据源沿用历史批次' : ''
-            }，悬浮或点击查看详情与多维表链接`}
+            aria-label={tf(
+              '业务数据期 {date}{clock}{degraded}，悬浮或点击查看详情与多维表链接',
+              'Data date {date}{clock}{degraded}, hover or click for details',
+              {
+                date: snapshotDate,
+                clock: clock ? t(`，数据时间 ${clock}`, `, synced ${clock}`) : '',
+                degraded: degradedSources.length > 0 ? t('；存在数据源沿用历史批次', '; fallback batch active') : '',
+              },
+            )}
             aria-expanded={open}
             onMouseEnter={openByHover}
             onMouseLeave={scheduleHoverClose}
             onClick={handleTriggerClick}
           >
             <Clock size={12} className="snapshot-freshness-icon" aria-hidden="true" />
-            <span className="snapshot-freshness-label">数据时间</span>
+            <span className="snapshot-freshness-label">{t('数据时间', 'Snapshot')}</span>
             <strong className="snapshot-freshness-value">{value}</strong>
             {degradedSources.length > 0 && (
               <span className="snapshot-degraded-badge" role="status">
                 <AlertTriangle size={11} aria-hidden="true" />
-                降级
+                {t('降级', 'Degraded')}
               </span>
             )}
             <ChevronDown

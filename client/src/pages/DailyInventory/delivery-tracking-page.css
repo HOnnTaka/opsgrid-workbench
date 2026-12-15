@@ -1387,7 +1387,7 @@ html.dark .delivery-tracking-page.dt-factory-popover {
 
 /* 全部 PO 采购明细：编号完整展示，不省略截断（超长时换行） */
 .dt-factory-popover.dt-po-dist-popover {
-  max-width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(var(--app-vw) - 24px));
 }
 
 .dt-po-dist-popover .dt-factory-name {
@@ -2621,7 +2621,7 @@ html.dark .delivery-tracking-page.dt-factory-popover {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(560px, 94vw);
+  width: min(560px, calc(var(--app-vw) * 0.94));
   z-index: 1010;
   background: var(--dt-surface);
   border-left: 1px solid var(--dt-line);
@@ -3944,7 +3944,7 @@ html.dark .delivery-tracking-page.dt-factory-popover {
 }
 
 /* ─── 移动端与窄屏单列适配 ─── */
-@media (max-width: 1180px) {
+@media (max-width: 960px) {
   .delivery-tracking-page .kpi-grid,
   .delivery-tracking-page .kpi-cards-container,
   .delivery-tracking-page .kpi-grid.is-compact .kpi-cards-container {
@@ -4186,7 +4186,7 @@ html.dark .delivery-tracking-page.dt-factory-popover {
 }
 
 
-@media (max-width: 1180px) {
+@media (max-width: 960px) {
   .delivery-tracking-page .dt-filter-main-bar,
   .delivery-tracking-page .dt-filter-left-tools {
     flex-wrap: wrap;

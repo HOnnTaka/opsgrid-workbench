@@ -1,20 +1,26 @@
 // client/src/utils/user.ts
 
 import type { I18nText, User, UserInput } from '../types/user';
+import { getActiveLocale } from '@/i18n';
+
+function resolveUserLocale(explicit?: 'zh_cn' | 'en_us' | 'ja_jp'): 'zh_cn' | 'en_us' | 'ja_jp' {
+  if (explicit) return explicit;
+  return getActiveLocale() === 'en' ? 'en_us' : 'zh_cn';
+}
 
 /**
  * 获取国际化文本的显示值
  * @param text 国际化文本或普通字符串
- * @param locale 语言，默认 zh_cn
+ * @param locale 语言，默认跟随当前应用语言
  */
 export function getI18nText(
   text: I18nText | string | undefined,
-  locale: 'zh_cn' | 'en_us' | 'ja_jp' = 'zh_cn',
+  locale?: 'zh_cn' | 'en_us' | 'ja_jp',
 ): string {
   if (!text) return '';
   if (typeof text === 'string') return text;
-  // 添加更完整的 fallback 逻辑
-  return text[locale] || text.zh_cn || text.en_us || text.ja_jp || '';
+  const resolved = resolveUserLocale(locale);
+  return text[resolved] || text.zh_cn || text.en_us || text.ja_jp || '';
 }
 
 /**
@@ -65,8 +71,9 @@ export function isValidUserId(user_id: string | undefined): boolean {
  */
 export function getUserDisplayName(
   user: User | undefined,
-  locale: 'zh_cn' | 'en_us' | 'ja_jp' = 'zh_cn',
+  locale?: 'zh_cn' | 'en_us' | 'ja_jp',
 ): string {
   if (!user) return '';
-  return getI18nText(user.name, locale) || '无效人员';
+  const resolved = resolveUserLocale(locale);
+  return getI18nText(user.name, resolved) || (resolved === 'en_us' ? 'Invalid User' : '无效人员');
 }

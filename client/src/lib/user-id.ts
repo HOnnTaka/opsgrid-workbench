@@ -1,3 +1,5 @@
+import { tStatic } from '@/i18n';
+
 /**
  * 平台批量用户接口内部会做 userIDList.map(Number)，超过安全整数范围的 ID
  * （如 19 位平台 userID）会被截断成另一个数，查不到任何用户。
@@ -60,12 +62,13 @@ export interface ParsedActorIdentity {
  */
 export function parseActorIdentity(
   raw: string | null | undefined,
-  fallbackName = '系统操作人',
+  fallbackName?: string,
 ): ParsedActorIdentity {
+  const resolvedFallback = fallbackName ?? tStatic('系统操作人', 'System');
   const clean = (raw || '').trim();
   if (!clean) {
     return {
-      displayName: fallbackName,
+      displayName: resolvedFallback,
       userId: null,
       userName: null,
       tag: null,
@@ -104,7 +107,7 @@ export function parseActorIdentity(
 
   if (!baseText) {
     return {
-      displayName: fallbackName,
+      displayName: resolvedFallback,
       userId: null,
       userName: null,
       tag,

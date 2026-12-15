@@ -955,7 +955,7 @@
 
 /* 末行收起后仍留足归位空间，避免 scrollTop 被滚动范围上限截断。 */
 .spu-operations-page .spu-v2-flow-list {
-  padding-bottom: max(360px, calc(100dvh - 300px));
+  padding-bottom: max(360px, calc(var(--app-dvh) - 300px));
 }
 
 .spu-expanded-block-inner {
@@ -1031,7 +1031,7 @@
 }
 
 /* 页面可用宽度会因侧栏、抽屉和浏览器缩放快速变化；Banner 在中等宽度下改为两列，避免右侧数据被推出视口。 */
-@media (max-width: 1360px) {
+@media (max-width: 1080px) {
   .spu-v2-card.is-expanded .spu-card-header-flex {
     display: grid;
     grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
@@ -1076,7 +1076,7 @@
   }
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 960px) {
   .spu-v2-card.is-expanded .spu-v2-card-body {
     grid-template-columns: minmax(220px, 1fr) minmax(200px, 1fr) auto;
   }
@@ -2190,7 +2190,7 @@
    4. 深层下钻大矩阵面板 (匹配 Workbench B 表格风格)
    -------------------------------------------------------------------------- */
 
-@media (max-width: 1100px) {
+@media (max-width: 920px) {
 
   .spu-expanded-layout,
   .spu-expanded-grid {
@@ -2446,7 +2446,7 @@
   font-size: 13px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 920px) {
 
   .spu-v2-sticky-bar {
     align-items: stretch;
@@ -3653,7 +3653,7 @@
 
 .spu-v2-decision-drawer {
   height: 100%;
-  width: min(580px, calc(100vw - 28px));
+  width: min(580px, calc(var(--app-vw) - 28px));
   border-radius: var(--radius-lg, 16px) 0 0 var(--radius-lg, 16px);
   background: var(--card, rgba(251, 249, 243, 0.98));
   backdrop-filter: blur(20px);
@@ -4181,7 +4181,7 @@
   max-width: 100%;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1024px) {
 
   .spu-hierarchy-page-new.has-country-comparison-drawer .spu-v2-flow-list,
   .spu-hierarchy-page-new.has-decision-dock .spu-v2-flow-list {
@@ -4285,7 +4285,7 @@
 
 
 /* 容器查询自适应：仅作用于展开态大卡片，当容器宽 <= 1180px（抽屉打开或中屏视口）时自动切换为 2 栏网格 */
-@container spu-card (max-width: 1180px) {
+@container spu-card (max-width: 960px) {
   html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-card-header-flex {
     display: grid;
     grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
@@ -4317,7 +4317,30 @@
 }
 
 /* 窄容器查询自适应：展开态大卡片宽 <= 820px（覆盖 768px 平板与手机）时切为单列流式结构，消除国家概览与操作栏重叠 */
-@container spu-card (max-width: 820px) {
+@container spu-card (min-width: 601px) and (max-width: 820px) {
+  html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-card-header-flex,
+  .spu-hierarchy-page-new.has-country-comparison-drawer .spu-v2-card.is-expanded .spu-card-header-flex,
+  .spu-hierarchy-page-new.has-decision-dock .spu-v2-card.is-expanded .spu-card-header-flex {
+    grid-template-columns: minmax(128px, 160px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-v2-card-poster,
+  .spu-hierarchy-page-new.has-country-comparison-drawer .spu-v2-card.is-expanded .spu-v2-card-poster,
+  .spu-hierarchy-page-new.has-decision-dock .spu-v2-card.is-expanded .spu-v2-card-poster {
+    height: 112px;
+  }
+
+  html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-v2-card-body,
+  .spu-hierarchy-page-new.has-country-comparison-drawer .spu-v2-card.is-expanded .spu-v2-card-body,
+  .spu-hierarchy-page-new.has-decision-dock .spu-v2-card.is-expanded .spu-v2-card-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+}
+
+@container spu-card (max-width: 600px) {
   html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-card-header-flex,
   html body .spu-hierarchy-page-new.has-country-comparison-drawer .spu-v2-card.is-expanded .spu-card-header-flex,
   html body .spu-hierarchy-page-new.has-decision-dock .spu-v2-card.is-expanded .spu-card-header-flex {
@@ -4369,14 +4392,14 @@
   }
 }
 
-@container spu-card (max-width: 680px) {
+@container spu-card (max-width: 560px) {
   html body .spu-hierarchy-page-new .spu-v2-card.is-expanded .spu-v2-card-poster {
     width: 100%;
     height: 120px;
   }
 }
 
-@container spu-flow (max-width: 1180px) {
+@container spu-flow (max-width: 920px) {
 
   .spu-expanded-layout,
   .spu-expanded-grid {
@@ -4397,7 +4420,7 @@
   }
 }
 
-@container spu-flow (max-width: 680px) {
+@container spu-flow (max-width: 560px) {
   .spu-expanded-right {
     grid-template-columns: 1fr !important;
   }
@@ -4410,9 +4433,9 @@
   position: relative;
   top: auto;
   right: auto;
-  width: 600px;
+  width: clamp(480px, 38vw, 560px);
   flex-shrink: 0;
-  max-width: calc(100vw - 36px);
+  max-width: calc(var(--app-vw) - 36px);
   height: 100%;
   margin-left: 12px;
   background: var(--card, var(--lt-color-bg-card, #ffffff));
@@ -4454,19 +4477,19 @@
 }
 
 /* 侧边抽屉在不同屏幕断点下的自适应规则 */
-@media (min-width: 769px) and (max-width: 1200px) {
+@media (min-width: 769px) and (max-width: 1024px) {
 
   html body .spu-country-comparison-drawer,
   html body .spu-decision-dock-drawer {
     position: fixed;
     top: 68px;
     right: 18px;
-    height: calc(100vh - 88px);
-    height: calc(100dvh - 88px);
+    height: calc(var(--app-vh) - 88px);
+    height: calc(var(--app-dvh) - 88px);
     margin-left: 0;
     z-index: 120;
-    width: min(600px, calc(100vw - 36px));
-    max-width: calc(100vw - 36px);
+    width: min(600px, calc(var(--app-vw) - 36px));
+    max-width: calc(var(--app-vw) - 36px);
   }
 }
 

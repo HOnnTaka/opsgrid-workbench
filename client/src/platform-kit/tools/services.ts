@@ -1,4 +1,5 @@
 import { axiosForBackend } from '../utils/getAxiosForBackend';
+import { getActiveLocale } from '@/i18n';
 
 export type AccountType = 'apaas' | 'lark';
 
@@ -318,7 +319,10 @@ export class ChatService {
         chatInfoMap[id] = {
           chatID: id,
           openChatID: id,
-          name: { zh_cn: `运营群组 (${id.slice(0, 10)})` },
+          name: {
+            zh_cn: `运营群组 (${id.slice(0, 10)})`,
+            en_us: `Ops Group (${id.slice(0, 10)})`,
+          },
           avatar: '#3B82F6',
         };
       }
@@ -336,10 +340,16 @@ export class UserProfileService {
     _signal?: AbortSignal,
   ): Promise<UserProfileData> {
     const found = DEMO_USERS.find((u) => u.userID === userId || u.larkUserID === userId);
+    const isEn = getActiveLocale() === 'en';
+    const localizedName = found
+      ? isEn
+        ? found.name.en_us || found.name.zh_cn
+        : found.name.zh_cn || found.name.en_us
+      : userId;
     return {
       useLarkCard: false,
       userProfileInfo: {
-        name: found?.name.zh_cn || userId,
+        name: localizedName,
         email: found?.email || `${userId}@opsgrid.example`,
         userStatus: 2,
         userType: '_employee',

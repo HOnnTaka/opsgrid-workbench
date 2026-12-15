@@ -1,4 +1,5 @@
 import type { Chat, ChatInfo, ChatSelectValue, I18nText } from './types';
+import { getActiveLocale, tStatic } from '@/i18n';
 
 /**
  * 获取国际化文本显示值（独立实现，不依赖其他组件）
@@ -6,6 +7,9 @@ import type { Chat, ChatInfo, ChatSelectValue, I18nText } from './types';
 function getI18nText(text: I18nText | string | undefined): string {
   if (!text) return '';
   if (typeof text === 'string') return text;
+  if (getActiveLocale() === 'en') {
+    return text.en_us || text.zh_cn || text.ja_jp || '';
+  }
   return text.zh_cn || text.en_us || text.ja_jp || '';
 }
 
@@ -38,7 +42,7 @@ export function chatInfoToChat(chatInfo: ChatInfo): Chat {
   const id = openChatId || rawChatId;
   const name =
     getChatDisplayName(chatInfo?.name) ||
-    String(record.chatName || record.chat_name || record.name || id || '未命名群组');
+    String(record.chatName || record.chat_name || record.name || id || tStatic('未命名群组', 'Unnamed Group'));
   const avatar = String(chatInfo?.avatar || record.avatarUrl || record.avatar_url || '');
 
   return {
@@ -57,7 +61,7 @@ export function chatInfoToChat(chatInfo: ChatInfo): Chat {
 export function createUnknownChat(id: string): Chat {
   return {
     id,
-    name: '未知群组',
+    name: tStatic('未知群组', 'Unknown Group'),
     avatar: '',
     raw: undefined,
   };

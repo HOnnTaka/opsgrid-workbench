@@ -2,6 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { Button } from '@client/src/components/ui/button';
+import { useLocale } from '@/i18n';
 
 export type BaseComboboxErrorProps = {
   onRetry?: () => void;
@@ -12,6 +13,7 @@ export const BaseComboboxError = ({
   onRetry,
   className,
 }: BaseComboboxErrorProps) => {
+  const { t } = useLocale();
   return (
     <div
       className={cn(
@@ -20,7 +22,7 @@ export const BaseComboboxError = ({
       )}
     >
       <div className="max-w-full truncate text-muted-foreground">
-        加载失败，请检查网络后重试
+        {t('加载失败，请检查网络后重试', 'Load failed. Check network and retry.')}
       </div>
       <Button
         variant="ghost"
@@ -28,7 +30,7 @@ export const BaseComboboxError = ({
         onClick={onRetry}
         className="h-auto px-0 text-primary"
       >
-        刷新
+        {t('刷新', 'Refresh')}
       </Button>
     </div>
   );

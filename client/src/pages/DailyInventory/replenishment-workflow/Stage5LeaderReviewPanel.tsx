@@ -51,6 +51,7 @@ import {
   WorkflowSyncProgressBanner,
   useWorkflowSyncProgress,
 } from './WorkflowSyncProgressBanner';
+import { useLocale, tStatic, tfStatic, type AppLocale } from '@/i18n';
 import {
   downloadArtifact,
   exportLeaderReviewExcel,
@@ -61,6 +62,7 @@ import {
   patchLeaderConfig,
   publishLeaderReviewBitable,
   retryBatchArchiveExcels,
+  translateWorkflowDynamicText,
   uploadNewProductsExcel,
   type LeaderBudgetPreviewDto,
   type ReplenishmentBatchViewDto,
@@ -87,6 +89,7 @@ export interface Stage5LeaderReviewPanelProps {
 function createEmptyBudgetPreviewShell(
   budgetYuan: number | null,
   p0CutoffDate: string,
+  locale: AppLocale,
 ): LeaderBudgetPreviewDto {
   return {
     budgetYuan,
@@ -110,30 +113,30 @@ function createEmptyBudgetPreviewShell(
     executablePlans: [
       {
         key: 'p0_only',
-        label: '方案 A：仅 P0 断货保底',
+        label: tStatic('方案 A：仅 P0 断货保底', 'Plan A: P0 Stockout Only', locale),
         pairs: 0,
         amountYuan: 0,
         diffFromBudgetYuan: null,
         withinBudget: null,
-        note: '等待服务端预算核算结果',
+        note: tStatic('等待服务端预算核算结果', 'Awaiting server budget calculation', locale),
       },
       {
         key: 'p0_plus_new_color',
-        label: '方案 B：P0 + 新加色',
+        label: tStatic('方案 B：P0 + 新加色', 'Plan B: P0 + New Colors', locale),
         pairs: 0,
         amountYuan: 0,
         diffFromBudgetYuan: null,
         withinBudget: null,
-        note: '等待服务端预算核算结果',
+        note: tStatic('等待服务端预算核算结果', 'Awaiting server budget calculation', locale),
       },
       {
         key: 'p0_plus_all_new',
-        label: '方案 C：P0 + 全部新品',
+        label: tStatic('方案 C：P0 + 全部新品', 'Plan C: P0 + All New Products', locale),
         pairs: 0,
         amountYuan: 0,
         diffFromBudgetYuan: null,
         withinBudget: null,
-        note: '等待服务端预算核算结果',
+        note: tStatic('等待服务端预算核算结果', 'Awaiting server budget calculation', locale),
       },
     ],
     missingCostSkus: [],
@@ -209,6 +212,7 @@ export const Stage5LeaderReviewPanel = memo(
     onConfigSaved,
     onGoToStage6,
   }: Stage5LeaderReviewPanelProps) {
+    const { locale, t, tf, td } = useLocale();
     const configBudget = leaderConfig?.budgetYuan === undefined
       ? batch.budgetYuan ?? null : leaderConfig.budgetYuan;
     const configCutoff =
@@ -269,9 +273,19 @@ export const Stage5LeaderReviewPanel = memo(
       allowedKinds: ['publish_leader_review', 'archive_excel'],
       onBackgroundArchiveFinished: async (finalState) => {
         if (finalState === 'done') {
-          toast.success('4 份定稿 Excel 已在后台并行生成并永久归档');
+          toast.success(
+            tStatic(
+              '4 份定稿 Excel 已在后台并行生成并永久归档',
+              'All 4 final Excel workbooks archived in background',
+            ),
+          );
         } else {
-          toast.error('定稿 Excel 后台归档失败，可点击重试或在阶段⑥补生成');
+          toast.error(
+            tStatic(
+              '定稿 Excel 后台归档失败，可点击重试或在阶段⑥补生成',
+              'Background Excel archive failed. Retry here or regenerate in Stage 6.',
+            ),
+          );
         }
         await onDataUpdated();
       },
@@ -360,12 +374,14 @@ export const Stage5LeaderReviewPanel = memo(
       () =>
         basePreview
           ? applyDisplayBudgetGap(basePreview, parsedBudget)
-          : createEmptyBudgetPreviewShell(parsedBudget, p0CutoffDate),
-      [basePreview, parsedBudget, p0CutoffDate],
+          : createEmptyBudgetPreviewShell(parsedBudget, p0CutoffDate, locale),
+      [basePreview, parsedBudget, p0CutoffDate, locale],
     );
-    const cutoffLabel =
+    const cutoffLabel = translateWorkflowDynamicText(
       activePreview.stockCutoffLabel ||
-      buildConservativeStockColumnNames(stockCutoffDate).bucketLabel;
+        buildConservativeStockColumnNames(stockCutoffDate).bucketLabel,
+      locale,
+    );
     const hasUnsavedParamDrift =
       p0CutoffDate !== configCutoff ||
       stockCutoffDate !== configStockCutoff ||
@@ -445,10 +461,17 @@ export const Stage5LeaderReviewPanel = memo(
         if (res.missingCostSkus) {
           setServerMissingCostSkus(res.missingCostSkus);
         }
-        toast.success('领导审核参数配置已保存');
+        toast.success(
+          tStatic('领导审核参数配置已保存', 'Leader review parameters saved'),
+        );
         await onDataUpdated();
       } catch (error) {
-        toast.error(extractWorkflowErrorMessage(error, '保存审核配置失败'));
+        toast.error(
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('保存审核配置失败', 'Failed to save review parameters'),
+          ),
+        );
       } finally {
         setSavingConfig(false);
         writeLock.release();
@@ -475,12 +498,19 @@ export const Stage5LeaderReviewPanel = memo(
             setServerMissingCostSkus(res.missingCostSkus);
           }
           toast.success(
-            `已解析新品需求 ${res.newProducts?.length ?? 0} 条并更新审核配置`,
+            tfStatic(
+              '已解析新品需求 {count} 条并更新审核配置',
+              'Parsed {count} new-product item(s) and updated review config',
+              { count: res.newProducts?.length ?? 0 },
+            ),
           );
           await onDataUpdated();
         } catch (error) {
           toast.error(
-            extractWorkflowErrorMessage(error, '解析新品需求表失败'),
+            extractWorkflowErrorMessage(
+              error,
+              tStatic('解析新品需求表失败', 'Failed to parse new-product sheet'),
+            ),
           );
         } finally {
           setUploadingNew(false);
@@ -522,14 +552,26 @@ export const Stage5LeaderReviewPanel = memo(
         toast.success(
           res.autoArchived
             ? res.archiveExcelQueued
-              ? '领导审核多维表已发布并锁定只读，4 份定稿 Excel 正在后台并行归档…'
-              : '已生成领导审核多维表，并自动定稿留底（5 张多维表已锁定只读 + 4 份 Excel 永久归档）'
-            : '已生成领导审核多维表（草稿预览）',
+              ? tStatic(
+                  '领导审核多维表已发布并锁定只读，4 份定稿 Excel 正在后台并行归档…',
+                  'Leader review Bitable published & locked read-only; archiving 4 Excel files in background…',
+                )
+              : tStatic(
+                  '已生成领导审核多维表，并自动定稿留底（5 张多维表已锁定只读 + 4 份 Excel 永久归档）',
+                  'Generated Leader Review Bitable and finalized archive (5 Bitables locked + 4 Excel files stored)',
+                )
+            : tStatic(
+                '已生成领导审核多维表（草稿预览）',
+                'Generated Leader Review Bitable (draft preview)',
+              ),
         );
         await onDataUpdated();
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '发布领导审核多维表失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('发布领导审核多维表失败', 'Failed to publish leader Bitable'),
+          ),
         );
       } finally {
         setPublishingBitable(false);
@@ -549,13 +591,22 @@ export const Stage5LeaderReviewPanel = memo(
         const res = await retryBatchArchiveExcels(batch.id, imageMode);
         toast.info(
           res.started
-            ? '已重新启动后台并行生成 4 份定稿 Excel'
-            : '后台正在生成定稿 Excel，请稍候…',
+            ? tStatic(
+                '已重新启动后台并行生成 4 份定稿 Excel',
+                'Restarted background export of all 4 final Excel workbooks',
+              )
+            : tStatic(
+                '后台正在生成定稿 Excel，请稍候…',
+                'Archive Excel export is already running in background…',
+              ),
         );
         await onDataUpdated();
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '重试生成定稿 Excel 失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('重试生成定稿 Excel 失败', 'Failed to retry archive Excel export'),
+          ),
         );
       } finally {
         setRetryingArchive(false);
@@ -565,17 +616,43 @@ export const Stage5LeaderReviewPanel = memo(
 
     const handleCopyLeaderSummaryMessage = async () => {
       const lines = [
-        `【${batch.batchCode} 补货下单审核】`,
-        `下单日期：${batch.orderDate}｜合计 ${formatWorkflowInt(activePreview.totalPairs)} 双 / 预估 ${formatWorkflowYuan(activePreview.totalAmountYuan)}`,
-        `其中 P0 急单：${formatWorkflowInt(activePreview.p0Summary.pairs)} 双（${formatWorkflowInt(activePreview.p0Summary.skuCount)} 个 SKU）`,
+        tfStatic('【{code} 补货下单审核】', '[{code} Replenishment Review]', {
+          code: batch.batchCode,
+        }),
+        tfStatic(
+          '下单日期：{date}｜合计 {pairs} 双 / 预估 {amount}',
+          'Order Date: {date} | Total {pairs} prs / Est. {amount}',
+          {
+            date: batch.orderDate,
+            pairs: formatWorkflowInt(activePreview.totalPairs, locale),
+            amount: formatWorkflowYuan(activePreview.totalAmountYuan, locale),
+          },
+        ),
+        tfStatic(
+          '其中 P0 急单：{pairs} 双（{skuCount} 个 SKU）',
+          'P0 Urgent Share: {pairs} prs ({skuCount} SKUs)',
+          {
+            pairs: formatWorkflowInt(activePreview.p0Summary.pairs, locale),
+            skuCount: formatWorkflowInt(
+              activePreview.p0Summary.skuCount,
+              locale,
+            ),
+          },
+        ),
         leaderDetailTable?.url
-          ? `04_领导审核明细（含5个预设视图）：${leaderDetailTable.url}`
+          ? `${tStatic('04_领导审核明细（含5个预设视图）：', '04_Leader_Review_Detail (5 preset views): ')}${leaderDetailTable.url}`
           : '',
         leaderBudgetTable?.url
-          ? `05_预算与口径说明：${leaderBudgetTable.url}`
+          ? `${tStatic('05_预算与口径说明：', '05_Budget_And_Rules: ')}${leaderBudgetTable.url}`
           : '',
       ].filter(Boolean);
-      await copyBitableText(lines.join('\n'), '已复制发给领导的审核汇总与链接');
+      await copyBitableText(
+        lines.join('\n'),
+        tStatic(
+          '已复制发给领导的审核汇总与链接',
+          'Copied leader review summary & links',
+        ),
+      );
     };
 
     const handleGenerateAndDownload = async () => {
@@ -601,13 +678,24 @@ export const Stage5LeaderReviewPanel = memo(
         );
         toast.success(
           submitApproval && res.batch.approvalRequestId
-            ? `已生成领导审核版（${filename}）并提交审批单`
-            : `已生成并下载 6 页签领导审核版：${filename}`,
+            ? tfStatic(
+                '已生成领导审核版（{name}）并提交审批单',
+                'Generated leader review ({name}) & submitted approval request',
+                { name: filename },
+              )
+            : tfStatic(
+                '已生成并下载 6 页签领导审核版：{name}',
+                'Generated & downloaded 6-sheet leader review: {name}',
+                { name: filename },
+              ),
         );
         await onDataUpdated();
       } catch (error) {
         toast.error(
-          extractWorkflowErrorMessage(error, '生成领导审核版失败'),
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('生成领导审核版失败', 'Failed to generate leader review'),
+          ),
         );
       } finally {
         setGenerating(false);
@@ -628,9 +716,16 @@ export const Stage5LeaderReviewPanel = memo(
               batch.orderDate,
               imageMode,
             );
-        toast.success(`已下载：${filename}`);
+        toast.success(
+          tfStatic('已下载：{name}', 'Downloaded: {name}', { name: filename }),
+        );
       } catch (error) {
-        toast.error(extractWorkflowErrorMessage(error, '下载领导审核版失败'));
+        toast.error(
+          extractWorkflowErrorMessage(
+            error,
+            tStatic('下载领导审核版失败', 'Failed to download leader review'),
+          ),
+        );
       } finally {
         setDownloadingOnly(false);
       }
@@ -643,8 +738,13 @@ export const Stage5LeaderReviewPanel = memo(
           <OperationalPanel className="rw-panel rw-leader-form-card">
             <div className="rw-panel-subheader">
               <div>
-                <h3>领导审核核心参数</h3>
-                <p>设定可用预算、P0 断货保底截止日及新加色款号范围</p>
+                <h3>{t('领导审核核心参数', 'Leader Review Parameters')}</h3>
+                <p>
+                  {t(
+                    '设定可用预算、P0 断货保底截止日及新加色款号范围',
+                    'Configure budget cap, P0 stockout guarantee cutoff date, and new-color styles',
+                  )}
+                </p>
               </div>
               <Button
                 type="button"
@@ -659,13 +759,13 @@ export const Stage5LeaderReviewPanel = memo(
                 ) : (
                   <Save size={13} />
                 )}
-                <span>保存配置</span>
+                <span>{t('保存配置', 'Save Config')}</span>
               </Button>
             </div>
 
             <div className="rw-form-grid">
               <label className="rw-form-field">
-                <span>可用采购预算（元）</span>
+                <span>{t('可用采购预算（元）', 'Available Budget (CNY)')}</span>
                 <input
                   type="number"
                   min={0}
@@ -673,7 +773,10 @@ export const Stage5LeaderReviewPanel = memo(
                   className="rw-input font-mono"
                   value={budgetInput}
                   disabled={isLocked || savingConfig}
-                  placeholder="例如：1500000（留空则不设预算上限）"
+                  placeholder={t(
+                    '例如：1500000（留空则不设预算上限）',
+                    'e.g. 1500000 (blank = unlimited)',
+                  )}
                   onChange={(event) => {
                     edit({ budgetInput: event.target.value });
                   }}
@@ -681,7 +784,7 @@ export const Stage5LeaderReviewPanel = memo(
               </label>
 
               <label className="rw-form-field">
-                <span>P0 断货截止日期</span>
+                <span>{t('P0 断货截止日期', 'P0 Stockout Cutoff Date')}</span>
                 <input
                   type="date"
                   className="rw-input font-mono"
@@ -694,7 +797,12 @@ export const Stage5LeaderReviewPanel = memo(
               </label>
 
               <label className="rw-form-field">
-                <span>保守备货截断日（超此日纳入缩量）</span>
+                <span>
+                  {t(
+                    '保守备货截断日（超此日纳入缩量）',
+                    'Conservative Stock Cutoff (Throttle Beyond)',
+                  )}
+                </span>
                 <input
                   type="date"
                   className="rw-input font-mono"
@@ -707,7 +815,12 @@ export const Stage5LeaderReviewPanel = memo(
               </label>
 
               <label className="rw-form-field">
-                <span>保守备货扣减末期天数（天）</span>
+                <span>
+                  {t(
+                    '保守备货扣减末期天数（天）',
+                    'Conservative Tail Deduction (Days)',
+                  )}
+                </span>
                 <input
                   type="number"
                   min={1}
@@ -716,7 +829,7 @@ export const Stage5LeaderReviewPanel = memo(
                   className="rw-input font-mono"
                   value={stockTailDaysInput}
                   disabled={isLocked || savingConfig}
-                  placeholder="默认 10 天（1~60 天）"
+                  placeholder={t('默认 10 天（1~60 天）', 'Default 10 days (1–60)')}
                   onChange={(event) => {
                     edit({ stockTailDaysInput: event.target.value });
                   }}
@@ -725,14 +838,22 @@ export const Stage5LeaderReviewPanel = memo(
             </div>
 
             <div className="rw-form-field rw-form-field--full">
-              <span>新加色款号列表（自动按展示规则渲染 `asT...`）</span>
+              <span>
+                {t(
+                  '新加色款号列表（自动按展示规则渲染 `asT...`）',
+                  'New-Color Style Codes (auto-rendered as lowercase `asT...`)',
+                )}
+              </span>
               <div className="rw-tag-input-row">
                 <input
                   type="text"
                   className="rw-input font-mono"
                   value={newColorInput}
                   disabled={isLocked || savingConfig}
-                  placeholder="输入款号后点击添加，支持逗号/空格批量粘贴..."
+                  placeholder={t(
+                    '输入款号后点击添加，支持逗号/空格批量粘贴...',
+                    'Enter style codes and click Add (supports comma/space paste)...',
+                  )}
                   onChange={(event) => edit({ newColorInput: event.target.value })}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
@@ -750,7 +871,7 @@ export const Stage5LeaderReviewPanel = memo(
                   onClick={handleAddNewColorStyles}
                 >
                   <Plus size={13} />
-                  <span>添加款号</span>
+                  <span>{t('添加款号', 'Add Style')}</span>
                 </Button>
               </div>
               {newColorStyles.length > 0 && (
@@ -779,7 +900,7 @@ export const Stage5LeaderReviewPanel = memo(
                             edit({ newColorStyles: newColorStyles.filter(c => c !== code) });
                           }}
                           disabled={isLocked}
-                          aria-label={`移除 ${code}`}
+                          aria-label={tf('移除 {code}', 'Remove {code}', { code })}
                         >
                           <X size={11} />
                         </button>
@@ -795,32 +916,94 @@ export const Stage5LeaderReviewPanel = memo(
             <div className="rw-panel-subheader">
               <div>
                 <div className="rw-title-with-hint">
-                  <h3>新品下单需求导入（可选）</h3>
+                  <h3>{t('新品下单需求导入（可选）', 'Import New-Product Demand (Optional)')}</h3>
                   <WorkflowFieldHint
-                    title="新品需求表导入格式与口径"
+                    title={t('新品需求表导入格式与口径', 'New-Product Sheet Import Formats & Rules')}
                     side="bottom"
                     align="start"
                   >
                     <p>
-                      优先读取 <code>待下单明细</code> 页签（没有则读第 1 个页签），支持 2 种格式：
+                      {t('优先读取 ', 'Reads the ')}
+                      <code>待下单明细</code>
+                      {t(
+                        ' 页签（没有则读第 1 个页签），支持 2 种格式：',
+                        ' tab first (or Sheet 1), supporting 2 formats:',
+                      )}
                     </p>
                     <ul className="rw-hint-list">
                       <li>
-                        <strong>标准表头（推荐）</strong>：第 1~4 行含 <code>SKU</code>（或 <code>SKU编号</code>）及 <code>款号/SPU/颜色/菲律宾</code> 任一列自动识别；必填 <code>SKU</code> + 至少 1 个国家列（<code>菲律宾/PH</code>、<code>印度尼西亚/印尼/ID</code>、<code>泰国/TH</code>、<code>马来西亚/马来/MY</code>）；可选 <code>款号</code>、<code>颜色</code>、<code>尺码</code>、<code>工艺</code>（空默认冷粘）、<code>成本/单价</code>、<code>来源</code>（<code>新品首单</code>/<code>新加色</code>）、<code>合计/总数量</code>（用于 0.5 双尾差对齐到最大国）、<code>备注</code>。
+                        <strong>{t('标准表头（推荐）', 'Standard Header (Recommended)')}</strong>
+                        {t('：第 1~4 行含 ', ': Rows 1–4 containing ')}
+                        <code>SKU</code>
+                        {t('（或 ', ' (or ')}
+                        <code>SKU编号</code>
+                        {t('）及 ', ') and any of ')}
+                        <code>款号/SPU/颜色/菲律宾</code>
+                        {t(' 任一列自动识别；必填 ', '; requires ')}
+                        <code>SKU</code>
+                        {t(' + 至少 1 个国家列（', ' + >= 1 site column (')}
+                        <code>菲律宾/PH</code>
+                        {t('、', ', ')}
+                        <code>印度尼西亚/印尼/ID</code>
+                        {t('、', ', ')}
+                        <code>泰国/TH</code>
+                        {t('、', ', ')}
+                        <code>马来西亚/马来/MY</code>
+                        {t('）；可选 ', '); optional ')}
+                        <code>款号</code>
+                        {t('、', ', ')}
+                        <code>颜色</code>
+                        {t('、', ', ')}
+                        <code>尺码</code>
+                        {t('、', ', ')}
+                        <code>工艺</code>
+                        {t('（空默认冷粘）、', ' (defaults to Cold-Glue), ')}
+                        <code>成本/单价</code>
+                        {t('、', ', ')}
+                        <code>来源</code>
+                        {t('（', ' (')}
+                        <code>新品首单</code>/<code>新加色</code>
+                        {t('）、', '), ')}
+                        <code>合计/总数量</code>
+                        {t('（用于 0.5 双尾差对齐到最大国）、', ' (rounding tail-diff alignment), ')}
+                        <code>备注</code>
+                        {t('。', '.')}
                       </li>
                       <li>
-                        <strong>交接包原表固定列位</strong>：页签名为 <code>待下单明细</code> 且多行合并表头时，从第 4 行起读取：<code>B=工艺</code>、<code>C=SKU</code>、<code>E=颜色</code>、<code>F=成本</code>、<code>J/R/Y/AG=菲/泰/印尼/马</code>、<code>AL=总数量汇总</code>。
+                        <strong>{t('交接包原表固定列位', 'Legacy Fixed-Column Sheet')}</strong>
+                        {t('：页签名为 ', ': When tab is ')}
+                        <code>待下单明细</code>
+                        {t(
+                          ' 且多行合并表头时，从第 4 行起读取：',
+                          ' with merged multi-row headers, reads from Row 4: ',
+                        )}
+                        <code>{t('B=工艺', 'B=Craft')}</code>
+                        {t('、', ', ')}
+                        <code>C=SKU</code>
+                        {t('、', ', ')}
+                        <code>{t('E=颜色', 'E=Color')}</code>
+                        {t('、', ', ')}
+                        <code>{t('F=成本', 'F=Cost')}</code>
+                        {t('、', ', ')}
+                        <code>J/R/Y/AG=PH/TH/ID/MY</code>
+                        {t('、', ', ')}
+                        <code>{t('AL=总数量汇总', 'AL=Total Qty')}</code>
+                        {t('。', '.')}
                       </li>
                     </ul>
                     <p>
-                      不含越南及「返单-」列；命中左侧「新加色款号列表」或 <code>来源=新加色</code> 自动归为「新加色」；新品不参与 {cutoffLabel} 折算。
+                      {tf(
+                        '不含越南及「返单-」列；命中左侧「新加色款号列表」或 来源=新加色 自动归为「新加色」；新品不参与 {cutoff} 折算。',
+                        'Excludes VN & reorder columns; matching left-side New-Color styles or Source=New Color classifies as New Color; excluded from {cutoff} throttling.',
+                        { cutoff: cutoffLabel },
+                      )}
                     </p>
                   </WorkflowFieldHint>
                 </div>
                 <p>
-                  已导入{' '}
-                  <strong className="font-mono">{newProducts.length}</strong> 条
-                  新品/新加色需求
+                  {t('已导入 ', 'Imported ')}
+                  <strong className="font-mono">{newProducts.length}</strong>
+                  {t(' 条新品/新加色需求', ' new-product / new-color items')}
                 </p>
               </div>
             </div>
@@ -842,11 +1025,17 @@ export const Stage5LeaderReviewPanel = memo(
               <div className="rw-dropzone-copy">
                 <strong>
                   {uploadingNew
-                    ? '正在解析新品需求表…'
-                    : '拖拽或点击上传新品下单需求表 (.xlsx)'}
+                    ? t('正在解析新品需求表…', 'Parsing new-product sheet…')
+                    : t(
+                        '拖拽或点击上传新品下单需求表 (.xlsx)',
+                        'Drop or click to upload new-product demand (.xlsx)',
+                      )}
                 </strong>
                 <span>
-                  支持「新品首单」与「新加色」，自动并入领导审核版与预算试算
+                  {t(
+                    '支持「新品首单」与「新加色」，自动并入领导审核版与预算试算',
+                    'Supports First Orders & New Colors; automatically merged into leader review & budget simulation',
+                  )}
                 </span>
               </div>
             </div>
@@ -857,10 +1046,10 @@ export const Stage5LeaderReviewPanel = memo(
                   <thead>
                     <tr>
                       <th>SKU</th>
-                      <th>款号 / 色码</th>
-                      <th>来源类型</th>
-                      <th className="text-right">成本</th>
-                      <th className="text-right">合计双数</th>
+                      <th>{t('款号 / 色码', 'Style / Color · Size')}</th>
+                      <th>{t('来源类型', 'Source')}</th>
+                      <th className="text-right">{t('成本', 'Cost')}</th>
+                      <th className="text-right">{t('合计双数', 'Total Qty')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -876,7 +1065,7 @@ export const Stage5LeaderReviewPanel = memo(
                             sku: np.sku,
                             spu: np.spu || formatDisplayStyleCode(np.spu),
                             color: np.color,
-                            size: formatWorkflowSizeLabel(np.size),
+                            size: td(formatWorkflowSizeLabel(np.size)),
                             x: event.clientX,
                             y: event.clientY,
                           });
@@ -884,15 +1073,15 @@ export const Stage5LeaderReviewPanel = memo(
                       >
                         <td className="font-mono">{np.sku}</td>
                         <td>
-                          {formatDisplayStyleCode(np.spu)} · {np.color} ·{' '}
-                          {formatWorkflowSizeLabel(np.size)}
+                          {formatDisplayStyleCode(np.spu)} · {td(np.color)} ·{' '}
+                          {td(formatWorkflowSizeLabel(np.size))}
                         </td>
-                        <td>{np.sourceType}</td>
+                        <td>{td(np.sourceType)}</td>
                         <td className="text-right font-mono">
-                          {np.costYuan ? `¥${np.costYuan}` : '缺成本'}
+                          {np.costYuan ? `¥${np.costYuan}` : t('缺成本', 'No Cost')}
                         </td>
                         <td className="text-right font-mono">
-                          {formatWorkflowInt(np.totalQty)}
+                          {formatWorkflowInt(np.totalQty, locale)}
                         </td>
                       </tr>
                     ))}
@@ -914,8 +1103,11 @@ export const Stage5LeaderReviewPanel = memo(
               />
               <div>
                 <AlertTitle className="rw-alert-title">
-                  检测到 {missingCostSkus.length} 个下单 SKU
-                  缺少采购单价成本，预算金额可能低估
+                  {tf(
+                    '检测到 {count} 个下单 SKU 缺少采购单价成本，预算金额可能低估',
+                    'Detected {count} order SKU(s) missing unit cost; budget amount may be understated',
+                    { count: missingCostSkus.length },
+                  )}
                 </AlertTitle>
                 <AlertDescription>
                   <div className="rw-missing-cost-list">
@@ -923,14 +1115,16 @@ export const Stage5LeaderReviewPanel = memo(
                       <CopyableCode
                         key={sku}
                         code={sku}
-                        label="缺成本SKU"
+                        label={t('缺成本SKU', 'No-Cost SKU')}
                         inline
                         iconSize={10}
                       />
                     ))}
                     {missingCostSkus.length > 24 && (
                       <span className="font-mono">
-                        …等共 {missingCostSkus.length} 个
+                        {tf('…等共 {count} 个', '…{count} total', {
+                          count: missingCostSkus.length,
+                        })}
                       </span>
                     )}
                   </div>
@@ -944,96 +1138,137 @@ export const Stage5LeaderReviewPanel = memo(
         <OperationalPanel className="rw-panel rw-budget-panel">
           <div className="rw-panel-subheader">
             <div>
-              <h3>「汇总与预算」3 区块对比预览</h3>
+              <h3>
+                {t('「汇总与预算」3 区块对比预览', 'Summary & Budget 3-Block Preview')}
+              </h3>
               <p>
                 {hasUnsavedParamDrift
-                  ? '参数已修改，请点击「保存配置」由服务端重新精确核算'
+                  ? t(
+                      '参数已修改，请点击「保存配置」由服务端重新精确核算',
+                      'Parameters changed — click "Save Config" to recalculate accurately on server',
+                    )
                   : basePreview
-                    ? '当前数据已由后端精确核算（修改可用预算即时联动盈余/缺口对比）'
-                    : '正在等待服务端预算核算结果…'}
+                    ? t(
+                        '当前数据已由后端精确核算（修改可用预算即时联动盈余/缺口对比）',
+                        'Calculated on server (editing budget updates surplus/gap comparisons immediately)',
+                      )
+                    : t(
+                        '正在等待服务端预算核算结果…',
+                        'Waiting for server budget calculation…',
+                      )}
               </p>
             </div>
             <span className="rw-diag-pill font-mono">
-              均价 {formatWorkflowYuan(activePreview.avgCostYuan)}/双
+              {tf('均价 {price}/双', 'Avg {price}/pr', {
+                price: formatWorkflowYuan(activePreview.avgCostYuan, locale),
+              })}
             </span>
           </div>
 
           <div className="rw-budget-3blocks">
             <div className="rw-budget-block">
               <div className="rw-budget-block-title">
-                区块 1 · 老品常规补货
+                {t('区块 1 · 老品常规补货', 'Block 1 · Core Reorder')}
               </div>
               <div className="rw-budget-kv">
-                <span>全周期确认下单</span>
+                <span>{t('全周期确认下单', 'Full-Cycle Confirmed')}</span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.oldFull.pairs)} 双 ·{' '}
-                  {formatWorkflowYuan(activePreview.oldFull.amountYuan)}
+                  {formatWorkflowInt(activePreview.oldFull.pairs, locale)} {td('双')} ·{' '}
+                  {formatWorkflowYuan(activePreview.oldFull.amountYuan, locale)}
                 </strong>
               </div>
               <div className="rw-budget-kv">
                 <span>
-                  {cutoffLabel} 阶段口径 ({Math.round(activePreview.oldMarchMid.ratio * 100)}%)
+                  {tf('{cutoff} 阶段口径 ({pct}%)', '{cutoff} Cutoff Basis ({pct}%)', {
+                    cutoff: cutoffLabel,
+                    pct: Math.round(activePreview.oldMarchMid.ratio * 100),
+                  })}
                 </span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.oldMarchMid.pairs)} 双 ·{' '}
-                  {formatWorkflowYuan(activePreview.oldMarchMid.amountYuan)}
+                  {formatWorkflowInt(activePreview.oldMarchMid.pairs, locale)}{' '}
+                  {td('双')} ·{' '}
+                  {formatWorkflowYuan(activePreview.oldMarchMid.amountYuan, locale)}
                 </strong>
               </div>
               <div className="rw-budget-kv">
-                <span>P0 急单保底 ({p0CutoffDate}前)</span>
+                <span>
+                  {tf('P0 急单保底 ({date}前)', 'P0 Urgent Floor (by {date})', {
+                    date: p0CutoffDate,
+                  })}
+                </span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.p0Summary.pairs)} 双 ·{' '}
-                  {formatWorkflowYuan(activePreview.p0Summary.amountYuan)}
+                  {formatWorkflowInt(activePreview.p0Summary.pairs, locale)}{' '}
+                  {td('双')} ·{' '}
+                  {formatWorkflowYuan(activePreview.p0Summary.amountYuan, locale)}
                 </strong>
               </div>
             </div>
 
             <div className="rw-budget-block">
               <div className="rw-budget-block-title">
-                区块 2 · 新品需求汇总
+                {t('区块 2 · 新品需求汇总', 'Block 2 · New Products')}
               </div>
               <div className="rw-budget-kv">
-                <span>新品首单</span>
+                <span>{td('新品首单')}</span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.newProducts.firstOrderPairs)}{' '}
-                  双 ·{' '}
+                  {formatWorkflowInt(
+                    activePreview.newProducts.firstOrderPairs,
+                    locale,
+                  )}{' '}
+                  {td('双')} ·{' '}
                   {formatWorkflowYuan(
                     activePreview.newProducts.firstOrderAmountYuan,
+                    locale,
                   )}
                 </strong>
               </div>
               <div className="rw-budget-kv">
-                <span>新加色款</span>
+                <span>{t('新加色款', 'New Colors')}</span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.newProducts.newColorPairs)}{' '}
-                  双 ·{' '}
+                  {formatWorkflowInt(
+                    activePreview.newProducts.newColorPairs,
+                    locale,
+                  )}{' '}
+                  {td('双')} ·{' '}
                   {formatWorkflowYuan(
                     activePreview.newProducts.newColorAmountYuan,
+                    locale,
                   )}
                 </strong>
               </div>
               <div className="rw-budget-kv">
-                <span>新品合计</span>
+                <span>{t('新品合计', 'New Product Total')}</span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.newProducts.totalPairs)} 双 ·{' '}
-                  {formatWorkflowYuan(activePreview.newProducts.totalAmountYuan)}
+                  {formatWorkflowInt(
+                    activePreview.newProducts.totalPairs,
+                    locale,
+                  )}{' '}
+                  {td('双')} ·{' '}
+                  {formatWorkflowYuan(
+                    activePreview.newProducts.totalAmountYuan,
+                    locale,
+                  )}
                 </strong>
               </div>
             </div>
 
             <div className="rw-budget-block">
               <div className="rw-budget-block-title">
-                区块 3 · 合并总盘 vs 预算
+                {t('区块 3 · 合并总盘 vs 预算', 'Block 3 · Combined vs Budget')}
               </div>
               <div className="rw-budget-kv">
-                <span>合并全周期总盘</span>
+                <span>{t('合并全周期总盘', 'Combined Full-Cycle Total')}</span>
                 <strong className="font-mono">
-                  {formatWorkflowInt(activePreview.combinedFull.pairs)} 双 ·{' '}
-                  {formatWorkflowYuan(activePreview.combinedFull.amountYuan)}
+                  {formatWorkflowInt(activePreview.combinedFull.pairs, locale)}{' '}
+                  {td('双')} ·{' '}
+                  {formatWorkflowYuan(
+                    activePreview.combinedFull.amountYuan,
+                    locale,
+                  )}
                 </strong>
               </div>
               <div className="rw-budget-kv">
-                <span>全周期预算盈余/缺口</span>
+                <span>{t('全周期预算盈余/缺口', 'Full-Cycle Budget Gap')}</span>
                 <strong
                   className={`font-mono ${
                     activePreview.combinedFull.gapYuan === null
@@ -1044,14 +1279,28 @@ export const Stage5LeaderReviewPanel = memo(
                   }`}
                 >
                   {activePreview.combinedFull.gapYuan === null
-                    ? '未设预算'
+                    ? t('未设预算', 'No Budget')
                     : activePreview.combinedFull.gapYuan <= 0
-                      ? `盈余 ${formatWorkflowYuan(Math.abs(activePreview.combinedFull.gapYuan))}`
-                      : `超支 ${formatWorkflowYuan(activePreview.combinedFull.gapYuan)}`}
+                      ? tf('盈余 {amount}', 'Surplus {amount}', {
+                          amount: formatWorkflowYuan(
+                            Math.abs(activePreview.combinedFull.gapYuan),
+                            locale,
+                          ),
+                        })
+                      : tf('超支 {amount}', 'Over {amount}', {
+                          amount: formatWorkflowYuan(
+                            activePreview.combinedFull.gapYuan,
+                            locale,
+                          ),
+                        })}
                 </strong>
               </div>
               <div className="rw-budget-kv">
-                <span>{cutoffLabel} 合并盈余/缺口</span>
+                <span>
+                  {tf('{cutoff} 合并盈余/缺口', '{cutoff} Combined Gap', {
+                    cutoff: cutoffLabel,
+                  })}
+                </span>
                 <strong
                   className={`font-mono ${
                     activePreview.combinedMarchMid.gapYuan === null
@@ -1062,10 +1311,20 @@ export const Stage5LeaderReviewPanel = memo(
                   }`}
                 >
                   {activePreview.combinedMarchMid.gapYuan === null
-                    ? '未设预算'
+                    ? t('未设预算', 'No Budget')
                     : activePreview.combinedMarchMid.gapYuan <= 0
-                      ? `盈余 ${formatWorkflowYuan(Math.abs(activePreview.combinedMarchMid.gapYuan))}`
-                      : `超支 ${formatWorkflowYuan(activePreview.combinedMarchMid.gapYuan)}`}
+                      ? tf('盈余 {amount}', 'Surplus {amount}', {
+                          amount: formatWorkflowYuan(
+                            Math.abs(activePreview.combinedMarchMid.gapYuan),
+                            locale,
+                          ),
+                        })
+                      : tf('超支 {amount}', 'Over {amount}', {
+                          amount: formatWorkflowYuan(
+                            activePreview.combinedMarchMid.gapYuan,
+                            locale,
+                          ),
+                        })}
                 </strong>
               </div>
             </div>
@@ -1084,20 +1343,24 @@ export const Stage5LeaderReviewPanel = memo(
                 }`}
               >
                 <div className="rw-plan-head">
-                  <strong>{plan.label}</strong>
+                  <strong>{translateWorkflowDynamicText(plan.label, locale)}</strong>
                   {plan.withinBudget !== null && (
                     <span
                       className={`rw-severity-pill ${
                         plan.withinBudget ? 'is-clear' : 'is-blocking'
                       }`}
                     >
-                      {plan.withinBudget ? '预算内' : '超预算'}
+                      {plan.withinBudget
+                        ? t('预算内', 'Within Budget')
+                        : t('超预算', 'Over Budget')}
                     </span>
                   )}
                 </div>
                 <div className="rw-plan-nums font-mono">
-                  <span>{formatWorkflowInt(plan.pairs)} 双</span>
-                  <span>{formatWorkflowYuan(plan.amountYuan)}</span>
+                  <span>
+                    {formatWorkflowInt(plan.pairs, locale)} {td('双')}
+                  </span>
+                  <span>{formatWorkflowYuan(plan.amountYuan, locale)}</span>
                 </div>
                 {plan.diffFromBudgetYuan !== null && (
                   <p
@@ -1108,11 +1371,23 @@ export const Stage5LeaderReviewPanel = memo(
                     }`}
                   >
                     {plan.diffFromBudgetYuan <= 0
-                      ? `盈余 ${formatWorkflowYuan(Math.abs(plan.diffFromBudgetYuan))}`
-                      : `超支 ${formatWorkflowYuan(plan.diffFromBudgetYuan)}`}
+                      ? tf('盈余 {amount}', 'Surplus {amount}', {
+                          amount: formatWorkflowYuan(
+                            Math.abs(plan.diffFromBudgetYuan),
+                            locale,
+                          ),
+                        })
+                      : tf('超支 {amount}', 'Over {amount}', {
+                          amount: formatWorkflowYuan(
+                            plan.diffFromBudgetYuan,
+                            locale,
+                          ),
+                        })}
                   </p>
                 )}
-                <p className="rw-plan-note">{plan.note}</p>
+                <p className="rw-plan-note">
+                  {translateWorkflowDynamicText(plan.note, locale)}
+                </p>
               </div>
             ))}
           </div>
@@ -1130,7 +1405,12 @@ export const Stage5LeaderReviewPanel = memo(
                     setAutoArchive(checked === true)
                   }
                 />
-                <span>生成后自动定稿留底并锁旧表只读</span>
+                <span>
+                  {t(
+                    '生成后自动定稿留底并锁旧表只读',
+                    'Auto-finalize & lock Bitables read-only after publishing',
+                  )}
+                </span>
               </label>
 
               <label className="rw-checkbox-label">
@@ -1141,12 +1421,15 @@ export const Stage5LeaderReviewPanel = memo(
                     setSubmitApproval(checked === true)
                   }
                 />
-                <span>同步发起审批中心申请</span>
+                <span>{t('同步发起审批中心申请', 'Submit Approval Request')}</span>
               </label>
 
               {batch.approvalRequestId && (
                 <span className="rw-diag-pill font-mono">
-                  <Send size={11} /> 已提交审批单：{batch.approvalRequestId}
+                  <Send size={11} />{' '}
+                  {tf('已提交审批单：{id}', 'Submitted Approval: {id}', {
+                    id: batch.approvalRequestId,
+                  })}
                 </span>
               )}
             </div>
@@ -1172,7 +1455,7 @@ export const Stage5LeaderReviewPanel = memo(
                   ) : (
                     <Download size={13} />
                   )}
-                  <span>下载已有 Excel (.xlsx)</span>
+                  <span>{t('下载已有 Excel (.xlsx)', 'Download Existing (.xlsx)')}</span>
                 </Button>
               )}
 
@@ -1188,7 +1471,9 @@ export const Stage5LeaderReviewPanel = memo(
                 ) : (
                   <FileSpreadsheet size={14} />
                 )}
-                <span>兜底导出 6 页签 Excel (.xlsx)</span>
+                <span>
+                  {t('兜底导出 6 页签 Excel (.xlsx)', 'Export 6-Sheet Excel (.xlsx)')}
+                </span>
               </Button>
 
               <Button
@@ -1209,8 +1494,8 @@ export const Stage5LeaderReviewPanel = memo(
                 )}
                 <span>
                   {autoArchive
-                    ? '生成领导审核多维表并自动留底'
-                    : '生成领导审核多维表（草稿预览）'}
+                    ? t('生成领导审核多维表并自动留底', 'Publish Leader Bitable & Finalize')
+                    : t('生成领导审核多维表（草稿预览）', 'Publish Leader Bitable (Draft)')}
                 </span>
               </Button>
 
@@ -1225,7 +1510,7 @@ export const Stage5LeaderReviewPanel = memo(
                   disabled={configBusy}
                   onClick={onGoToStage6}
                 >
-                  <span>前往阶段⑥：留底详情</span>
+                  <span>{t('前往阶段⑥：留底详情', 'Stage 6: Archive Details')}</span>
                   <ArrowRight size={14} />
                 </Button>
               )}
@@ -1239,7 +1524,10 @@ export const Stage5LeaderReviewPanel = memo(
               active={publishingBitable || retryingArchive}
               progress={leaderSyncProgress.progress}
               elapsedSeconds={leaderSyncProgress.elapsedSeconds}
-              fallbackTitle="正在发布「04_领导审核明细」与「05_预算与口径」多维表…"
+              fallbackTitle={t(
+                '正在发布「04_领导审核明细」与「05_预算与口径」多维表…',
+                'Publishing 04_Leader_Review & 05_Budget_Rules Bitables…',
+              )}
               archiveStatus={archiveExcelStatus}
               archiveProgress={archiveExcelProgress}
               onRetryArchive={handleRetryArchiveExcels}
@@ -1252,9 +1540,12 @@ export const Stage5LeaderReviewPanel = memo(
             <div className="rw-bitable-stage-banner">
               <div className="rw-bitable-leader-head">
                 <div>
-                  <strong>领导审核多维表直达链接</strong>
+                  <strong>{t('领导审核多维表直达链接', 'Leader Review Bitable Links')}</strong>
                   <span>
-                    替代原 6 页签 Excel：04 表已按「下单确认汇总 / 按款汇总 / 款色汇总 / 数量调整记录 / 仅P0急单」预置 5 个视图，05 表展示 3 区块预算对比与 13 条口径说明
+                    {t(
+                      '替代原 6 页签 Excel：04 表已按「下单确认汇总 / 按款汇总 / 款色汇总 / 数量调整记录 / 仅P0急单」预置 5 个视图，05 表展示 3 区块预算对比与 13 条口径说明',
+                      'Replaces 6-sheet Excel: Table 04 includes 5 preset views (Confirmations / By Style / By Color / Adjustments / P0 Urgent); Table 05 covers 3-block budget & 13 rule notes',
+                    )}
                   </span>
                 </div>
                 <Button
@@ -1265,20 +1556,28 @@ export const Stage5LeaderReviewPanel = memo(
                   onClick={handleCopyLeaderSummaryMessage}
                 >
                   <Copy size={13} />
-                  <span>一键复制发给领导的汇总话术</span>
+                  <span>
+                    {t('一键复制发给领导的汇总话术', 'Copy Leader Summary & Links')}
+                  </span>
                 </Button>
               </div>
               <div className="rw-bitable-multi-grid">
                 {leaderDetailTable && (
                   <WorkflowBitableLinkChip
                     table={leaderDetailTable}
-                    subtitle="含 5 个预设视图：下单确认汇总 / 按款汇总 / 款色汇总 / 数量调整记录 / 仅P0急单"
+                    subtitle={t(
+                      '含 5 个预设视图：下单确认汇总 / 按款汇总 / 款色汇总 / 数量调整记录 / 仅P0急单',
+                      '5 preset views: Confirmations / By Style / By Color / Adjustments / P0 Only',
+                    )}
                   />
                 )}
                 {leaderBudgetTable && (
                   <WorkflowBitableLinkChip
                     table={leaderBudgetTable}
-                    subtitle="含 3 区块预算对比与 13 条口径说明（按区块分组）"
+                    subtitle={t(
+                      '含 3 区块预算对比与 13 条口径说明（按区块分组）',
+                      '3-block budget comparison & 13 rule explanations',
+                    )}
                   />
                 )}
               </div>
